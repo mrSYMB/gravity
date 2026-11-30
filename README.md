@@ -6,6 +6,12 @@
 **Текущий комплект:** Android `0.8.15-gravity.2`, шлюз `1.3.0-gravity.3`,
 трей `1.0.0`. Windows x64 и Android 13+.
 
+[Репозиторий](https://github.com/mrSYMB/gravity) ·
+[Выпуски](https://github.com/mrSYMB/gravity/releases) ·
+[APK](https://github.com/mrSYMB/gravity/releases/latest/download/Gravity.apk) ·
+[Установочный ZIP](https://github.com/mrSYMB/gravity/releases/latest/download/Gravity-Setup-windows-x64.zip).
+Прямые ссылки на скачивание заработают после публикации первого выпуска.
+
 ## Быстрый старт
 
 1. На компьютере установите и запустите Antigravity. Подключите компьютер и телефон

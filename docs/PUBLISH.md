@@ -7,23 +7,23 @@ README, документация и готовые ассеты; автомат�
 
 На GitHub выберите **New repository**:
 
-- Owner: свой личный аккаунт.
+- Owner: `mrSYMB`.
 - Repository name: `gravity`.
 - Description: `Личный Android-клиент и Windows-шлюз для Antigravity`.
 - Visibility: **Private**.
 - README, `.gitignore` и License при создании не добавлять: файлы уже подготовлены.
 
-Создайте репозиторий и сохраните его HTTPS-адрес.
+Репозиторий создан владельцем: `https://github.com/mrSYMB/gravity`.
 Источник с двумя upstream-базами загружается как один личный репозиторий;
 происхождение зафиксировано в `upstreams.json` и `NOTICE.md`.
 
 ## 2. Загрузить исходники через Git
 
 Откройте PowerShell в подготовленной папке `Gravity`. Используйте установленный Git;
-GitHub CLI для этого способа не требуется. Замените `LOGIN` своим логином GitHub:
+GitHub CLI для этого способа не требуется:
 
 ```powershell
-git remote add origin https://github.com/LOGIN/gravity.git
+git remote add origin https://github.com/mrSYMB/gravity.git
 git push -u origin main
 ```
 
@@ -68,17 +68,18 @@ git push -u origin main
 **Publish release**. Доступ к выпускам определяется доступом к репозиторию:
 для второго ПК войдите в свой GitHub-аккаунт и скачайте готовые файлы из Releases.
 
-## 4. Подставить настоящие ссылки
+## 4. Проверить ссылки после публикации
 
-Когда известен адрес репозитория, в начало README можно добавить ссылки:
+В README уже добавлены ссылки для нашего репозитория:
 
 ```text
-https://github.com/LOGIN/gravity/releases/latest
-https://github.com/LOGIN/gravity/releases/latest/download/Gravity.apk
-https://github.com/LOGIN/gravity/releases/latest/download/Gravity-Setup-windows-x64.zip
+https://github.com/mrSYMB/gravity/releases/latest
+https://github.com/mrSYMB/gravity/releases/latest/download/Gravity.apk
+https://github.com/mrSYMB/gravity/releases/latest/download/Gravity-Setup-windows-x64.zip
 ```
 
-`LOGIN` здесь пример. Для приватного проекта скачивание требует доступа к
+Прямые ссылки заработают после первого опубликованного выпуска. Для приватного
+проекта скачивание требует доступа к
 репозиторию; анонимный `irm raw.githubusercontent.com/... | iex` не является
 нашим быстрым стартом. Основной путь — Releases и автономный ZIP без GitHub CLI.
 

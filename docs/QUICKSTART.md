@@ -16,8 +16,9 @@ Multigravity/mgy устанавливать не требуется.
 
 ## 2. Скачать комплект
 
-Войдите в личный GitHub-аккаунт, откройте приватный репозиторий Gravity и его
-**Releases**. Из одного выпуска скачайте:
+Войдите в личный GitHub-аккаунт, откройте
+[Releases приватного репозитория mrSYMB/gravity](https://github.com/mrSYMB/gravity/releases).
+Из одного выпуска скачайте:
 
 - `Gravity-Setup-windows-x64.zip` — на компьютер;
 - `Gravity.apk` — на телефон;

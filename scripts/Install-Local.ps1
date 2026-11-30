@@ -46,7 +46,7 @@ try {
         Move-Item -LiteralPath $staged -Destination $paths.Binary -Force
     }
     if (-not (Test-Path -LiteralPath (Join-Path $paths.Data '.env'))) {
-        [IO.File]::WriteAllText((Join-Path $paths.Data '.env'), "GRAVITY_PORT=58900`nGRAVITY_NO_UPDATE_CHECK=1`nGRAVITY_DISABLE_DISCOVERY=1`nGRAVITY_TRUST_LAN=0`nGRAVITY_DISABLE_QUERY_TOKEN=1`n", (New-Object Text.UTF8Encoding($false)))
+        [IO.File]::WriteAllText((Join-Path $paths.Data '.env'), "GRAVITY_DATA_DIR=$($paths.Data)`nGRAVITY_PORT=58900`nGRAVITY_NO_UPDATE_CHECK=1`nGRAVITY_DISABLE_DISCOVERY=1`nGRAVITY_TRUST_LAN=0`nGRAVITY_DISABLE_QUERY_TOKEN=1`n", (New-Object Text.UTF8Encoding($false)))
     }
     $createdFirewall = Initialize-GravityFirewall $paths.Binary $mesh
     # Existing correct tasks are preserved on same-version reinstall.

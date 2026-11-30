@@ -330,7 +330,9 @@ function Wait-GravityHealth {
     do {
         try {
             $token = (Get-Content -LiteralPath (Join-Path $DataDirectory 'admin_token') -Raw -ErrorAction Stop).Trim()
-            $reply = Invoke-RestMethod -Uri 'http://127.0.0.1:58900/gateway/status' -Headers @{ Authorization = "Bearer $token" } -TimeoutSec 3 -ErrorAction Stop
+            # Forwarding metadata disables implicit localhost trust: this probe
+            # must validate the saved token, not just prove that HTTP is alive.
+            $reply = Invoke-RestMethod -Uri 'http://127.0.0.1:58900/gateway/status' -Headers @{ Authorization = "Bearer $token"; 'X-Forwarded-For' = '127.0.0.1' } -TimeoutSec 3 -ErrorAction Stop
             if ($reply.status -in @('connected', 'disconnected', 'searching', 'waiting')) { return $reply }
         } catch { }
         Start-Sleep -Milliseconds 300

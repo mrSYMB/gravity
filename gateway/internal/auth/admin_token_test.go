@@ -71,8 +71,8 @@ func TestEnsureAdminTokenStandardLocation(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 
-	// Create token in standard ~/.multigravity/admin_token
-	multigravityDir := filepath.Join(home, ".multigravity")
+	// Create token in standard ~/.gravity/admin_token
+	multigravityDir := filepath.Join(home, ".gravity")
 	if err := os.MkdirAll(multigravityDir, 0700); err != nil {
 		t.Fatal(err)
 	}

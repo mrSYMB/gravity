@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"antigravity-mobile/internal/config"
 )
 
 var (
@@ -25,7 +27,7 @@ var (
 type PairedDevice struct {
 	DeviceID   string    `json:"device_id"`
 	DeviceName string    `json:"device_name"`
-	Platform   string    `json:"platform"` // ios / pwa / macos / other
+	Platform   string    `json:"platform"`             // ios / pwa / macos / other
 	TokenHash  string    `json:"token_hash,omitempty"` // SEC-AUDIT L-4: omitempty hides empty hash from API listings
 	CreatedAt  time.Time `json:"created_at"`
 	LastSeenAt time.Time `json:"last_seen_at"`
@@ -102,16 +104,9 @@ func getTokenSalt() string {
 	return cachedSalt
 }
 
-// DefaultDataDir returns the active configuration and data directory (~/.multigravity or MULTIGRAVITY_DATA_DIR).
+// DefaultDataDir shares Gravity's data-directory resolution with the rest of the gateway.
 func DefaultDataDir() string {
-	if custom := strings.TrimSpace(os.Getenv("MULTIGRAVITY_DATA_DIR")); custom != "" {
-		return ResolvePath(custom)
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ".multigravity"
-	}
-	return filepath.Join(home, ".multigravity")
+	return ResolvePath(config.GetDataDir())
 }
 
 // DefaultAuthStorePath returns the path to the auth store file.

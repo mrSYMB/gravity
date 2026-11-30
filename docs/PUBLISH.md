@@ -1,30 +1,97 @@
-# Будущая публикация
+# Публикация Gravity в личный приватный GitHub
 
-Сейчас GitHub-аккаунт/репозиторий не выбран. Никакого push или upload не выполнено.
-Порядок на будущее, когда пользователь даст адрес и разрешит публикацию:
+Репозиторий и релиз создаёт владелец вручную. В этой папке подготовлены исходники,
+README, документация и готовые ассеты; автоматического push/upload нет.
 
-1. Уточнить лицензию Android-базы и условия использования icon artwork.
-2. Создать отдельный приватный репозиторий Gravity. Публичные GitHub-forks приватными
-   не бывают; upstream-происхождение сохранено в upstreams.json.
-3. Проверить source diff, tests/Test-Installer.ps1 и содержимое assets/пакета.
-4. Загрузить исходники; assets/ и artifacts/ остаются вне Git.
-5. В Releases прикрепить Gravity.apk, Gravity-Setup-windows-x64.zip,
-   Gravity-Setup-windows-x64.zip.sha256, release-manifest.json и SHA256SUMS.
-6. Оставить релиз приватным как сам репозиторий, без публичных зеркал/relay.
+## 1. Создать пустой репозиторий
 
-Нельзя выкладывать .env, admin_token, auth_store.json, e2ee_identity.json,
-пользовательские логи, разговоры и APK signing keystore. Весь рабочий Desktop-каталог
-заливать нельзя: он содержит отладочные материалы и старые копии; используйте
-только подготовленный Git-репозиторий Gravity.
+На GitHub выберите **New repository**:
 
-Для будущей установки после gh auth login возможна одна команда PowerShell:
+- Owner: свой личный аккаунт.
+- Repository name: `gravity`.
+- Description: `Личный Android-клиент и Windows-шлюз для Antigravity`.
+- Visibility: **Private**.
+- README, `.gitignore` и License при создании не добавлять: файлы уже подготовлены.
+
+Создайте репозиторий и сохраните его HTTPS-адрес.
+Источник с двумя upstream-базами загружается как один личный репозиторий;
+происхождение зафиксировано в `upstreams.json` и `NOTICE.md`.
+
+## 2. Загрузить исходники через Git
+
+Откройте PowerShell в подготовленной папке `Gravity`. Используйте установленный Git;
+GitHub CLI для этого способа не требуется. Замените `LOGIN` своим логином GitHub:
 
 ```powershell
-$repo='OWNER/gravity'; $dest=Join-Path $env:TEMP ('Gravity-'+[guid]::NewGuid().ToString('N')); gh repo clone $repo $dest; if($LASTEXITCODE -ne 0){throw 'Clone failed'}; powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dest 'install.ps1') -Repository $repo
+git remote add origin https://github.com/LOGIN/gravity.git
+git push -u origin main
 ```
 
-Заменить OWNER/gravity только после выбора настоящего адреса. Более удобный вариант:
-клонировать репозиторий и вызвать install.ps1 -Repository OWNER/gravity — этот путь
-также сверяет SHA-256 всего скачанного архива до распаковки. Обычный анонимный
-irm raw.githubusercontent.com/... | iex для private repository не работает;
-GitHub token не вставляется ни в команду, ни в URL. Автономный ZIP работает без gh.
+Если Git попросит вход, авторизуйтесь в своём аккаунте. Токен доступа не вставляйте
+в URL репозитория, команду или README. Если `origin` уже существует, сначала
+проверьте `git remote -v`; не заменяйте адрес неизвестного репозитория вслепую.
+
+Это загрузит отслеживаемые исходники и документы. Папки `assets/`, `artifacts/`,
+личная `.gravity`, `.env`, credentials и signing keystore не входят в Git.
+Вручную перетаскивать весь каталог проекта в веб-форму не требуется.
+
+Ранее настроенные `upstream-android` и `upstream-gateway` предназначены для чтения,
+их push отключён. Команда выше отправляет только ветку `main` в свой `origin`.
+
+После загрузки проверьте на GitHub видимость **Private**, README, папки
+`android/`, `gateway/`, `desktop/`, `docs/`, `scripts/` и отсутствие личных данных.
+
+## 3. Создать выпуск с готовыми файлами
+
+В репозитории откройте **Releases → Draft a new release**:
+
+- Создайте тег `v0.8.15-gravity.2-tray.1` на загруженной ветке `main`.
+- Название: `Gravity 0.8.15 — Windows tray 1.0.0`.
+- Описание: скопируйте содержимое
+  [примечаний к выпуску](releases/v0.8.15-gravity.2-tray.1.md).
+
+Прикрепите ровно эти пять готовых файлов из локальной папки
+`artifacts/v0.8.15-gravity.2-tray.1/`:
+
+| Файл | Для чего |
+| --- | --- |
+| `Gravity.apk` | Установка/обновление приложения на телефоне |
+| `Gravity-Setup-windows-x64.zip` | Установка шлюза и трея на Windows |
+| `Gravity-Setup-windows-x64.zip.sha256` | SHA-256 ZIP |
+| `release-manifest.json` | Версии и состав установочного комплекта |
+| `SHA256SUMS` | SHA-256 APK и ZIP |
+
+Папку `bundle/` отдельно не прикрепляйте: она уже внутри ZIP. Автоматические
+`Source code` архивы GitHub добавит сам. APK/ZIP не нужно добавлять в Git-коммит.
+
+Сначала сохраните черновик и проверьте пять ассетов. После проверки нажмите
+**Publish release**. Доступ к выпускам определяется доступом к репозиторию:
+для второго ПК войдите в свой GitHub-аккаунт и скачайте готовые файлы из Releases.
+
+## 4. Подставить настоящие ссылки
+
+Когда известен адрес репозитория, в начало README можно добавить ссылки:
+
+```text
+https://github.com/LOGIN/gravity/releases/latest
+https://github.com/LOGIN/gravity/releases/latest/download/Gravity.apk
+https://github.com/LOGIN/gravity/releases/latest/download/Gravity-Setup-windows-x64.zip
+```
+
+`LOGIN` здесь пример. Для приватного проекта скачивание требует доступа к
+репозиторию; анонимный `irm raw.githubusercontent.com/... | iex` не является
+нашим быстрым стартом. Основной путь — Releases и автономный ZIP без GitHub CLI.
+
+## Следующие выпуски
+
+Обновите версии/SHA-256 в `release.json`, соберите комплект через
+`scripts/New-GravityRelease.ps1`, выполните `tests/Test-Installer.ps1` и проверьте
+упаковку. Сделайте новый коммит, новый тег и новый Release с его пятью ассетами.
+Подпись Android должна остаться прежней: см. [BUILD.md](BUILD.md).
+
+Сохраняйте upstream-уведомления и статус проверки лицензий из [NOTICE.md](../NOTICE.md)
+и [LICENSE-REVIEW.md](LICENSE-REVIEW.md). Весь Gravity не объявляется MIT.
+Личные токены, логи, разговоры и signing key не публикуются даже в private repo.
+
+Первичные инструкции GitHub: [создание репозитория](https://docs.github.com/en/repositories/creating-and-managing-repositories/quickstart-for-repositories),
+[выпуски и доступ](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).

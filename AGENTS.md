@@ -1,8 +1,10 @@
 # Gravity personal release workspace
 
-User requested local preparation only. Do not create repositories, push, upload,
-create releases or contact other people until separately authorized. Do not use
-computer-use / CUA. CLI build, checks and scoped installation are permitted.
+User will create the private personal GitHub repository and upload source/releases
+manually. Prepare README, documentation, source and release assets locally; do not
+create remote repositories, push or upload on their behalf without a new request.
+Do not contact other people or use computer-use / CUA. CLI build, checks and scoped
+installation are permitted.
 
 This root is the personal distribution boundary. Retained upstream instructions
 about Dax, anomalyco CI, Play or GHSaiMo are historical upstream workflow rules;

@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T07:51:10.2881346+00:00",
+  "title": "Design System: Gravity Android",
+  "extensions": {
+    "shadows": [
+      {
+        "name": "raisedShadow",
+        "value": "1.5dp",
+        "purpose": "Native OpenCodeSurfaces elevation for raised surfaces; not a CSS box-shadow."
+      },
+      {
+        "name": "popoverShadow",
+        "value": "4dp",
+        "purpose": "Native OpenCodeSurfaces elevation for popovers and menus; not a CSS box-shadow."
+      }
+    ]
+  },
+  "narrative": {
+    "overview": "Gravity uses OpenCode's desktop visual language inside a Kotlin and Jetpack Compose Android application. The established character is restrained, dense, and functional: flat neutral surfaces, hairline separation, small corners, Inter labels, and code-oriented output. Material 3 Expressive provides native control structure and interaction behavior.\n\nThis is a descriptive capture of the incumbent system, including the native Terminal, Git, and Browser tools. Source code is authoritative. It does not establish a new creative metaphor or claim live browser-host visual verification. Values in the frontmatter use native dp and sp units, not web pixels.",
+    "keyCharacteristics": [
+      "Flat surfaces with hairline borders and restrained floating-surface shadows.",
+      "Desktop-derived typography with Android font scaling.",
+      "Native dialogs, menus, text fields, system back, IME handling, and accessibility semantics.",
+      "Explicit connection, selection, confirmation, and browser-control states."
+    ],
+    "rules": [
+      {
+        "name": "The Semantic Role Rule",
+        "body": "Use the resolved theme roles rather than copying swatch values into feature code.",
+        "section": "colors"
+      },
+      {
+        "name": "The Native Scale Rule",
+        "body": "Keep text in sp and allow platform font scaling; never freeze the interface to a screenshot's pixel size.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do reuse `OpenCodeTheme`, `OpenCodeSurfaces`, shared shapes, and native Material controls.",
+      "Do keep the flat neutral hierarchy, compact spacing, and native minimum touch targets.",
+      "Do preserve readable connection, busy, empty, failure, selection, and browser-control states.",
+      "Do keep destructive Git operations and terminal termination behind their implemented native confirmations.",
+      "Do preserve Android back, IME, TalkBack semantics, font scaling, and the shared reduced-motion behavior."
+    ],
+    "donts": [
+      "Don't introduce glass, blur, tonal card stacks, or a WebView as the app shell.",
+      "Don't replace the shared small-radius controls with Material's default capsule buttons.",
+      "Don't hardcode one palette or flatten selection, link, focus, and primary-action roles into one color.",
+      "Don't animate typing, filtering, repeated tool updates, or view swaps; preserve native dialog/menu motion and existing shared motion roles.",
+      "Don't imply browser control before explicit takeover or claim active host visuals have been verified from unavailable evidence."
+    ]
+  }
+}

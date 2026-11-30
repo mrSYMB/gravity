@@ -1,0 +1,708 @@
+package ai.opencode.server.mgy
+
+import ai.opencode.server.OpenCodeClientError
+import ai.opencode.server.OpenCodeServer
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The connection form pastes the gateway token as text: a trailing newline or an accidental
+ * `Bearer ` prefix must never leave the connection screen spinning, and must never reach the
+ * wire as part of the header.
+ */
+class MgyApiTest {
+    @Test
+    fun invalidCredentialsAreNotCopiedIntoTheConnectionError() = runBlocking {
+        val fakeSecret = "private-token-marker"
+        for (server in listOf(
+            OpenCodeServer(url = "http://127.0.0.1:1", username = "mgy", password = "$fakeSecret\ninvalid"),
+            OpenCodeServer(url = "invalid-$fakeSecret", username = "mgy", password = "token"),
+        )) {
+            val failure = runCatching { MgyApi(server).status() }.exceptionOrNull()
+            assertTrue(failure is OpenCodeClientError)
+            assertEquals("Invalid Gravity address or token. Check the server URL and paste the token again.", failure?.message)
+            assertTrue(failure?.message?.contains(fakeSecret) == false)
+        }
+    }
+    @Test
+    fun trimsPastedTokenBeforeAuthorizing() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(
+            MockResponse().setBody("""{"status":"connected","upstream":{"is_healthy":true}}"""),
+        )
+        gateway.start()
+        try {
+            val server = OpenCodeServer(
+                url = "  ${gateway.url("/")}  ",
+                username = "mgy",
+                password = "  Bearer token-from-the-phone\n",
+            )
+            val status = MgyApi(server).status()
+            assertEquals("connected", status.status)
+            assertEquals("Bearer token-from-the-phone", gateway.takeRequest().getHeader("Authorization"))
+        } finally {
+            gateway.shutdown()
+        }
+    }
+
+    @Test
+    fun sendsTheQueueStrategyWithTheClientMessageId() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"status":"ok"}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(url = gateway.url("/").toString(), username = "mgy", password = "token")
+            MgyApi(server).sendMessage(
+                cascadeId = "cascade-1",
+                text = "hello",
+                model = "gemini-3.1-pro-high",
+                clientMessageId = "message-1",
+                deliveryStrategy = 2,
+            )
+            val request = gateway.takeRequest()
+            assertEquals(
+                "/api/exa.language_server_pb.LanguageServerService/SendUserCascadeMessage",
+                request.path,
+            )
+            assertEquals("message-1", request.getHeader("X-Client-Message-Id"))
+            val body = request.body.readUtf8()
+            assertTrue(body, body.contains("\"deliveryStrategy\":2"))
+            assertTrue(body, body.contains("\"cascadeId\":\"cascade-1\""))
+        } finally {
+            gateway.shutdown()
+        }
+    }
+
+    @Test
+    fun createsARealCascadeForANewSession() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"cascadeId":"cascade-42","status":"ok"}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(url = gateway.url("/").toString(), username = "mgy", password = "token")
+            val cascade = MgyApi(server).createCascade(
+                workspaceUri = "file:///c:/Games",
+                projectId = "project-1",
+                model = "gemini-3.1-pro-high",
+            )
+            assertEquals("cascade-42", cascade)
+            val body = gateway.takeRequest().body.readUtf8()
+            assertTrue(body, body.contains("\"workspaceUri\":\"file:///c:/Games\""))
+            assertTrue(body, body.contains("\"projectId\":\"project-1\""))
+            assertTrue(body, body.contains("\"prompt\":\"\""))
+        } finally {
+            gateway.shutdown()
+        }
+    }
+
+    @Test
+    fun anEmptyCreateResponseIsAnError() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"status":"error","error":"antigravity_not_running"}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(url = gateway.url("/").toString(), username = "mgy", password = "token")
+            val failure = runCatching {
+                MgyApi(server).createCascade(workspaceUri = null, projectId = null, model = null)
+            }.exceptionOrNull()
+            assertTrue("$failure", failure is OpenCodeClientError)
+            assertEquals("antigravity_not_running", failure?.message)
+        } finally {
+            gateway.shutdown()
+        }
+    }
+
+    @Test
+    fun deletesTheRealCascade() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("{}"))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(url = gateway.url("/").toString(), username = "mgy", password = "token")
+            MgyApi(server).deleteCascade("cascade-42")
+            val request = gateway.takeRequest()
+            assertEquals(
+                "/api/exa.language_server_pb.LanguageServerService/DeleteCascadeTrajectory",
+                request.path,
+            )
+            assertTrue(request.body.readUtf8().contains("\"cascadeId\":\"cascade-42\""))
+        } finally {
+            gateway.shutdown()
+        }
+    }
+    @Test
+    fun includesAttachmentBytesAndMimeWithoutChangingText() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("{}"))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(url = gateway.url("/").toString(), username = "mgy", password = "token")
+            MgyApi(server).sendMessage("c", "hello", attachments = listOf(
+                ai.opencode.server.model.OpenCodeOutgoingAttachment(data = byteArrayOf(1, 2, 3), mime = "image/png"),
+            ))
+            val body = kotlinx.serialization.json.Json.parseToJsonElement(gateway.takeRequest().body.readUtf8()).toString()
+            assertTrue(body.contains("\"inlineData\":\"AQID\""))
+            assertTrue(body.contains("\"mimeType\":\"image/png\""))
+            assertTrue(body.contains("\"text\":\"hello\""))
+        } finally { gateway.shutdown() }
+    }
+
+    @Test
+    fun invalidatesTranscriptAfterARevisionUpdatesItsStamp() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("[]"))
+        gateway.enqueue(MockResponse().setBody("""{"trajectorySummaries":{"c":{"stepCount":1},"d":{"stepCount":1}}}"""))
+        gateway.enqueue(MockResponse().setBody("""{"cascadeId":"c","messages":[]}"""))
+        gateway.enqueue(MockResponse().setBody("""{"cascadeId":"d","messages":[]}"""))
+        gateway.enqueue(MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {
+            override fun onOpen(webSocket: okhttp3.WebSocket, response: okhttp3.Response) {
+                webSocket.send("""{"type":"hello","rev":2}""")
+            }
+            override fun onClosing(webSocket: okhttp3.WebSocket, code: Int, reason: String) {
+                webSocket.close(code, reason)
+            }
+        }))
+        gateway.enqueue(MockResponse().setBody("""{"trajectorySummaries":{"c":{"stepCount":2},"d":{"stepCount":1}}}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(url = gateway.url("/").toString(), username = "mgy", password = "token")
+            val client = MgyOpenCodeClient.liveValue
+            client.homeSnapshot(server)
+            client.transcript(server, "c", 30)
+            client.transcript(server, "d", 30) // A background prefetch must not steal c's updates.
+            val event = kotlinx.coroutines.withTimeout(5_000) {
+                client.events(server).first { it is ai.opencode.server.OpenCodeServerEvent.MessageInvalidated }
+            }
+            assertEquals(ai.opencode.server.OpenCodeServerEvent.MessageInvalidated("c"), event)
+        } finally { gateway.shutdown() }
+    }
+
+    @Test
+    fun queueOnlyRevisionInvalidatesInputsWhileTheSessionIsIdle() = runBlocking {
+        val gateway = MockWebServer()
+        val idle = """{"trajectorySummaries":{"c":{"stepCount":1,"status":"CASCADE_RUN_STATUS_IDLE"}}}"""
+        gateway.enqueue(MockResponse().setBody("[]"))
+        gateway.enqueue(MockResponse().setBody(idle))
+        gateway.enqueue(MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {
+            override fun onOpen(webSocket: okhttp3.WebSocket, response: okhttp3.Response) {
+                webSocket.send("""{"type":"revision","rev":2}""")
+            }
+            override fun onClosing(webSocket: okhttp3.WebSocket, code: Int, reason: String) { webSocket.close(code, reason) }
+        }))
+        gateway.enqueue(MockResponse().setBody(idle))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "mgy", "token")
+            val client = MgyOpenCodeClient.liveValue
+            client.homeSnapshot(server)
+            val event = kotlinx.coroutines.withTimeout(5_000) {
+                client.events(server).first { it is ai.opencode.server.OpenCodeServerEvent.InputQueueChanged }
+            }
+            assertEquals(ai.opencode.server.OpenCodeServerEvent.InputQueueChanged("c", null), event)
+        } finally { gateway.shutdown() }
+    }
+
+    @Test
+    fun sendingDoesNotConsumeTheExecutionStartedEvent() = runBlocking {
+        val gateway = MockWebServer()
+        val idle = """{"trajectorySummaries":{"c":{"stepCount":1,"status":"CASCADE_RUN_STATUS_IDLE"}}}"""
+        gateway.enqueue(MockResponse().setBody("[]"))
+        gateway.enqueue(MockResponse().setBody(idle))
+        gateway.enqueue(MockResponse().setBody(idle))
+        gateway.enqueue(MockResponse().setBody("{}"))
+        gateway.enqueue(MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {
+            override fun onOpen(webSocket: okhttp3.WebSocket, response: okhttp3.Response) {
+                webSocket.send("""{"type":"hello","rev":2}""")
+            }
+            override fun onClosing(webSocket: okhttp3.WebSocket, code: Int, reason: String) { webSocket.close(code, reason) }
+        }))
+        gateway.enqueue(MockResponse().setBody("""{"trajectorySummaries":{"c":{"stepCount":2,"status":"CASCADE_RUN_STATUS_RUNNING"}}}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "mgy", "token")
+            val client = MgyOpenCodeClient.liveValue
+            client.homeSnapshot(server)
+            client.sendPrompt(server, "c", "hello", emptyList(), emptyList(), "sent-1", ai.opencode.server.model.OpenCodeDelivery.Steer)
+            val event = kotlinx.coroutines.withTimeout(5_000) {
+                client.events(server).first { it is ai.opencode.server.OpenCodeServerEvent.ExecutionStarted }
+            }
+            assertEquals(ai.opencode.server.OpenCodeServerEvent.ExecutionStarted("c"), event)
+        } finally { gateway.shutdown() }
+    }
+
+    @Test
+    fun homeRefreshCannotConsumeAStreamTransition() = runBlocking {
+        val gateway = MockWebServer()
+        val socket = kotlinx.coroutines.CompletableDeferred<okhttp3.WebSocket>()
+        val firstRead = kotlinx.coroutines.CompletableDeferred<Unit>()
+        gateway.enqueue(MockResponse().setBody("[]"))
+        gateway.enqueue(MockResponse().setBody("""{"trajectorySummaries":{"c":{"stepCount":1}}}"""))
+        gateway.enqueue(MockResponse().setBody("""{"cascadeId":"c","messages":[]}"""))
+        gateway.enqueue(MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {
+            override fun onOpen(webSocket: okhttp3.WebSocket, response: okhttp3.Response) {
+                socket.complete(webSocket)
+                webSocket.send("""{"type":"hello","rev":2}""")
+            }
+            override fun onClosing(webSocket: okhttp3.WebSocket, code: Int, reason: String) { webSocket.close(code, reason) }
+        }))
+        gateway.enqueue(MockResponse().setBody("""{"trajectorySummaries":{"c":{"stepCount":2}}}"""))
+        gateway.enqueue(MockResponse().setBody("[]"))
+        val running = """{"trajectorySummaries":{"c":{"stepCount":3,"status":"CASCADE_RUN_STATUS_RUNNING"}}}"""
+        gateway.enqueue(MockResponse().setBody(running))
+        gateway.enqueue(MockResponse().setBody(running))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "mgy", "token")
+            val client = MgyOpenCodeClient.liveValue
+            client.homeSnapshot(server)
+            client.transcript(server, "c", 30)
+            kotlinx.coroutines.withTimeout(5_000) {
+                val started = async {
+                    client.events(server).onEach {
+                        if (it is ai.opencode.server.OpenCodeServerEvent.MessageInvalidated) firstRead.complete(Unit)
+                    }.first { it is ai.opencode.server.OpenCodeServerEvent.ExecutionStarted }
+                }
+                firstRead.await()
+                client.homeSnapshot(server)
+                kotlinx.coroutines.delay(900)
+                socket.await().send("""{"type":"beat","rev":3,"unchanged":true}""")
+                assertEquals(ai.opencode.server.OpenCodeServerEvent.ExecutionStarted("c"), started.await())
+            }
+        } finally { gateway.shutdown() }
+    }
+
+    @Test
+    fun rejectsReplyToAReplacedInteraction() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"pendingInteraction":{"trajectoryId":"t","stepIndex":4,"type":"permission"}}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(url = gateway.url("/").toString(), username = "mgy", password = "token")
+            val failure = runCatching { MgyApi(server).replyInteraction("c", "t:3:0:permission", emptyMap()) }.exceptionOrNull()
+            assertTrue(failure is OpenCodeClientError)
+            assertEquals(1, gateway.requestCount)
+        } finally { gateway.shutdown() }
+    }
+
+    @Test
+    fun mapsAnImageOnlyMessageAfterRefresh() {
+        val update = MgyStreamUpdate(messages = listOf(MgyMessage(
+            id = "server-id", clientMessageId = "client-id", type = "user", media = listOf("AQID"),
+        )))
+        val items = MgyMapping.transcript(update)
+        val images = items.single() as ai.opencode.server.model.OpenCodeTranscriptItem.UserImages
+        assertEquals("client-id-images", images.id)
+        assertTrue(images.images.single().data.contentEquals(byteArrayOf(1, 2, 3)))
+    }
+
+    @Test
+    fun sendsTheExactPermissionOptionAndScope() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"pendingInteraction":{"trajectoryId":"t","stepIndex":4,"substepIndex":2,"type":"permission","target":"file.txt","options":[{"id":"allow_once","text":"Allow once","scope":1},{"id":"deny","text":"Deny","isDeny":true}]}}"""))
+        gateway.enqueue(MockResponse().setBody("{}"))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "mgy", "token")
+            MgyApi(server).replyInteraction("c", "t:4:2:permission", mapOf("0" to ai.opencode.server.model.OpenCodeFormValue.Str("deny")))
+            gateway.takeRequest()
+            val request = gateway.takeRequest()
+            assertEquals("/gateway/cascade/interaction", request.path)
+            val body = request.body.readUtf8()
+            assertTrue(body.contains("\"allow\":false"))
+            assertTrue(body.contains("\"optionId\":\"deny\""))
+            assertTrue(body.contains("\"substepIndex\":2"))
+            assertTrue(body.contains("\"target\":\"file.txt\""))
+        } finally { gateway.shutdown() }
+    }
+
+    @Test
+    fun sendsSlashCommandsAsStructuredItems() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("{}"))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "mgy", "token")
+            MgyApi(server).sendMessage("c", "", commandName = "compact")
+            val body = gateway.takeRequest().body.readUtf8()
+            assertTrue(body.contains("\"slashCommand\":{\"info\":{\"name\":\"compact\"}}"))
+        } finally { gateway.shutdown() }
+    }
+
+    @Test
+    fun doesNotRetryAnAmbiguousCreateFailure() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setResponseCode(503))
+        gateway.enqueue(MockResponse().setBody("""{"cascadeId":"duplicate"}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "mgy", "token")
+            assertTrue(runCatching { MgyApi(server).createCascade(null, null, null) }.exceptionOrNull() is OpenCodeClientError)
+            assertEquals(1, gateway.requestCount)
+        } finally { gateway.shutdown() }
+    }
+
+    @Test
+    fun createsSessionsInTheSelectedDirectoryWithEscapedUris() = runBlocking {
+        val gateway = MockWebServer()
+        val cases = listOf(
+            "C:\\" to "file:///C:/",
+            "C:\\work\\demo#1 50%" to "file:///C:/work/demo%231%2050%25",
+            "\\\\host\\share\\folder" to "file://host/share/folder",
+        )
+        for ((index, _) in cases.withIndex()) {
+            gateway.enqueue(MockResponse().setBody("[]"))
+            gateway.enqueue(MockResponse().setBody("""{"cascadeId":"created-$index"}"""))
+        }
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "mgy", "token")
+            for ((index, entry) in cases.withIndex()) {
+                val session = MgyOpenCodeClient.liveValue.createSession(server, entry.first, "request-$index")
+                assertEquals(entry.first, session.directory)
+                gateway.takeRequest()
+                val payload = kotlinx.serialization.json.Json.parseToJsonElement(gateway.takeRequest().body.readUtf8()).jsonObject
+                assertEquals(entry.second, payload["workspaceUri"]?.jsonPrimitive?.content)
+            }
+        } finally { gateway.shutdown() }
+    }
+
+
+    @Test
+    fun fileUrisPreservePathCharactersAndUncHosts() {
+        val cases = mapOf(
+            "file:///C:/work/a+b%20%23%2520.txt" to "C:\\work\\a+b #%20.txt",
+            "file://host/share/a+b%20c.txt" to "\\\\host\\share\\a+b c.txt",
+            "file:////host/share/a.txt" to "\\\\host\\share\\a.txt",
+            "FILE:///C:/work/a.txt" to "C:\\work\\a.txt",
+            "file:///tmp/a+b%20c.txt" to "/tmp/a+b c.txt",
+        )
+        for ((uri, expected) in cases) assertEquals(uri, expected, MgyMapping.fileUriToPath(uri))
+    }
+
+    @Test
+    fun findsWorkspaceFilesBeforeCreatingASession() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"ok":true,"results":[
+          {"path":"\\c:\\work\\nested\\a+b.txt","relativePath":"a+b.txt","uri":"file:///c:/work/nested/a+b.txt"},
+          {"uri":"file:///c:/work/folder","isDirectory":true},
+          {"uri":"file:///c:/work/nested/a+b.txt"},
+          {"uri":"file:///c:/work/other.txt"}
+        ]}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "mgy", "token")
+            val results = MgyOpenCodeClient.liveValue.findFiles(server, "C:\\work", "a+", 1)
+            assertEquals(1, results.size)
+            assertEquals("nested/a+b.txt", results.single().relativePath)
+            assertEquals("/c:/work/nested/a+b.txt", results.single().absolutePath)
+            val request = gateway.takeRequest()
+            assertEquals("/gateway/search/files", request.path)
+            val body = kotlinx.serialization.json.Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+            assertEquals("file:///C:/work", body["workspaceUri"]?.jsonPrimitive?.content)
+            assertEquals("a+", body["query"]?.jsonPrimitive?.content)
+            assertEquals("1", body["maxResults"]?.jsonPrimitive?.content)
+            assertEquals("false", body["includeDirectories"]?.jsonPrimitive?.content)
+            assertTrue("A read must not create a session", gateway.requestCount == 1)
+        } finally { gateway.shutdown() }
+    }
+
+    @Test
+    fun promptMentionsAndImageRequestsUseDecodedServerPaths() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"trajectorySummaries":{}}"""))
+        gateway.enqueue(MockResponse().setBody("{}"))
+        gateway.enqueue(MockResponse().setBody("image-bytes"))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "mgy", "token")
+            val mentions = ai.opencode.server.model.OpenCodeAutocompleteMentions(files = listOf(
+                ai.opencode.server.model.OpenCodeFileMention(uri = "file:///C:/work/a+b%20%23.txt", name = "a+b #.txt"),
+            ), skills = listOf(ai.opencode.server.model.OpenCodeSkillMention("C:/skills/review/SKILL.md")))
+            ai.opencode.server.model.PromptContext.mentions.withValue(mentions) {
+                MgyOpenCodeClient.liveValue.sendPrompt(server, "session", "Review @file", emptyList(), emptyList(), "mention-1", ai.opencode.server.model.OpenCodeDelivery.Steer)
+            }
+            gateway.takeRequest()
+            val body = kotlinx.serialization.json.Json.parseToJsonElement(gateway.takeRequest().body.readUtf8()).jsonObject
+            val text = body["items"]!!.toString()
+            assertTrue(text, text.contains("a+b #.txt"))
+            assertTrue(text, text.contains("C:"))
+            assertTrue(text, text.contains("Use skill: `C:/skills/review/SKILL.md`"))
+            assertTrue(text, !text.contains("%20") && !text.contains("file://"))
+            MgyApi(server).imageBytes("file://host/share/a+b%20%23.png")
+            assertEquals("\\\\host\\share\\a+b #.png", gateway.takeRequest().requestUrl?.queryParameter("uri"))
+        } finally { gateway.shutdown() }
+    }
+
+
+    @Test
+    fun loadsSkillsForTheSelectedWorkspaceAndMapsMcpStates() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"skills":[{"path":"C:/skills/review/SKILL.md","name":"review","description":"Review code"}]}"""))
+        gateway.enqueue(MockResponse().setBody("""{"isLoading":true,"states":[
+          {"spec":{"serverName":"ready"},"status":"MCP_SERVER_STATUS_READY"},
+          {"spec":{"serverName":"off","disabled":true},"status":"MCP_SERVER_STATUS_READY"},
+          {"spec":{"serverName":"failed"},"status":"MCP_SERVER_STATUS_ERROR","error":"Launch failed"},
+          {"spec":{"serverName":"login"},"needsPluginSignIn":true},
+          {"spec":{"serverName":"loading"}}
+        ]}"""))
+        gateway.enqueue(MockResponse().setBody("""{"skills":[]}"""))
+        gateway.enqueue(MockResponse().setBody("""{"ok":true}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "mgy", "token")
+            val client = MgyOpenCodeClient.liveValue
+            assertEquals("C:/skills/review/SKILL.md", client.skills(server, "C:\\work").single().id)
+            val skillsRequest = gateway.takeRequest()
+            assertTrue(skillsRequest.path.orEmpty(), skillsRequest.path!!.endsWith("/GetAllSkills"))
+            val skillsBody = kotlinx.serialization.json.Json.parseToJsonElement(skillsRequest.body.readUtf8()).jsonObject
+            assertEquals("[\"file:///C:/work\"]", skillsBody["workspaceUris"].toString())
+            val states = client.serverCapabilities(server).mcpServers.associate { it.name to it.status }
+            assertEquals(ai.opencode.server.model.OpenCodeMCPServer.Status.Connected, states["ready"])
+            assertEquals(ai.opencode.server.model.OpenCodeMCPServer.Status.Disabled, states["off"])
+            assertEquals(ai.opencode.server.model.OpenCodeMCPServer.Status.Failed("Launch failed"), states["failed"])
+            assertTrue((states["login"] as ai.opencode.server.model.OpenCodeMCPServer.Status.Failed).error.contains("Antigravity on the computer"))
+            assertEquals(ai.opencode.server.model.OpenCodeMCPServer.Status.Pending, states["loading"])
+            assertTrue(gateway.takeRequest().path!!.endsWith("/GetMcpServerStates"))
+            gateway.takeRequest()
+            client.setMCPConnected(server, "off", true)
+            val toggle = gateway.takeRequest()
+            assertEquals("/gateway/mcp/toggle", toggle.path)
+            val toggleBody = kotlinx.serialization.json.Json.parseToJsonElement(toggle.body.readUtf8()).jsonObject
+            assertEquals("off", toggleBody["serverName"]?.jsonPrimitive?.content)
+            assertEquals("true", toggleBody["enabled"]?.jsonPrimitive?.content)
+        } finally { gateway.shutdown() }
+    }
+
+    @Test fun activityGraphUsesRealAncestryAndRecordedOrderWithoutInventingSwarm() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"trajectorySummaries":{"root":{"summary":"Root","status":"CASCADE_RUN_STATUS_RUNNING"},"child":{"summary":"Child","parentConversationId":"root","status":"CASCADE_RUN_STATUS_ACTION"},"other":{"summary":"Unrelated"}}}"""))
+        gateway.enqueue(MockResponse().setBody("""{"messages":[{"id":"duplicate","type":"user","text":"Task"},{"id":"duplicate","type":"assistant","text":"Progress","toolNames":["read_file"]}]}"""))
+        gateway.enqueue(MockResponse().setResponseCode(404).setBody("""{"error":"no active swarm"}"""))
+        gateway.start()
+        try {
+            val graph = MgyApi(OpenCodeServer(gateway.url("/").toString(), "unused", "token")).activityGraph("root")
+            assertEquals(false, graph.hasSwarm)
+            assertEquals("running", graph.nodes.first().status)
+            val child = graph.nodes.first { it.id == "child" }
+            assertEquals("root", child.parentID)
+            assertEquals("waiting", child.status)
+            assertTrue(graph.nodes.none { it.id == "other" })
+            val events = graph.nodes.filter { it.kind == "event" }
+            assertEquals(2, events.size)
+            assertTrue(events[0].id != events[1].id)
+            assertEquals(events[0].id, events[1].parentID)
+            assertEquals("recorded", events[1].status)
+            repeat(3) { assertEquals("Bearer token", gateway.takeRequest().getHeader("Authorization")) }
+        } finally { gateway.shutdown() }
+    }
+
+    @Test fun activityGraphRejectsAuthFailureInsteadOfClaimingNoSwarm() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"trajectorySummaries":{"root":{"summary":"Root"}}}"""))
+        gateway.enqueue(MockResponse().setBody("""{"messages":[]}"""))
+        gateway.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":"unauthorized"}"""))
+        gateway.start()
+        try {
+            val failure = runCatching { MgyApi(OpenCodeServer(gateway.url("/").toString(), "unused", "token")).activityGraph("root") }.exceptionOrNull()
+            assertEquals(401, (failure as OpenCodeClientError).statusCode)
+        } finally { gateway.shutdown() }
+    }
+
+    @Test fun activityGraphCapsMalformedTreesAndPreservesKnownSwarmStates() {
+        val summary = MgyTrajectorySummary(summary = "Root")
+        val graph = buildActivityGraph("root", mapOf("root" to summary), emptyList(),
+            MgySwarmGraph(coordinatorId = "root", members = listOf(MgySwarmGraphMember(name = "Worker", conversationId = "worker", status = "working"))), "now")
+        assertEquals(true, graph.hasSwarm)
+        assertEquals("root", graph.nodes.last().parentID)
+        assertEquals("running", graph.nodes.last().status)
+        val many = (1..500).associate { "child$it" to MgyTrajectorySummary(parentConversationId = "root") }
+        val bounded = buildActivityGraph("root", many + ("root" to summary), emptyList(), null, "now")
+        assertTrue(bounded.nodes.size <= 40)
+    }
+
+    @Test fun workerGraphKeepsItsRealCoordinatorAboveIt() {
+        val graph = buildActivityGraph("worker", mapOf("worker" to MgyTrajectorySummary(summary = "Worker")), emptyList(),
+            MgySwarmGraph("coord", listOf(MgySwarmGraphMember("Coordinator", "coord", status = "working"), MgySwarmGraphMember("Worker", "worker", status = "working"), MgySwarmGraphMember("Sibling", "sibling", status = "waiting"))), "now")
+        assertEquals(null, graph.nodes.first { it.id == "coord" }.parentID)
+        assertEquals("coord", graph.nodes.first { it.id == "worker" }.parentID)
+        assertEquals("coord", graph.nodes.first { it.id == "sibling" }.parentID)
+        assertEquals("coord", graph.nodes.first().id)
+    }
+
+    @Test fun runningJobsIncludeGrandchildrenOfAnIdleChildAndIgnoreOtherTrees() {
+        val jobs = MgyOpenCodeClient.descendantJobs(mapOf(
+            "root" to MgyTrajectorySummary(),
+            "child" to MgyTrajectorySummary(parentConversationId = "root"),
+            "grandchild" to MgyTrajectorySummary(parentConversationId = "child", status = "CASCADE_RUN_STATUS_RUNNING"),
+            "other" to MgyTrajectorySummary(parentConversationId = "unrelated", status = "CASCADE_RUN_STATUS_RUNNING"),
+        ), "root")
+        assertEquals(listOf("gravity:cascade:grandchild"), jobs.map { it.id })
+        assertEquals("child", jobs.single().sessionID)
+    }
+
+    @Test fun cancelBackgroundJobUsesSubagentTreeStop() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"status":"ok"}"""))
+        gateway.start()
+        try {
+            MgyOpenCodeClient.liveValue.cancelJob(OpenCodeServer(gateway.url("/").toString(), "unused", "token"), "gravity:cascade:child")
+            val request = gateway.takeRequest()
+            assertEquals("/gateway/subagent/stop", request.path)
+            assertTrue(request.body.readUtf8().contains("\"conversationId\":\"child\""))
+        } finally { gateway.shutdown() }
+    }
+
+    @Test fun cancelledGatewayReadDoesNotWaitForTheSocketTimeout() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"status":"connected"}""").setBodyDelay(5, java.util.concurrent.TimeUnit.SECONDS))
+        gateway.start()
+        try {
+            val pending = async(kotlinx.coroutines.Dispatchers.Default) { MgyApi(OpenCodeServer(gateway.url("/").toString(), "unused", "token")).status() }
+            assertTrue(gateway.takeRequest(2, java.util.concurrent.TimeUnit.SECONDS) != null)
+            val start = System.nanoTime()
+            pending.cancel()
+            pending.join()
+            assertTrue("Cancellation must release the coroutine immediately", (System.nanoTime() - start) / 1_000_000 < 1000)
+        } finally { gateway.shutdown() }
+    }
+
+    @Test fun graphRefreshesReuseTheirCredentialScopedConnectionPool() = runBlocking {
+        val gateway = MockWebServer()
+        repeat(2) {
+            gateway.enqueue(MockResponse().setBody("""{"trajectorySummaries":{"root":{"summary":"Root"}}}"""))
+            gateway.enqueue(MockResponse().setBody("""{"messages":[]}"""))
+            gateway.enqueue(MockResponse().setResponseCode(404).setBody("{}"))
+        }
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "unused", "token")
+            repeat(2) { ai.opencode.server.gravity.GravityActivityClient.liveValue.read(server, "root") }
+            val sequence = (0 until 6).map { gateway.takeRequest().sequenceNumber }
+            assertEquals((0 until 6).toList(), sequence)
+        } finally { gateway.shutdown() }
+    }
+
+
+    @Test fun nativeTerminalAcceptsNestedCreateAndAcknowledgedUnicodeInput() = runBlocking {
+        val gateway=MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"terminal":{"terminalId":"terminal-own","title":"Shell"}}"""))
+        gateway.enqueue(MockResponse().setBody("""{"ackedOffset":"4"}"""))
+        gateway.start(java.net.InetAddress.getByName("127.0.0.1"),0)
+        try {
+            val server=OpenCodeServer(url=gateway.url("/").toString(),username="",password="fixture-token")
+            assertEquals("terminal-own",MgyRemoteClient.createTerminal(server,"cascade-own").id)
+            assertEquals(4L,MgyRemoteClient.terminalInput(server,"terminal-own","stream-own",0,"я\r\n"))
+            gateway.takeRequest()
+            val request=gateway.takeRequest()
+            val body=kotlinx.serialization.json.Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+            assertEquals("stream-own",body["inputStreamId"]?.jsonPrimitive?.content)
+            assertEquals("0",body["inputOffset"]?.jsonPrimitive?.content)
+            assertEquals("я\r\n",body["input"]?.jsonPrimitive?.content)
+            assertEquals("Bearer fixture-token",request.getHeader("Authorization"))
+        } finally {gateway.shutdown()}
+    }
+    @Test fun nativeGitCommitIsNotRetriedAfterAnUncertainServerFailure() = runBlocking {
+        val gateway=MockWebServer()
+        gateway.enqueue(MockResponse().setResponseCode(503).setBody("{}"))
+        gateway.enqueue(MockResponse().setBody("""{"committed":true}"""))
+        gateway.start(java.net.InetAddress.getByName("127.0.0.1"),0)
+        try {
+            val server=OpenCodeServer(url=gateway.url("/").toString(),username="",password="fixture-token")
+            val failed=runCatching {MgyRemoteClient.gitAction(server,"cascade-own",ai.opencode.server.gravity.GravityGitAction.Commit("One commit",listOf("a[1].txt")))}
+            assertTrue(failed.isFailure)
+            assertEquals(1,gateway.requestCount)
+        } finally {gateway.shutdown()}
+    }
+    @Test fun nativeTerminalDecoderPreservesMultibyteCharactersAcrossFrames() {
+        val decoder=TerminalUtf8Decoder()
+        val bytes="я🛰".toByteArray()
+        val text=bytes.map {decoder.decode(byteArrayOf(it))}.joinToString("")
+        assertEquals("я🛰",text)
+    }
+    @Test fun nativeBrowserTapUsesOneLeaseAndOrderedPointerPair() = runBlocking {
+        val gateway=MockWebServer();gateway.enqueue(MockResponse().setBody("{}"));gateway.start(java.net.InetAddress.getByName("127.0.0.1"),0)
+        try {
+            val server=OpenCodeServer(url=gateway.url("/").toString(),username="",password="fixture-token")
+            val view=ai.opencode.server.gravity.GravityBrowserView("view-own",ai.opencode.server.gravity.GravityBrowserTab("tab-own","Fixture","https://example.invalid"))
+            MgyRemoteClient.browserControl(server,view,ai.opencode.server.gravity.GravityBrowserLease("owned-lease",100),ai.opencode.server.gravity.GravityBrowserAction.Tap(111,222))
+            val body=kotlinx.serialization.json.Json.parseToJsonElement(gateway.takeRequest().body.readUtf8()).jsonObject
+            assertEquals("owned-lease",body["controlToken"]?.jsonPrimitive?.content)
+            val events=body["inputEvents"] as kotlinx.serialization.json.JsonArray
+            assertEquals("POINTER_DOWN",events[0].jsonObject["kind"]?.jsonPrimitive?.content)
+            assertEquals("POINTER_UP",events[1].jsonObject["kind"]?.jsonPrimitive?.content)
+            assertEquals("111",events[0].jsonObject["xPx"]?.jsonPrimitive?.content)
+        } finally {gateway.shutdown()}
+    }
+    @Test fun nativeBrowserRejectsInvalidImageDimensionsAndActiveSchemes() = runBlocking {
+        val gateway=MockWebServer();gateway.enqueue(MockResponse().setBody("""{"imageData":"AA==","widthPx":9000,"heightPx":10}"""));gateway.start(java.net.InetAddress.getByName("127.0.0.1"),0)
+        try {
+            val server=OpenCodeServer(url=gateway.url("/").toString(),username="",password="fixture-token")
+            val view=ai.opencode.server.gravity.GravityBrowserView("view-own",ai.opencode.server.gravity.GravityBrowserTab("tab-own","Fixture",""))
+            assertTrue(runCatching {MgyRemoteClient.browserFrame(server,view)}.isFailure)
+            assertTrue(runCatching {MgyRemoteClient.browserControl(server,view,ai.opencode.server.gravity.GravityBrowserLease("owned-lease",100),ai.opencode.server.gravity.GravityBrowserAction.Navigate("javascript:alert(1)"))}.isFailure)
+            assertEquals(1,gateway.requestCount)
+        } finally {gateway.shutdown()}
+    }
+
+    @Test fun nativeGitWorkspaceSessionIsNotForcedOutsideItsProject() = runBlocking {
+        val gateway=MockWebServer();gateway.enqueue(MockResponse().setBody("""{"cascadeId":"own-check"}"""));gateway.start(java.net.InetAddress.getByName("127.0.0.1"),0)
+        try {
+            val server=OpenCodeServer(url=gateway.url("/").toString(),username="",password="fixture-token")
+            MgyApi(server).createCascade("file:///C:/own-repo",null,null)
+            val body=kotlinx.serialization.json.Json.parseToJsonElement(gateway.takeRequest().body.readUtf8()).jsonObject
+            assertEquals("file:///C:/own-repo",body["workspaceUri"]?.jsonPrimitive?.content)
+            assertTrue("A real workspace must not be mapped to outside-of-project",body["projectId"]==null)
+        } finally {gateway.shutdown()}
+    }
+    @Test
+    fun rejectedEventSocketNeverPretendsConnectedAndPreserves401() = runBlocking {
+        val gateway=MockWebServer()
+        gateway.enqueue(MockResponse().setResponseCode(401).setBody("Unauthorized"))
+        gateway.start()
+        try {
+            val server=OpenCodeServer(gateway.url("/").toString(),"", "test-token")
+            val failure=runCatching { kotlinx.coroutines.withTimeout(5000) {MgyOpenCodeClient.liveValue.events(server).first()} }.exceptionOrNull()
+            assertTrue("A refused socket must not report Connected",failure is OpenCodeClientError)
+            assertEquals(401,(failure as OpenCodeClientError).statusCode)
+        } finally {gateway.shutdown()}
+    }
+
+    @Test
+    fun terminalDecoderKeepsUtf8AcrossOutputFrames() {
+        val decoder=TerminalUtf8Decoder()
+        val bytes="Привет 🛰".toByteArray(Charsets.UTF_8)
+        val actual=bytes.joinToString("") { decoder.decode(byteArrayOf(it)) }
+        assertEquals("Привет 🛰",actual)
+    }
+
+    @Test fun idleGatewayHeartbeatCountsAsLiveStreamActivity() = runBlocking {
+        val gateway=MockWebServer()
+        gateway.enqueue(MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {
+            override fun onOpen(webSocket:okhttp3.WebSocket,response:okhttp3.Response) { webSocket.send("""{"type":"beat","unchanged":true}""") }
+            override fun onClosing(webSocket:okhttp3.WebSocket,code:Int,reason:String) { webSocket.close(code,reason) }
+        }))
+        gateway.start()
+        var heard=0;var ended=0
+        try {
+            val server=OpenCodeServer(gateway.url("/").toString(),"mgy","token")
+            ai.opencode.core.dependencies.withDependenciesSuspending({
+                this[ai.opencode.server.ServerLinkClient]=ai.opencode.server.ServerLinkClient.testValue.copy(noteStreamActivity={heard++},noteStreamEnded={ended++})
+            }) {
+                val event=kotlinx.coroutines.withTimeout(5000) { MgyOpenCodeClient.liveValue.events(server).first() }
+                assertEquals(ai.opencode.server.OpenCodeServerEvent.Connected,event)
+            }
+            assertEquals(1,heard)
+            assertEquals(1,ended)
+        } finally {gateway.shutdown()}
+    }
+
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "product": "Gravity",
+  "tag": "v0.8.15-gravity.2",
+  "prepared": "2026-11-30",
+  "publicationStatus": "local-only; Android upstream licensing unresolved",
+  "android": {
+    "version": "0.8.15-gravity.2",
+    "versionCode": 8,
+    "package": "ai.opencode.mobilecode.benchmark",
+    "certificateSha256": "22eda7129b7d0533bfb793b7cdef16aabd9c34e9e011065fe4f183adc68a3bad",
+    "sha256": "6D64FA802FA28184036EC1E1C3DF0A33F1C0923DD92824120B32AD297AEE800B"
+  },
+  "gateway": {
+    "version": "1.3.0-gravity.3",
+    "sha256": "6D0A41B31A0A00279179BEFF9CA6B4E358F4671590057B5E209224936CA875F8"
+  },
+  "distribution": {
+    "apkAsset": "Gravity.apk",
+    "setupAsset": "Gravity-Setup-windows-x64.zip",
+    "target": "Windows x64 + Android API33+",
+    "port": 58900,
+    "network": "Tailscale only"
+  }
+}

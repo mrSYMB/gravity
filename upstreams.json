@@ -1,0 +1,16 @@
+{
+  "recorded": "2026-11-30",
+  "android": {
+    "repository": "https://github.com/anomalyco/opencode-android",
+    "upstreamTag": "v0.8.15",
+    "upstreamCommit": "a99673e4",
+    "gravityCommit": "749c1c80cc1b716df55031bfc45dc274602ec503",
+    "license": "No project-wide license located at v0.8.15; do not assume MIT"
+  },
+  "gateway": {
+    "repository": "https://github.com/GHSaiMo/antigravity-mobile",
+    "upstreamCommit": "12188a1",
+    "gravityCommit": "cc8ae06ca6919969ad0d75358c411953c41f35d2",
+    "license": "MIT; original notice retained at gateway/LICENSE"
+  }
+}

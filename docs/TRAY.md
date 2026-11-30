@@ -57,5 +57,5 @@ only its own tray instance before replacement, validates the task and supports a
 protected rollback. Uninstall removes both tasks/components, keeping data by default.
 
 No computer-use, UI clicking, screenshots, admin cleanup or external publication is
-part of the tray verification. The old mgy administrative cleanup remains deferred
-until the user's approval on their laptop.
+part of the tray verification. The subsequent approved old mgy cleanup is recorded
+in VALIDATION.md; it does not change tray behavior.

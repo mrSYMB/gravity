@@ -51,9 +51,16 @@ if ($task) {
 }
 $processes = @(Get-CimInstance Win32_Process -Filter "Name='mgy.exe'" | Where-Object { $_.ExecutablePath -eq $paths.LegacyBinary })
 foreach ($process in $processes) { Stop-Process -Id $process.ProcessId -ErrorAction Stop }
-foreach ($name in @('MultigravityGateway', 'mgy', 'Multigravity')) {
-    $value = Get-ItemPropertyValue -LiteralPath $runKey -Name $name -ErrorAction SilentlyContinue
-    if ($value -and $value -like "*$($paths.LegacyBinary)*") { Remove-ItemProperty -LiteralPath $runKey -Name $name }
+if (Test-Path -LiteralPath $runKey) {
+    $runValues = Get-ItemProperty -LiteralPath $runKey
+    foreach ($name in @('MultigravityGateway', 'mgy', 'Multigravity')) {
+        # A missing Run value is normal on task-only or partially removed installs.
+        # Get-ItemPropertyValue can throw even with SilentlyContinue under Stop.
+        $entry = $runValues.PSObject.Properties[$name]
+        if ($entry -and $entry.Value -is [string] -and $entry.Value -like "*$($paths.LegacyBinary)*") {
+            Remove-ItemProperty -LiteralPath $runKey -Name $name
+        }
+    }
 }
 if ($legacyRules.Count -gt 0) {
     $legacyRules | Remove-NetFirewallRule

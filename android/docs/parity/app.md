@@ -103,3 +103,12 @@ Visible app labels, onboarding wordmarks, share UI and notification branding use
 Gravity connection divergence: the form omits unused username/proxy headers; legacy stored identity remains compatible. Settings probes `/gateway/status` with the mgy Bearer token, rejects disconnected upstreams, and colours the status and trace green/amber/red.
 
 Gravity fork: preserve gateway adapter, saved connection identities, grayscale branding, hidden project overlay touch fix, and coloured mgy health probe while integrating v0.8.15.
+
+## Gravity pairing divergence (2026-11-30)
+
+Gravity retains the upstream scan/paste, confirmation and saved-server replacement flow.
+The production adapter redeems `gravity://pair` by POST `/api/v1/auth/pair`,
+receives a dedicated device token, and saves a per-origin identity in Android Keystore
+for credential rotation on re-pairing. Invitations are shown by the Windows tray
+or `gravity pair`, expire after 5 minutes, and contain only the Tailscale origin.
+English/Russian copy names Gravity; other locale wording remains an upstream follow-up.

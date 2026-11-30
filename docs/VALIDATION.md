@@ -1,5 +1,40 @@
 # Проверка локального релизного комплекта
 
+## v0.8.15-gravity.3-pairing.1 — 30 ноября 2026
+
+- Android `.3` / code9 собран `:app:assembleBenchmark`. Package и сертификат
+  совпадают с предыдущей установленной версией; `apksigner verify` пройден.
+- 52 JVM-теста: GravityPairingTest (4), MgyApiTest (38), PairPageLinkTests (6),
+  PairingLinkNameTests (4). Проверены схема/вставка, обмен, отсутствие redirect/retry,
+  отдельная per-origin identity, применение выданного токена. Русские ресурсы:
+  translations.py ru — 0 missing / 0 to fix (10 предупреждений в прежних strings).
+- Go `internal/auth` и `internal/config` прошли с отдельными HOME/USERPROFILE:
+  требование admin даже на loopback, TTL, PNG, GET без расходования кода,
+  запрет replay, токен устройства, ротация и отзыв.
+- Трей: 24 assertions без UI и сетевых слушателей. Проверены POST/admin credential,
+  чтение ответа с nanosecond expiry и ошибка отсутствия Tailscale.
+- Установщик: 34 assertions в PowerShell 7.6.9 и Windows PowerShell 5.1.
+  Bundle/ZIP и SHA-256 отдельно проверены. Предыдущий опубликованный комплект
+  сохранён; новый находится в собственной локальной папке artifacts.
+- Штатный установщик реально обновил ПК до gateway `.4` и tray 1.1.0.
+  Hash установленных EXE совпадает с release.json; обе задачи соответствуют
+  Limited/Interactive definition; прежнее узкое Firewall правило Tailscale валидно.
+  Значок подтверждён через локальный IPC; авторизованный health — connected.
+- Живой опыт: CLI invitation, настоящий PNG прочитан ZXing без вывода QR/code;
+  временный device прошёл pairing, replay отклонён, повторное pairing заменило
+  токен, старый получил 401. Tailscale WebSocket выдал HTTP101, hello и два beat.
+  Временное устройство отозвано; его токен после отзыва получил 401.
+- Независимый статический review: Required с ротацией токена исправлен и повторно
+  одобрен. git diff --check без ошибок.
+
+Пределы: физический телефон после обновления APK ещё не проверялся; CUA/GUI
+автоматизация не использовалась. Новые инструкции локализованы EN/RU; остальные
+локали сохраняют upstream copy. Полная чистая Windows VM установка и полный
+набор lint/тестов всех Android модулей в этой задаче не запускались.
+GitHub push и загрузка Release assets остаются за владельцем.
+
+## Проверки предыдущего комплекта до QR (история)
+
 Дата: 30 ноября 2026. Публикация в GitHub не выполнялась.
 
 - 30 проверок установщика прошли в PowerShell 7.6.9 и Windows PowerShell 5.1:

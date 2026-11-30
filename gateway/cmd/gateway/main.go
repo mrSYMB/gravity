@@ -43,7 +43,7 @@ import (
 )
 
 // Version represents the Multigravity Gateway release version.
-var Version = "1.3.0-gravity.3"
+var Version = "1.3.0-gravity.4"
 
 // envDisabled reports whether an opt-out switch is explicitly turned off ("0", "false", "off", "no").
 func envDisabled(name string) bool {
@@ -1818,7 +1818,7 @@ func runPairCmd(args []string) {
 		return
 	}
 
-	u := fmt.Sprintf("http://%s:%d/api/v1/auth/session", localControlHost(), targetPort)
+	u := fmt.Sprintf("http://%s:%d/api/v1/auth/gravity/session", localControlHost(), targetPort)
 	req, err := http.NewRequest(http.MethodPost, u, nil)
 	if err != nil {
 		fmt.Fprint(os.Stderr, i18n.Sprintf("❌ 创建请求失败: %v\n", "❌ Failed to create request: %v\n", err))
@@ -2212,6 +2212,7 @@ func buildRouterWithOptions(
 
 	// Auth & E2EE endpoints
 	rootMux.HandleFunc("/api/v1/auth/pair", authHandler.HandlePair)
+	rootMux.HandleFunc("/api/v1/auth/gravity/session", authHandler.HandleGravitySession)
 	rootMux.HandleFunc("/api/v1/auth/unpair", authHandler.HandleUnpair)
 	rootMux.HandleFunc("/api/v1/auth/logout", authHandler.HandleLogout)
 	rootMux.HandleFunc("/api/v1/auth/session", authHandler.HandleNewPairingSession)

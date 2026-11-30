@@ -7,13 +7,14 @@
 | --- | --- |
 | [QUICKSTART.md](QUICKSTART.md) | Установка и подключение первого или второго ПК |
 | [OFFLINE-INSTALL.md](OFFLINE-INSTALL.md) | Автономный комплект, обновление, автозапуск и удаление |
+| [PAIRING.md](PAIRING.md) | QR, pairing-ссылка, отдельный токен телефона и отзыв |
 | [TRAY.md](TRAY.md) | Устройство Windows-трея и управление шлюзом |
 | [CAPABILITIES.md](CAPABILITIES.md) | Возможности приложения и оставшиеся ограничения |
 | [BUILD.md](BUILD.md) | Сборка Android, шлюза и трея, сохранение подписи APK |
 | [VALIDATION.md](VALIDATION.md) | Выполненные проверки и их пределы |
 | [PUBLISH.md](PUBLISH.md) | Ручная загрузка исходников и ассетов в приватный GitHub |
 | [LICENSE-REVIEW.md](LICENSE-REVIEW.md) | Происхождение и состояние проверки лицензий |
-| [Примечания к текущему выпуску](releases/v0.8.15-gravity.2-tray.1.md) | Готовое описание для GitHub Release |
+| [Примечания к текущему выпуску](releases/v0.8.15-gravity.3-pairing.1.md) | Готовое описание для GitHub Release |
 
 Токены, личные настройки, логи и ключ подписи хранятся отдельно от документации,
 исходников и готовых релизов.

@@ -321,10 +321,20 @@ private fun PairingActionsButtons(store: StoreOf<AppFeature.State, AppFeature.Ac
     val colors = OpenCodeTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PairingActionButton(
-            onClick = { store.send(AppFeature.Action.AddServerTapped) },
+            onClick = { store.send(AppFeature.Action.ScanPairingCodeTapped) },
             container = colors.text,
             content = colors.canvas,
-        ) { Text("Connect to Gravity", style = PairingActionLabel, textAlign = TextAlign.Center) }
+        ) { Text(stringResource(R.string.app_gravity_scan), style = PairingActionLabel, textAlign = TextAlign.Center) }
+        PairingActionButton(
+            onClick = { store.send(AppFeature.Action.PastePairingCodeTapped) },
+            container = colors.groupedCard,
+            content = colors.text,
+        ) { Text(stringResource(R.string.app_gravity_paste), style = PairingActionLabel, textAlign = TextAlign.Center) }
+        PairingActionButton(
+            onClick = { store.send(AppFeature.Action.AddServerTapped) },
+            container = colors.groupedCard,
+            content = colors.text,
+        ) { Text(stringResource(R.string.app_gravity_manual), style = PairingActionLabel, textAlign = TextAlign.Center) }
     }
 }
 
@@ -369,22 +379,22 @@ private fun SetupSteps(store: StoreOf<AppFeature.State, AppFeature.Action>) {
     val otherWaysToInstall = stringResource(R.string.app_setup_other_ways_to_install)
     Column {
         Text(
-            "On your computer, run gravity. It discovers Antigravity and serves this phone over Tailscale.",
+            stringResource(R.string.app_gravity_start),
             style = OpenCodeTextStyles.body,
             modifier = Modifier.padding(vertical = 16.dp),
         )
         HorizontalDivider()
-        SetupSection("Address") {
+        SetupSection(stringResource(R.string.app_gravity_connect_title)) {
             Text(
-                "Use the computer's Tailscale address, port 58900: http://100.x.x.x:58900",
+                stringResource(R.string.app_gravity_connect_hint),
                 style = OpenCodeTextStyles.footnote,
                 color = linkColor,
             )
         }
         HorizontalDivider()
-        SetupSection("Admin token") {
+        SetupSection(stringResource(R.string.app_gravity_invitation_title)) {
             Text(
-                "On the computer it is in ~/.gravity/admin_token. Paste it into the Gravity token field.",
+                stringResource(R.string.app_gravity_invitation_hint),
                 style = OpenCodeTextStyles.footnote,
                 color = linkColor,
             )

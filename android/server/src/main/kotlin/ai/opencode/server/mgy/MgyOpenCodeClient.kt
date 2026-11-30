@@ -56,9 +56,7 @@ internal object MgyOpenCodeClient {
 
     val liveValue: OpenCodeClient = OpenCodeClient(
         health = ::health,
-        redeemPairing = {
-            throw OpenCodeClientError("Pairing is not used with Gravity. Enter the Gravity URL and token manually.")
-        },
+        redeemPairing = GravityPairing::redeem,
         homeSnapshot = { server ->
             val mgy = api(server)
             val projects = MgyMapping.projects(mgy.projects())

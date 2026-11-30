@@ -15,15 +15,15 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Gravity")]
 [assembly: AssemblyProduct("Gravity Tray")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 namespace Gravity.Tray
 {
     [DataContract] public sealed class TrayReply
     {
         [DataMember(Name = "ok")] public bool Ok;
-        [DataMember(Name = "version")] public string Version = "1.0.0";
+        [DataMember(Name = "version")] public string Version = "1.1.0";
         [DataMember(Name = "pid")] public int Pid = Process.GetCurrentProcess().Id;
         [DataMember(Name = "executable")] public string Executable = Application.ExecutablePath;
         [DataMember(Name = "iconVisible")] public bool IconVisible;
@@ -102,6 +102,8 @@ namespace Gravity.Tray
         private readonly NotifyIcon icon;
         private readonly ContextMenuStrip menu = new ContextMenuStrip();
         private readonly ToolStripMenuItem status = new ToolStripMenuItem { Enabled = false };
+        private readonly ToolStripMenuItem pair = new ToolStripMenuItem("Подключить телефон…");
+        private PairingForm pairingForm;
         private readonly ToolStripMenuItem start = new ToolStripMenuItem("Запустить шлюз");
         private readonly ToolStripMenuItem restart = new ToolStripMenuItem("Перезапустить шлюз");
         private readonly ToolStripMenuItem stop = new ToolStripMenuItem("Остановить шлюз");
@@ -124,11 +126,15 @@ namespace Gravity.Tray
             IntPtr handle = dispatcher.Handle;
             using (var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("Gravity.ico"))
                 icon = new NotifyIcon { Icon = new Icon(resource, new Size(32, 32)), Text = "Gravity", ContextMenuStrip = menu };
-            menu.Items.AddRange(new ToolStripItem[] { status, new ToolStripSeparator(), start, restart, stop,
+            menu.Items.AddRange(new ToolStripItem[] { status, new ToolStripSeparator(), pair, new ToolStripSeparator(), start, restart, stop,
                 new ToolStripSeparator(), new ToolStripMenuItem("Открыть папку Gravity", null, delegate { OpenFile(data, true); }),
                 new ToolStripMenuItem("Открыть журнал", null, delegate { OpenFile(Path.Combine(data, "logs", "service.log"), false); }),
                 new ToolStripSeparator(), exit });
             exit.ToolTipText = "Остановить шлюз и убрать значок. Автозапуск при следующем входе в Windows сохранится.";
+            pair.Click += delegate {
+                if (pairingForm == null || pairingForm.IsDisposed) pairingForm = new PairingForm(gateway, icon.Icon);
+                pairingForm.Show(); pairingForm.Activate();
+            };
             start.Click += async delegate { await PerformAsync("start", true); };
             restart.Click += async delegate { await PerformAsync("restart", true); };
             stop.Click += async delegate { await PerformAsync("stop", true); };
@@ -155,6 +161,7 @@ namespace Gravity.Tray
             icon.Text = ("Gravity: " + TrayController.Caption(controller.State));
             start.Enabled = !controller.Busy && controller.State != GatewayState.Running && controller.State != GatewayState.NoUpstream && controller.State != GatewayState.Unauthorized;
             stop.Enabled = restart.Enabled = !controller.Busy && controller.State != GatewayState.Stopped;
+            pair.Enabled = !controller.Busy && controller.State != GatewayState.Stopped;
             exit.Enabled = !controller.Busy;
         }
 
@@ -248,6 +255,7 @@ namespace Gravity.Tray
         {
             if (disposing) {
                 if (!disposed) { disposed = true; lifetime.Cancel(); }
+                if (pairingForm != null) pairingForm.Dispose();
                 timer.Dispose(); icon.Visible = false; icon.Icon.Dispose(); icon.Dispose(); menu.Dispose();
                 dispatcher.Dispose(); gateway.Dispose();
             }

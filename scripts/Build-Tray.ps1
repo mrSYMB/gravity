@@ -9,7 +9,7 @@ if (-not (Test-Path -LiteralPath $compiler)) { throw '.NET Framework 4.8 C# comp
 & python (Join-Path $source 'build_icon.py')
 if ($LASTEXITCODE -ne 0) { throw 'Icon packaging failed.' }
 $icon = Join-Path $source 'Assets\Gravity.ico'
-$files = @('TrayController.cs', 'GatewayControl.cs', 'Program.cs') | ForEach-Object { Join-Path $source $_ }
+$files = @('TrayController.cs', 'GatewayControl.cs', 'PairingForm.cs', 'Program.cs') | ForEach-Object { Join-Path $source $_ }
 $common = @('/nologo', '/langversion:5', '/platform:x64', '/optimize+', '/codepage:65001', '/warn:4',
     '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Net.Http.dll', '/r:System.Runtime.Serialization.dll', '/r:System.Core.dll',
     ('/resource:' + $icon + ',Gravity.ico'))

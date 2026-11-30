@@ -17,9 +17,9 @@ android {
         // CI stamps builds so testers can tell them apart: the workflow run number as the
         // version code (each build installs over the last), the release tag's version
         // (OC_VERSION_NAME) for releases, else the short commit SHA in the name.
-        versionCode = providers.environmentVariable("OC_VERSION_CODE").orNull?.toIntOrNull() ?: 8
+        versionCode = providers.environmentVariable("OC_VERSION_CODE").orNull?.toIntOrNull() ?: 9
         versionName = providers.environmentVariable("OC_VERSION_NAME").orNull
-            ?: ("0.8.15-gravity.2" + (providers.environmentVariable("OC_VERSION_SUFFIX").orNull?.let { "-$it" } ?: ""))
+            ?: ("0.8.15-gravity.3" + (providers.environmentVariable("OC_VERSION_SUFFIX").orNull?.let { "-$it" } ?: ""))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // The release bundle is built unsigned; release.yml signs it with the Play upload key.

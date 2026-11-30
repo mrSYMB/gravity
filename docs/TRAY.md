@@ -1,4 +1,4 @@
-# Gravity tray 1.0.0
+# Gravity tray 1.1.0
 
 Windows x64, .NET Framework 4.8+, standalone GUI subsystem EXE, no PowerShell host.
 Native WinForms NotifyIcon and ContextMenuStrip; no browser/web shell.
@@ -10,7 +10,7 @@ The ICO embeds the existing approved Android ic_launcher.png frames, byte-for-by
 source hashes; the same ICO is the executable icon and managed NotifyIcon resource.
 Windows scales the selected frame for the notification-area DPI.
 
-Menu: disabled status row, Start, Restart, Stop, data folder, service log, Exit.
+Menu: disabled status row, Connect phone, Start, Restart, Stop, data folder, service log, Exit.
 Stop keeps the tray. Exit stops the gateway and only then closes the icon; an
 already stopped gateway can also exit. Failure leaves the icon/menu available.
 Windows login auto-start remains enabled after Exit; it is not a permanent disable.
@@ -59,3 +59,12 @@ protected rollback. Uninstall removes both tasks/components, keeping data by def
 No computer-use, UI clicking, screenshots, admin cleanup or external publication is
 part of the tray verification. The subsequent approved old mgy cleanup is recorded
 in VALIDATION.md; it does not change tray behavior.
+
+## Phone pairing
+
+Connect phone (Подключить телефон…) opens a native WinForms window with our icon,
+QR, Copy link, New QR and a five-minute countdown. It requests the invitation from
+loopback using the private admin file; the admin key never enters the QR/link.
+The form cancels outstanding I/O and disposes its image/timer on close or tray exit.
+No browser, additional listener, Firewall rule or background helper is started.
+See [PAIRING.md](PAIRING.md) for user steps and the authentication contract.

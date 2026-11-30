@@ -110,7 +110,7 @@ func IsWhitelistedPath(path string) bool {
 	}
 
 	// Auth and device management endpoints (handled by AuthHandler / Hub / NodeAgent with their own strict permission & LAN checks)
-	if path == "/api/v1/auth/pair" || path == "/api/v1/auth/unpair" || path == "/api/v1/auth/logout" || path == "/api/v1/auth/session" || path == "/api/v1/auth/ws-ticket" || path == "/api/v1/auth/endpoints" ||
+	if path == "/api/v1/auth/gravity/session" || path == "/api/v1/auth/pair" || path == "/api/v1/auth/unpair" || path == "/api/v1/auth/logout" || path == "/api/v1/auth/session" || path == "/api/v1/auth/ws-ticket" || path == "/api/v1/auth/endpoints" ||
 		path == "/api/v1/devices" || path == "/api/v1/devices/" || strings.HasPrefix(path, "/api/v1/devices/") ||
 		path == "/api/v1/hub/register" ||
 		path == "/api/v1/hub/pair-request" || path == "/api/v1/hub/pair-confirm" || path == "/api/v1/hub/verify" {
@@ -434,7 +434,6 @@ func MaxBytesMiddleware(maxBytes int64, next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
-
 
 // isWebSocketPath reports whether path is a gateway WebSocket endpoint that may authenticate with a
 // one-time ticket or query token (browsers cannot set headers on WebSocket connections).

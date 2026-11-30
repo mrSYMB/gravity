@@ -35,7 +35,7 @@ data class OpenCodePairingLink(
     val deepLinkURL: String
         get() {
             val items = listOf("code" to code) + candidateOrigins.map { "url" to it } + listOfNotNull(name?.let { "name" to it })
-            return "opencode-ios://pair?" + items.joinToString("&") {
+            return "gravity://pair?" + items.joinToString("&") {
                 percentEncodeQueryComponent(it.first) + "=" + percentEncodeQueryComponent(it.second)
             }
         }
@@ -143,8 +143,8 @@ data class OpenCodePairingLink(
             return OpenCodePairingLink(origins[0], first.code, origins.drop(1))
         }
 
-        private val wrapBreak = Regex("""[ \t]*\r?\n[ \t]*(?![ \t]*\r?\n|(?i:https?|opencode(?:-ios)?)://)""")
-        private val copiedLink = Regex("""(?i)(?:https?|opencode(?:-ios)?)://[^\s<>"'`()\[\]{}]+""")
+        private val wrapBreak = Regex("""[ \t]*\r?\n[ \t]*(?![ \t]*\r?\n|(?i:https?|gravity|opencode(?:-ios)?)://)""")
+        private val copiedLink = Regex("""(?i)(?:https?|gravity|opencode(?:-ios)?)://[^\s<>"'`()\[\]{}]+""")
 
         private fun copiedLinks(text: String): List<OpenCodePairingLink> =
             copiedLink.findAll(text).mapNotNull { decode(it.value.trimEnd('.', ',', ';', ':', '!', '?')) }.toList()
@@ -182,7 +182,7 @@ data class OpenCodePairingLink(
         fun isPairingScheme(text: String): Boolean {
             val parts = UrlParts.parse(text.trimmedWhitespace()) ?: return false
             val scheme = parts.scheme?.lowercase() ?: return false
-            if (scheme != "opencode" && scheme != "opencode-ios") return false
+            if (scheme != "gravity" && scheme != "opencode" && scheme != "opencode-ios") return false
             val host = parts.host?.lowercase() ?: return false
             return host == "pair" || host == "connect"
         }

@@ -142,3 +142,12 @@ queries encoded `/` as `%2F`; transport failures recorded no failure phase
 Total: 321 `:server` tests (`./gradlew :server:testDebugUnitTest`; 2 skipped: opt-in live checks), all passing.
 
 | Gravity remote adapter (intentional fork extension; no iOS counterpart) | `gravity/GravityRemoteClient.kt`, `mgy/MgyRemoteClient.kt`, `MgyApi.kt` | Typed native tools API; UTF-8/offset terminal input, explicit Git paths, browser leases, honest WebSocket connection/401/heartbeat tracking. 38 targeted MgyApi tests pass. |
+
+## Gravity pairing divergence (2026-11-30)
+
+Gravity retains the upstream scan/paste, confirmation and saved-server replacement flow.
+The production adapter redeems `gravity://pair` by POST `/api/v1/auth/pair`,
+receives a dedicated device token, and saves a per-origin identity in Android Keystore
+for credential rotation on re-pairing. Invitations are shown by the Windows tray
+or `gravity pair`, expire after 5 minutes, and contain only the Tailscale origin.
+English/Russian copy names Gravity; other locale wording remains an upstream follow-up.

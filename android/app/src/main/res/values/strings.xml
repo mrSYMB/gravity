@@ -110,4 +110,14 @@
     <string name="app_server_form_hint_new">Enter the Gravity address and token from ~/.gravity/admin_token.</string>
     <string name="app_server_form_hint_edit_paired">Changes are saved once this server connects. This server was paired, so its password is a session token; scan a new pairing code instead of changing it.</string>
     <string name="app_server_form_hint_edit">Changes are saved once this server connects.</string>
+
+    <!-- Gravity direct Tailscale pairing -->
+    <string name="app_gravity_scan">Scan QR</string>
+    <string name="app_gravity_paste">Paste Link</string>
+    <string name="app_gravity_manual">Enter address manually</string>
+    <string name="app_gravity_start">Start Gravity and Antigravity on your computer. Turn on Tailscale on both devices, using the same account.</string>
+    <string name="app_gravity_connect_title">Connect your phone</string>
+    <string name="app_gravity_connect_hint">Right-click the Gravity tray icon → Подключить телефон. Scan its QR code or copy the link and choose Paste Link here.</string>
+    <string name="app_gravity_invitation_title">One-time invitation</string>
+    <string name="app_gravity_invitation_hint">The invitation lasts 5 minutes and works once. Gravity saves this phone’s access automatically.</string>
 </resources>

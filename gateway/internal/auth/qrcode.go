@@ -507,6 +507,14 @@ func GenerateQRCodePNG(host string, port int, code string, ssl bool, size int, e
 }
 
 func formatRawPairingQRCode(code string, uri string) string {
+	if strings.HasPrefix(uri, "gravity://pair?") {
+		qr, err := qrcode.New(uri, qrcode.Medium)
+		if err != nil {
+			return "Gravity pairing link (5 minutes, single use):\n" + uri + "\n"
+		}
+		return "Gravity — Scan QR or Paste Link in the phone app.\nTailscale must be connected on both devices. Valid 5 minutes, single use.\n" + renderTerminalQRCode(qr) + "\n" + uri + "\n"
+	}
+
 	var b strings.Builder
 	qr, err := qrcode.New(uri, qrcode.Medium)
 	if err != nil {
@@ -608,4 +616,3 @@ func isRelayDomainLabel(host string) bool {
 	customRelayHostsMu.RUnlock()
 	return matched
 }
-

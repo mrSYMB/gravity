@@ -73,6 +73,25 @@ internal class MgyApi(private val server: OpenCodeServer) {
 
     private val remoteMutationClient = client.newBuilder().callTimeout(130, TimeUnit.SECONDS).build()
 
+    /** A single-use POST must not be replayed, redirected, or use saved admin credentials. */
+    suspend fun redeemPairing(code: String, deviceKey: String): String {
+        val body = buildJsonObject {
+            put("pairing_code", code)
+            put("device_name", "Gravity Android")
+            put("platform", "android")
+            put("device_key", deviceKey)
+        }.toString()
+        val pairingClient = client.newBuilder()
+            .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build()
+        val response = execute(request("POST", "/api/v1/auth/pair", body), pairingClient)
+        val token = try { json.parseToJsonElement(response).jsonObject["device_token"]?.jsonPrimitive?.content }
+            catch (_: Exception) { null }
+        if (token.isNullOrBlank() || !token.matches(Regex("tok_[a-f0-9]{64}"))) {
+            throw OpenCodeClientError("Gravity returned an invalid pairing response.")
+        }
+        return token
+    }
+
     internal suspend fun remoteRequest(path: String, body: JsonObject? = null, longRunning: Boolean = false): JsonObject {
         require(path.startsWith("/gateway/"))
         val reply = execute(request(if (body == null) "GET" else "POST", path, body?.toString()), if (longRunning) remoteMutationClient else client)
@@ -483,7 +502,7 @@ internal class MgyApi(private val server: OpenCodeServer) {
     ): Request = try {
         val builder = Request.Builder()
             .url(baseUrl + path)
-            .header("Authorization", "Bearer $token")
+            .apply { if (token.isNotEmpty()) header("Authorization", "Bearer $token") }
             .header("Accept", "application/json")
             .header("Connect-Protocol-Version", "1")
         for ((name, value) in headers) builder.header(name, value)

@@ -45,13 +45,13 @@ git push -u origin main
 
 В репозитории откройте **Releases → Draft a new release**:
 
-- Создайте тег `v0.8.15-gravity.2-tray.1` на загруженной ветке `main`.
+- Создайте тег `v0.8.15-gravity.3-pairing.1` на загруженной ветке с исходниками этого выпуска.
 - Название: `Gravity 0.8.15 — Windows tray 1.0.0`.
 - Описание: скопируйте содержимое
-  [примечаний к выпуску](releases/v0.8.15-gravity.2-tray.1.md).
+  [примечаний к выпуску](releases/v0.8.15-gravity.3-pairing.1.md).
 
 Прикрепите ровно эти пять готовых файлов из локальной папки
-`artifacts/v0.8.15-gravity.2-tray.1/`:
+`artifacts/v0.8.15-gravity.3-pairing.1/`:
 
 | Файл | Для чего |
 | --- | --- |

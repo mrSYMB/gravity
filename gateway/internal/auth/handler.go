@@ -543,6 +543,7 @@ func (h *AuthHandler) hasValidToken(r *http.Request) bool {
 
 // HandlePair handles POST /api/v1/auth/pair.
 func (h *AuthHandler) HandlePair(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	if r.Method != http.MethodPost {
 		http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
 		return

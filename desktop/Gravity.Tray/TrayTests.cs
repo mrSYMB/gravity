@@ -5,9 +5,22 @@ using System.Reflection;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using System.IO;
+using System.Net;
 
 namespace Gravity.Tray
 {
+    internal sealed class PairingHttp : HttpMessageHandler
+    {
+        public HttpStatusCode Status = HttpStatusCode.OK;
+        public string Method, Path, Authorization;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Method = request.Method.Method; Path = request.RequestUri.AbsolutePath;
+            Authorization = request.Headers.Authorization.ToString();
+            return Task.FromResult(new HttpResponseMessage(Status) { Content = new StringContent("{\"uri\":\"gravity://pair?code=fixture\",\"png_base64\":\"\",\"expires_at\":\"2026-11-30T23:00:00.123456789Z\",\"origin\":\"http://100.100.10.20:58900\"}") });
+        }
+    }
     internal sealed class RefusedHttp : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -99,6 +112,25 @@ namespace Gravity.Tray
                 Assert(await absent.ProbeAsync() == GatewayState.Stopped, "An absent installed process must be stopped without any network request");
             using (var present = new GatewayControl("inert-test-only", "inert-data", () => true, new RefusedHttp()))
                 Assert(await present.ProbeAsync() == GatewayState.Unknown, "A live process with refused health must never be reported as safely stopped");
+            string fixture = Path.Combine(Path.GetTempPath(), "Gravity-pairing-test-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(fixture);
+            try {
+                File.WriteAllText(Path.Combine(fixture, "admin_token"), "fixture-admin-key\n");
+                var transport = new PairingHttp();
+                using (var pairing = new GatewayControl("inert-test-only", fixture, () => true, transport)) {
+                    var invitation = await pairing.CreateInvitationAsync(CancellationToken.None);
+                    Assert(invitation.URI == "gravity://pair?code=fixture", "Pairing response must decode without a console or browser");
+                    Assert(transport.Method == "POST" && transport.Path == "/api/v1/auth/gravity/session", "Invitation must use explicit POST on the Gravity endpoint");
+                    Assert(transport.Authorization == "Bearer fixture-admin-key", "Invitation must use the current private administrator credential");
+                    DateTimeOffset deadline;
+                    Assert(DateTimeOffset.TryParse(invitation.ExpiresAt, out deadline), "Go nanosecond expiry must parse on .NET Framework");
+                    transport.Status = HttpStatusCode.ServiceUnavailable;
+                    bool unavailable = false;
+                    try { await pairing.CreateInvitationAsync(CancellationToken.None); }
+                    catch (InvalidOperationException error) { unavailable = error.Message.Contains("Tailscale"); }
+                    Assert(unavailable, "Missing tailnet must show an actionable error");
+                }
+            } finally { File.Delete(Path.Combine(fixture, "admin_token")); Directory.Delete(fixture); }
         }
     }
 }

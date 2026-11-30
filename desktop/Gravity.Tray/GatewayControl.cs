@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Threading.Tasks;
+using System.Threading;
 
 namespace Gravity.Tray
 {
@@ -48,6 +49,7 @@ namespace Gravity.Tray
                 using (var request = new HttpRequestMessage(HttpMethod.Get, "http://127.0.0.1:58900/gateway/status"))
                 {
                     request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+                    request.Headers.Add("X-Forwarded-For", "127.0.0.1");
                     using (var response = await http.SendAsync(request))
                     {
                         if (response.StatusCode == HttpStatusCode.Unauthorized) return GatewayState.Unauthorized;
@@ -64,6 +66,26 @@ namespace Gravity.Tray
             catch (IOException) { return GatewayState.Unauthorized; }
             catch (UnauthorizedAccessException) { return GatewayState.Unauthorized; }
             catch { return GatewayState.Unknown; }
+        }
+
+        public async Task<PairingInvitation> CreateInvitationAsync(CancellationToken cancel)
+        {
+            string token = File.ReadAllText(Path.Combine(data, "admin_token")).Trim();
+            using (var request = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:58900/api/v1/auth/gravity/session"))
+            {
+                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+                using (var response = await http.SendAsync(request, cancel))
+                {
+                    if (response.StatusCode == HttpStatusCode.ServiceUnavailable)
+                        throw new InvalidOperationException("Включите Tailscale на компьютере и повторите попытку.");
+                    if (response.StatusCode == HttpStatusCode.NotFound)
+                        throw new InvalidOperationException("Для QR-подключения обновите шлюз Gravity.");
+                    if (!response.IsSuccessStatusCode)
+                        throw new InvalidOperationException("Не удалось создать приглашение. Проверьте, что шлюз запущен. При частых попытках подождите минуту.");
+                    using (var stream = await response.Content.ReadAsStreamAsync())
+                        return (PairingInvitation)new DataContractJsonSerializer(typeof(PairingInvitation)).ReadObject(stream);
+                }
+            }
         }
 
         public async Task<bool> RunAsync(string operation)
@@ -133,5 +155,13 @@ namespace Gravity.Tray
         {
             [DataMember(Name = "is_healthy")] public bool Healthy { get; set; }
         }
+    }
+
+    [DataContract] public sealed class PairingInvitation
+    {
+        [DataMember(Name = "uri")] public string URI { get; set; }
+        [DataMember(Name = "png_base64")] public string PNG { get; set; }
+        [DataMember(Name = "expires_at")] public string ExpiresAt { get; set; }
+        [DataMember(Name = "origin")] public string Origin { get; set; }
     }
 }

@@ -7,6 +7,7 @@ function Get-GravityPaths {
         Profile = $profilePath
         Bin = Join-Path $profilePath '.local\bin'
         Binary = Join-Path $profilePath '.local\bin\gravity.exe'
+        TrayBinary = Join-Path $profilePath '.local\bin\gravity-tray.exe'
         Data = Join-Path $profilePath '.gravity'
         LegacyData = Join-Path $profilePath '.multigravity'
         LegacyBinary = Join-Path $profilePath '.local\bin\mgy.exe'
@@ -131,7 +132,8 @@ function Test-GravityBundle {
     param([Parameter(Mandatory)][string]$Directory)
     $root = [IO.Path]::GetFullPath($Directory).TrimEnd('\', '/')
     $manifest = Get-Content -LiteralPath (Join-Path $root 'release-manifest.json') -Raw | ConvertFrom-Json
-    if ($manifest.schemaVersion -ne 1 -or $manifest.product -ne 'Gravity' -or $manifest.port -ne 58900) { throw 'Unsupported Gravity package manifest.' }
+    if ($manifest.schemaVersion -notin @(1, 2) -or $manifest.product -ne 'Gravity' -or $manifest.port -ne 58900) { throw 'Unsupported Gravity package manifest.' }
+    if ($manifest.schemaVersion -eq 2 -and $manifest.trayVersion -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid tray component version.' }
     if ($manifest.gatewayVersion -notmatch '^\d+\.\d+\.\d+-gravity\.\d+$' -or $manifest.androidVersion -notmatch '^\d+\.\d+\.\d+-gravity\.\d+$') { throw 'Invalid release version.' }
     $seen = @{}
     foreach ($file in $manifest.files) {
@@ -144,6 +146,11 @@ function Test-GravityBundle {
     }
     foreach ($required in @('gravity.exe', 'Gravity.apk', 'install.ps1', 'scripts/Install-Local.ps1', 'scripts/Gravity.Install.psm1', 'licenses/Gateway-MIT.txt')) {
         if (-not $seen.ContainsKey($required)) { throw "Required package file not covered by manifest: $required" }
+    }
+    if ($manifest.schemaVersion -eq 2) {
+        foreach ($required in @('gravity-tray.exe', 'scripts/Install-Tray.ps1')) {
+            if (-not $seen.ContainsKey($required)) { throw "Required tray package file missing: $required" }
+        }
     }
     foreach ($entry in Get-ChildItem -LiteralPath $root -Force -Recurse) {
         if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Package contains a reparse point.' }
@@ -224,6 +231,86 @@ function Test-GravityTaskDefinition {
         $Task.Principal.RunLevel.ToString() -eq 'Limited' -and $Task.Principal.LogonType.ToString() -eq 'Interactive' -and
         $trigger.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' -and $trigger.Enabled -and
         (Resolve-GravityUserSid $trigger.UserId) -eq $UserSid -and $Task.Settings.MultipleInstances.ToString() -eq 'IgnoreNew')
+}
+
+function New-GravityTrayTaskDefinition {
+    param([string]$Binary, [string]$Data)
+    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $action = New-ScheduledTaskAction -Execute $Binary -WorkingDirectory $Data
+    $trigger = New-ScheduledTaskTrigger -AtLogOn -User $sid
+    $principal = New-ScheduledTaskPrincipal -UserId $sid -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero)
+    New-ScheduledTask -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'Gravity notification-area controller; user logon, no console window'
+}
+
+function Test-GravityTrayTaskDefinition {
+    param($Task, [string]$Binary, [string]$Data)
+    if (-not $Task -or @($Task.Actions).Count -ne 1 -or @($Task.Triggers).Count -ne 1) { return $false }
+    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $action = @($Task.Actions)[0]; $trigger = @($Task.Triggers)[0]
+    return ($action.Execute -eq $Binary -and [string]::IsNullOrEmpty($action.Arguments) -and $action.WorkingDirectory -eq $Data -and
+        (Resolve-GravityUserSid $Task.Principal.UserId) -eq $sid -and $Task.Principal.RunLevel.ToString() -eq 'Limited' -and
+        $Task.Principal.LogonType.ToString() -eq 'Interactive' -and $trigger.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' -and
+        $trigger.Enabled -and (Resolve-GravityUserSid $trigger.UserId) -eq $sid -and $Task.Settings.MultipleInstances.ToString() -eq 'IgnoreNew')
+}
+
+function Invoke-GravityTrayCommand {
+    param([string]$Binary, [ValidateSet('status', 'quit', 'start', 'stop', 'restart', 'exit')][string]$Command)
+    $info = New-Object Diagnostics.ProcessStartInfo
+    $info.FileName = $Binary
+    $info.Arguments = '--' + $Command
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $info.StandardOutputEncoding = New-Object Text.UTF8Encoding($false)
+    $process = New-Object Diagnostics.Process
+    $process.StartInfo = $info
+    try {
+        $null = $process.Start()
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        $timeout = if ($Command -in @('status', 'quit')) { 8000 } else { 100000 }
+        if (-not $process.WaitForExit($timeout)) { $process.Kill(); throw 'Tray command timed out.' }
+        $reply = $stdout.GetAwaiter().GetResult() | ConvertFrom-Json
+        if ($process.ExitCode -ne 0 -or -not $reply.ok) { throw 'Gravity tray could not complete the command. It may be busy or not running.' }
+        $reply
+    } finally { $process.Dispose() }
+}
+
+function Wait-GravityTrayStopped {
+    param([string]$Binary)
+    $limit = [DateTime]::UtcNow.AddSeconds(10)
+    do {
+        $owned = @(Get-CimInstance Win32_Process -Filter "Name='gravity-tray.exe'" | Where-Object { $_.ExecutablePath -eq $Binary })
+        if ($owned.Count -eq 0) { return }
+        Start-Sleep -Milliseconds 150
+    } while ([DateTime]::UtcNow -lt $limit)
+    throw 'The installed tray did not close. No tray executable was replaced.'
+}
+
+function Stop-GravityTray {
+    param([string]$Binary)
+    $owned = @(Get-CimInstance Win32_Process -Filter "Name='gravity-tray.exe'" | Where-Object { $_.ExecutablePath -eq $Binary })
+    if ($owned.Count -eq 0) { return }
+    $state = Invoke-GravityTrayCommand $Binary 'status'
+    if ($state.executable -ne $Binary) { throw 'A different Gravity tray instance is running in this user session.' }
+    $null = Invoke-GravityTrayCommand $Binary 'quit'
+    Wait-GravityTrayStopped $Binary
+}
+
+function Wait-GravityTray {
+    param([string]$Binary, [string]$Version)
+    $limit = [DateTime]::UtcNow.AddSeconds(15)
+    do {
+        try {
+            $state = Invoke-GravityTrayCommand $Binary 'status'
+            if ($state.iconVisible -and $state.executable -eq $Binary -and $state.version -eq $Version) { return $state }
+        } catch { }
+        Start-Sleep -Milliseconds 250
+    } while ([DateTime]::UtcNow -lt $limit)
+    throw 'The tray did not confirm its icon and local control interface.'
 }
 
 function Wait-GravityStopped {

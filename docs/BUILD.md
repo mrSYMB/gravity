@@ -33,3 +33,12 @@ keystore даст другой сертификат и обновление не
 точные commits. Не выполнять git pull upstream в корень этого monorepo: исходные
 деревья находятся в android/ и gateway/. Обновление базы сначала интегрируется
 в соответствующем рабочем форке и проверяется, затем обновляется снимок и provenance.
+
+## Windows tray
+
+Run scripts/Build-Tray.ps1 on Windows with Python and .NET Framework compiler
+(standard Framework64/v4.0.30319/csc.exe). This emits assets/gravity-tray.exe with
+our existing ICO embedded in managed/Win32 resources and runs the controller tests.
+No additional NuGet dependencies or GUI toolkit downloads are needed. After a
+source change record its SHA-256 in release.json and rebuild the offline release.
+End-user package contains the compiled EXE; Python/compiler are not required there.

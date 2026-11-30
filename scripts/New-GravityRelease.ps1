@@ -16,17 +16,17 @@ if (Test-Path -LiteralPath $output) {
     $null = Assert-GravityContainedPath $output $artifacts
     Remove-Item -LiteralPath $output -Recurse -Force
 }
-foreach ($asset in @('gravity.exe', 'Gravity.apk')) {
+foreach ($asset in @('gravity.exe', 'Gravity.apk', 'gravity-tray.exe')) {
     $path = Join-Path (Join-Path $root 'assets') $asset
-    $expected = if ($asset -eq 'gravity.exe') { $release.gateway.sha256 } else { $release.android.sha256 }
+    $expected = switch ($asset) { 'gravity.exe' { $release.gateway.sha256 }; 'gravity-tray.exe' { $release.tray.sha256 }; default { $release.android.sha256 } }
     if ((Get-GravityFileHash $path) -ne $expected) { throw "Unverified input artifact: $asset" }
 }
 $bundle = Join-Path $output 'bundle'
 $null = New-Item -ItemType Directory -Path (Join-Path $bundle 'scripts') -Force
 $null = New-Item -ItemType Directory -Path (Join-Path $bundle 'licenses') -Force
-foreach ($asset in @('gravity.exe', 'Gravity.apk')) { Copy-Item -LiteralPath (Join-Path (Join-Path $root 'assets') $asset) -Destination $bundle }
+foreach ($asset in @('gravity.exe', 'Gravity.apk', 'gravity-tray.exe')) { Copy-Item -LiteralPath (Join-Path (Join-Path $root 'assets') $asset) -Destination $bundle }
 Copy-Item -LiteralPath (Join-Path $root 'install.ps1') -Destination $bundle
-foreach ($script in @('Gravity.Install.psm1', 'Install-Local.ps1', 'Remove-LegacyMgy.ps1', 'Complete-LegacyRemoval.ps1', 'Uninstall-Gravity.ps1')) {
+foreach ($script in @('Gravity.Install.psm1', 'Install-Local.ps1', 'Install-Tray.ps1', 'Remove-LegacyMgy.ps1', 'Complete-LegacyRemoval.ps1', 'Uninstall-Gravity.ps1')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $script) -Destination (Join-Path $bundle 'scripts')
 }
 foreach ($license in @('Gateway-MIT.txt', 'Inter-OFL.txt', 'OpenMono-OFL.txt')) {
@@ -38,7 +38,8 @@ $files = @(Get-ChildItem -LiteralPath $bundle -File -Recurse | Sort-Object FullN
     [ordered]@{ path = $_.FullName.Substring($bundle.Length + 1).Replace('\', '/'); bytes = $_.Length; sha256 = (Get-GravityFileHash $_.FullName) }
 })
 $manifest = [ordered]@{
-    schemaVersion = 1; product = 'Gravity'; tag = $release.tag; port = 58900
+    schemaVersion = 2; product = 'Gravity'; tag = $release.tag; port = 58900
+    trayVersion = $release.tray.version
     gatewayVersion = $release.gateway.version; androidVersion = $release.android.version
     androidPackage = $release.android.package; androidVersionCode = $release.android.versionCode
     androidCertificateSha256 = $release.android.certificateSha256

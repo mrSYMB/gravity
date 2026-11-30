@@ -1,0 +1,30 @@
+{
+  "description": "Approved grayscale Gravity launcher artwork, unchanged PNG frames in ICO container",
+  "frames": [
+    {
+      "source": "android/app/src/main/res/mipmap-mdpi/ic_launcher.png",
+      "size": 48,
+      "sha256": "4f0a06107d62ec70f3d20d60c869a082fd99e6fdd11f8642ba4a4b80d42b9835"
+    },
+    {
+      "source": "android/app/src/main/res/mipmap-hdpi/ic_launcher.png",
+      "size": 72,
+      "sha256": "ac504c0fe4ec8372d9e83df20dca809e64e359e60e7825d653dbe61d3bfdbf57"
+    },
+    {
+      "source": "android/app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+      "size": 96,
+      "sha256": "641ae6d1e249fb708c20a47000d145d147a13828a2e10f2fb96b05eaccde6046"
+    },
+    {
+      "source": "android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+      "size": 144,
+      "sha256": "aa3821fdda3766164ad9c394a64d430f09650fbbb2c99581552200402c6c77c5"
+    },
+    {
+      "source": "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+      "size": 192,
+      "sha256": "605b0698e226f166004a8d89626047bb3a1ffd3f8caad548eb0f40bbee0f3ff7"
+    }
+  ]
+}

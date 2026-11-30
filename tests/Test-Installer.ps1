@@ -32,6 +32,10 @@ try {
     $definition = New-GravityTaskDefinition (Join-Path $testRoot 'with spaces\gravity.exe') $data
     Assert-Test ($definition.Principal.RunLevel.ToString() -eq 'Limited') 'Gateway auto-start must remain least privilege even when the installer is elevated'
     Assert-Test ($definition.Actions[0].Arguments.Contains('-no-discovery') -and $definition.Actions[0].Arguments.Contains('--headless "')) 'Auto-start must be hidden with LAN discovery disabled'
+    $trayDefinition = New-GravityTrayTaskDefinition (Join-Path $testRoot 'gravity-tray.exe') $data
+    Assert-Test (Test-GravityTrayTaskDefinition $trayDefinition (Join-Path $testRoot 'gravity-tray.exe') $data) 'Tray must use its own limited interactive auto-start task'
+    $trayDefinition.Actions[0].Arguments = '--exit'
+    Assert-Test (-not (Test-GravityTrayTaskDefinition $trayDefinition (Join-Path $testRoot 'gravity-tray.exe') $data)) 'A tray startup command must not silently execute a control action'
     Assert-Test (Test-GravityTaskDefinition $definition (Join-Path $testRoot 'with spaces\gravity.exe') $data) 'Known safe task definition must pass'
     $definition.Principal = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value) -LogonType Interactive -RunLevel Highest
     Assert-Test (-not (Test-GravityTaskDefinition $definition (Join-Path $testRoot 'with spaces\gravity.exe') $data)) 'An elevated task must not be silently retained'
@@ -47,13 +51,13 @@ try {
         Assert-Test (-not (Test-Path -LiteralPath (Join-Path $outside 'backup'))) 'Rejected junction must not modify its destination'
     } finally { [IO.Directory]::Delete($junction) }
     $files = @()
-    foreach ($relative in @('gravity.exe', 'Gravity.apk', 'install.ps1', 'scripts/Install-Local.ps1', 'scripts/Gravity.Install.psm1', 'licenses/Gateway-MIT.txt')) {
+    foreach ($relative in @('gravity.exe', 'gravity-tray.exe', 'Gravity.apk', 'install.ps1', 'scripts/Install-Local.ps1', 'scripts/Install-Tray.ps1', 'scripts/Gravity.Install.psm1', 'licenses/Gateway-MIT.txt')) {
         $path = Join-Path $testRoot $relative
         $null = New-Item -ItemType Directory -Path (Split-Path -Parent $path) -Force
         [IO.File]::WriteAllText($path, 'inert fixture; never execute')
         $files += @{ path = $relative; bytes = (Get-Item -LiteralPath $path).Length; sha256 = (Get-FileHash -LiteralPath $path).Hash }
     }
-    $manifest = @{ schemaVersion = 1; product = 'Gravity'; tag = 'v0.8.15-gravity.2'; port = 58900; gatewayVersion = '1.3.0-gravity.3'; androidVersion = '0.8.15-gravity.2'; files = $files }
+    $manifest = @{ schemaVersion = 2; product = 'Gravity'; tag = 'v0.8.15-gravity.2-tray.1'; port = 58900; gatewayVersion = '1.3.0-gravity.3'; androidVersion = '0.8.15-gravity.2'; trayVersion = '1.0.0'; files = $files }
     $manifestPath = Join-Path $testRoot 'release-manifest.json'
     $manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
     Assert-Test ((Test-GravityBundle $testRoot).product -eq 'Gravity') 'Intact fixture package must pass'

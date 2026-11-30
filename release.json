@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "product": "Gravity",
-  "tag": "v0.8.15-gravity.2",
+  "tag": "v0.8.15-gravity.2-tray.1",
   "prepared": "2026-11-30",
   "publicationStatus": "local-only; Android upstream licensing unresolved",
   "android": {
@@ -21,5 +21,9 @@
     "target": "Windows x64 + Android API33+",
     "port": 58900,
     "network": "Tailscale only"
+  },
+  "tray": {
+    "version": "1.0.0",
+    "sha256": "338401ED0CBFC74A468795C8BCB388338BA023AAB412F979B39486DA29907BA3"
   }
 }

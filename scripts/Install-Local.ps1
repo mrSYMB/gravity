@@ -4,6 +4,7 @@ param([Parameter(Mandatory)][string]$PackageDirectory)
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Gravity.Install.psm1') -Force
 $manifest = Test-GravityBundle $PackageDirectory
+if ($manifest.schemaVersion -ne 2) { throw 'Use the installer bundled with this release; this version requires the tray component.' }
 $paths = Get-GravityPaths
 $null = Assert-GravityContainedPath $paths.Data $paths.Profile
 $null = Assert-GravityContainedPath $paths.Binary $paths.Profile
@@ -64,6 +65,7 @@ try {
     $currentPath = [string][Environment]::GetEnvironmentVariable('Path', 'User')
     if (@($currentPath -split ';') -notcontains $paths.Bin) { [Environment]::SetEnvironmentVariable('Path', ($currentPath.TrimEnd(';') + ';' + $paths.Bin).TrimStart(';'), 'User') }
     if (@($env:PATH -split ';') -notcontains $paths.Bin) { $env:PATH += ';' + $paths.Bin }
+    & (Join-Path $PSScriptRoot 'Install-Tray.ps1') -PackageDirectory $PackageDirectory
     Write-Host "Gravity $($manifest.gatewayVersion) installed. Auto-start: GravityGateway. Status: $($health.status)."
     Write-Host "Android APK: $(Join-Path $paths.Data 'downloads\Gravity.apk')"
     Write-Host 'Existing tokens and settings were preserved. Run gravity service status to inspect the gateway.'

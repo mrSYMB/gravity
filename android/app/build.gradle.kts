@@ -13,7 +13,7 @@ val appLanguages = listOf(
 android {
     namespace = "ai.opencode.app"
     defaultConfig {
-        applicationId = "ai.opencode.mobilecode"
+        applicationId = "app.gravity.mobile"
         // CI stamps builds so testers can tell them apart: the workflow run number as the
         // version code (each build installs over the last), the release tag's version
         // (OC_VERSION_NAME) for releases, else the short commit SHA in the name.

@@ -83,6 +83,10 @@ components:
     padding: "12dp"
 ---
 
+> **Gravity identity:** the visual direction for the Gravity client is in
+> [DESIGN-GRAVITY.md](DESIGN-GRAVITY.md). It overrides the visual tokens and chat styling
+> below; the behavior, accessibility, and native-control rules in this document still apply.
+
 # Design System: Gravity Android
 
 ## Overview

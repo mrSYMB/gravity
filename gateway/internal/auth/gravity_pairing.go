@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -29,6 +30,9 @@ func tailscaleIPv4(host string) bool {
 }
 
 func gravityPairingOrigin(host string, port int, ssl bool) string {
+	if override := strings.TrimSpace(os.Getenv("GRAVITY_PAIR_ORIGIN")); override != "" {
+		return strings.TrimRight(override, "/")
+	}
 	if !tailscaleIPv4(host) {
 		addresses, _ := net.InterfaceAddrs()
 		host = ""

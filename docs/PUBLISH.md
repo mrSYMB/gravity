@@ -22,10 +22,26 @@ README, документация и готовые ассеты; автомат�
 Откройте PowerShell в подготовленной папке `Gravity`. Используйте установленный Git;
 GitHub CLI для этого способа не требуется:
 
+`origin` в подготовленной папке уже указывает на этот репозиторий; проверьте
+`git remote -v`. Если `origin` отсутствует, добавьте его:
+
 ```powershell
 git remote add origin https://github.com/mrSYMB/gravity.git
+```
+
+Затем включите последнюю работу в `main` и отправьте её:
+
+```powershell
+git switch main
+git merge --ff-only feature/gravity-pairing
 git push -u origin main
 ```
+
+Ветка с последней работой — `feature/gravity-pairing`. Она является прямым
+продолжением `main`, поэтому merge выше проходит fast-forward и не создаёт
+лишний коммит. Не пушьте только `main` до этого merge: GitHub получил бы
+исходники без QR/pairing. Если хотите сохранить отдельную ветку на GitHub,
+запушьте и её, но тег релиза ставьте на коммит, содержащий pairing.
 
 Если Git попросит вход, авторизуйтесь в своём аккаунте. Токен доступа не вставляйте
 в URL репозитория, команду или README. Если `origin` уже существует, сначала
@@ -46,7 +62,7 @@ git push -u origin main
 В репозитории откройте **Releases → Draft a new release**:
 
 - Создайте тег `v0.8.15-gravity.3-pairing.1` на загруженной ветке с исходниками этого выпуска.
-- Название: `Gravity 0.8.15 — Windows tray 1.0.0`.
+- Название: `Gravity 0.8.15 — Windows tray 1.1.0`.
 - Описание: скопируйте содержимое
   [примечаний к выпуску](releases/v0.8.15-gravity.3-pairing.1.md).
 

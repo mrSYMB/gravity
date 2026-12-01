@@ -50,6 +50,15 @@ try {
         Assert-Rejected { Protect-GravityDirectory (Join-Path $junction 'backup') -Parent $inside } 'Nested junctions must be rejected before ACL or backup writes'
         Assert-Test (-not (Test-Path -LiteralPath (Join-Path $outside 'backup'))) 'Rejected junction must not modify its destination'
     } finally { [IO.Directory]::Delete($junction) }
+    $desktop = Join-Path $testRoot 'desktop'
+    $null = New-Item -ItemType Directory -Path $desktop
+    $shortcutPaths = Get-GravityPaths -ProfileRoot $testRoot -DesktopRoot $desktop
+    Assert-Test ($shortcutPaths.Shortcut -eq (Join-Path $desktop 'Gravity.lnk')) 'Desktop shortcut path must follow the selected desktop'
+    $shortcutCreated = Install-GravityShortcut $shortcutPaths.Shortcut $shortcutPaths.Bin $shortcutPaths.Data $shortcutPaths.TrayBinary
+    Assert-Test $shortcutCreated 'Installer must create the Gravity desktop shortcut'
+    Assert-Test (Test-GravityShortcut $shortcutPaths.Shortcut $shortcutPaths.Bin $shortcutPaths.Data $shortcutPaths.TrayBinary) 'Created shortcut must target the gateway starter and tray icon'
+    Assert-Test (Remove-GravityShortcut $shortcutPaths.Shortcut $shortcutPaths.Bin $shortcutPaths.Data $shortcutPaths.TrayBinary) 'Uninstall must remove the Gravity shortcut'
+    Assert-Test (-not (Test-Path -LiteralPath $shortcutPaths.Shortcut)) 'Removed shortcut must no longer exist'
     $files = @()
     foreach ($relative in @('gravity.exe', 'gravity-tray.exe', 'Gravity.apk', 'install.ps1', 'scripts/Install-Local.ps1', 'scripts/Install-Tray.ps1', 'scripts/Gravity.Install.psm1', 'licenses/Gateway-MIT.txt')) {
         $path = Join-Path $testRoot $relative

@@ -16,6 +16,7 @@ $null = Assert-GravityContainedPath $paths.TrayBinary $paths.Profile
 if (Test-Path -LiteralPath $paths.TrayBinary) { Stop-GravityTray $paths.TrayBinary }
 if ($trayTask) { Unregister-ScheduledTask -TaskName GravityTray -Confirm:$false }
 if (Test-Path -LiteralPath $paths.TrayBinary) { Remove-Item -LiteralPath $paths.TrayBinary -Force }
+Remove-GravityShortcut $paths.Shortcut $paths.Bin $paths.Data $paths.TrayBinary | Out-Null
 if (Test-Path -LiteralPath $paths.Binary) {
     Invoke-GravityCommand $paths.Binary @('service', 'stop')
     Wait-GravityStopped $paths.Binary

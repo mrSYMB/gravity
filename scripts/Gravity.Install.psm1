@@ -1,7 +1,10 @@
 Set-StrictMode -Version 2.0
 
 function Get-GravityPaths {
-    param([string]$ProfileRoot = [Environment]::GetFolderPath('UserProfile'))
+    param(
+        [string]$ProfileRoot = [Environment]::GetFolderPath('UserProfile'),
+        [string]$DesktopRoot = [Environment]::GetFolderPath('Desktop')
+    )
     $profilePath = [IO.Path]::GetFullPath($ProfileRoot).TrimEnd('\')
     [pscustomobject]@{
         Profile = $profilePath
@@ -11,7 +14,53 @@ function Get-GravityPaths {
         Data = Join-Path $profilePath '.gravity'
         LegacyData = Join-Path $profilePath '.multigravity'
         LegacyBinary = Join-Path $profilePath '.local\bin\mgy.exe'
+        Shortcut = Join-Path ([IO.Path]::GetFullPath($DesktopRoot).TrimEnd('\')) 'Gravity.lnk'
     }
+}
+
+function Get-GravityShortcutArguments {
+    param([string]$Bin, [string]$Data)
+    $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $command = "& { `$ErrorActionPreference='Stop'; try { `$bin='$Bin'; `$env:GRAVITY_DATA_DIR='$Data'; & (Join-Path `$bin 'gravity.exe') service start; if (`$LASTEXITCODE -ne 0) { throw 'Gravity gateway did not start.' }; Start-Process -FilePath (Join-Path `$bin 'gravity-tray.exe') -WorkingDirectory `$env:GRAVITY_DATA_DIR -WindowStyle Hidden } catch { Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show('Gravity could not start. Check the installation.','Gravity'); exit 1 } }"
+    return '--headless "' + $powershell + '" -NoLogo -NoProfile -NonInteractive -Command "' + $command + '"'
+}
+
+function Test-GravityShortcut {
+    param([string]$Path, [string]$Bin, [string]$Data, [string]$TrayBinary)
+    if (-not (Test-Path -LiteralPath $Path)) { return $false }
+    $shell = New-Object -ComObject WScript.Shell
+    $shortcut = $shell.CreateShortcut($Path)
+    $target = Join-Path $env:WINDIR 'System32\conhost.exe'
+    return $shortcut.TargetPath -eq $target -and
+        $shortcut.Arguments -eq (Get-GravityShortcutArguments $Bin $Data) -and
+        $shortcut.WorkingDirectory -eq $Data -and
+        $shortcut.IconLocation -eq ($TrayBinary + ',0') -and
+        $shortcut.WindowStyle -eq 7
+}
+
+function Install-GravityShortcut {
+    param([string]$Path, [string]$Bin, [string]$Data, [string]$TrayBinary)
+    $desktop = Split-Path -Parent ([IO.Path]::GetFullPath($Path))
+    if (-not (Test-Path -LiteralPath $desktop -PathType Container)) { throw 'The desktop folder is not available.' }
+    if (Test-GravityShortcut $Path $Bin $Data $TrayBinary) { return $false }
+    $shell = New-Object -ComObject WScript.Shell
+    $shortcut = $shell.CreateShortcut($Path)
+    $shortcut.TargetPath = Join-Path $env:WINDIR 'System32\conhost.exe'
+    $shortcut.Arguments = Get-GravityShortcutArguments $Bin $Data
+    $shortcut.WorkingDirectory = $Data
+    $shortcut.IconLocation = $TrayBinary + ',0'
+    $shortcut.Description = 'Gravity - start gateway and tray'
+    $shortcut.WindowStyle = 7
+    $shortcut.Save()
+    return $true
+}
+
+function Remove-GravityShortcut {
+    param([string]$Path, [string]$Bin, [string]$Data, [string]$TrayBinary)
+    if (-not (Test-Path -LiteralPath $Path)) { return $false }
+    if (-not (Test-GravityShortcut $Path $Bin $Data $TrayBinary)) { return $false }
+    Remove-Item -LiteralPath $Path -Force
+    return $true
 }
 
 function Assert-GravityContainedPath {

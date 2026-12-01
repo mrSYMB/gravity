@@ -19,7 +19,7 @@ $oldXml = if ($task) { Export-ScheduledTask -TaskName GravityTray } else { $null
 $source = Join-Path $PackageDirectory 'gravity-tray.exe'
 $different = -not $oldExists -or (Get-GravityFileHash $paths.TrayBinary) -ne (Get-GravityFileHash $source)
 $backup = Join-Path $paths.Data ('install-backups\tray-' + [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fff'))
-$changed = $false; $configured = $false; $closed = $false; $staged = $null
+$changed = $false; $configured = $false; $closed = $false; $staged = $null; $shortcutCreated = $false
 try {
     if ($different -or -not $task) {
         Protect-GravityDirectory $backup -Parent $paths.Data
@@ -41,9 +41,12 @@ try {
     }
     Start-ScheduledTask -TaskName GravityTray
     $null = Wait-GravityTray $paths.TrayBinary $manifest.trayVersion
+    $shortcutCreated = Install-GravityShortcut $paths.Shortcut $paths.Bin $paths.Data $paths.TrayBinary
     Write-Host "Gravity tray $($manifest.trayVersion) is running. Its menu can start, stop, restart or exit Gravity."
+    Write-Host "Desktop shortcut: $($paths.Shortcut)"
 } catch {
     $failure = $_
+    if ($shortcutCreated) { Remove-GravityShortcut $paths.Shortcut $paths.Bin $paths.Data $paths.TrayBinary | Out-Null }
     if ($changed -or $configured -or $closed) {
         try {
             if (Test-Path -LiteralPath $paths.TrayBinary) { Stop-GravityTray $paths.TrayBinary }

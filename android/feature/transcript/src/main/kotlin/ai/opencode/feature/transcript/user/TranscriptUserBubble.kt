@@ -102,7 +102,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.max
 
 /** The bubble's text: body with iOS's 2 pt of line spacing. */
-internal val UserBubbleTextStyle = OpenCodeTextStyles.body.copy(lineHeight = (22 + UserBubbleFold.lineSpacing).sp)
+internal val UserBubbleTextStyle = OpenCodeTextStyles.body.copy(fontSize = 16.sp, lineHeight = 26.sp)
 
 /**
  * A user message's text bubble (iOS `TranscriptUserBubble`). Holding it lifts it and opens its
@@ -296,7 +296,7 @@ object UserBubbleFold {
             fun current(): Metrics {
                 val density = LocalDensity.current
                 return remember(density) {
-                    with(density) { Metrics(OpenCodeTextStyles.body.lineHeight.toPx(), lineSpacing.sp.toPx()) }
+                    with(density) { Metrics(UserBubbleTextStyle.lineHeight.toPx(), lineSpacing.sp.toPx()) }
                 }
             }
         }
@@ -438,7 +438,7 @@ private fun UserBubbleText(text: String, maxLines: Int, modifier: Modifier) {
     val presented = remember(marked, targets, colors, density) {
         MarkdownPresentation.present(
             marked,
-            PresentationOptions(foreground = colors.text, textSize = OpenCodeTextStyles.body.fontSize, tonesBody = false),
+            PresentationOptions(foreground = colors.text, textSize = UserBubbleTextStyle.fontSize, tonesBody = false),
             style, targets, density, listener, siteIcon = null,
         )
     }

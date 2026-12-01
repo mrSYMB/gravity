@@ -63,7 +63,7 @@ class MarkdownStyle(
         2 -> tuning.h2Size
         3 -> tuning.h3Size
         // Deeper headings stay at H3's desktop size.
-        else -> 15f
+        else -> 17f
     }
 
     fun headingWeight(level: Int): FontWeight = when (level) {
@@ -110,11 +110,12 @@ class MarkdownStyle(
         val listIndent: Dp = 20.dp
 
         /** The default body size, for surfaces without a tuning snapshot (display math). */
-        val bodyTextSize: TextUnit = 15.sp
+        val bodyTextSize: TextUnit = 16.sp
 
         fun codeTextStyle(codeLeading: Float = 3f): TextStyle = OpenCodeTextStyles.footnote.copy(
             fontFamily = OpenCodeFonts.monospace,
-            lineHeight = (18f + codeLeading).sp,
+            fontSize = 14.sp,
+            lineHeight = (20f + codeLeading).sp,
             lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Proportional, LineHeightStyle.Trim.Both),
             lineBreak = LineBreak.Simple,
             hyphens = Hyphens.None,

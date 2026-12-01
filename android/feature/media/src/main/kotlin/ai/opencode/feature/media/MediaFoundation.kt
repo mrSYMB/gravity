@@ -29,31 +29,31 @@ object TranscriptMetrics {
     val compact: Dp = 4.dp
     val clustered: Dp = 8.dp
     /** `transcript.bubble.verticalPadding` default. */
-    val bubbleVertical: Dp = 8.dp
-    val standard: Dp = 12.dp
+    val bubbleVertical: Dp = 10.dp
+    val standard: Dp = 14.dp
     /** `transcript.row.contentGutter` default. */
-    val contentGutter: Dp = 16.dp
-    val turn: Dp = 20.dp
+    val contentGutter: Dp = 18.dp
+    val turn: Dp = 24.dp
 
     /** `transcript.bubble.cornerRadius` default. */
-    val bubbleCornerRadius: Dp = 10.dp
+    val bubbleCornerRadius: Dp = 18.dp
     /** Content surfaces: code, tables, cards, and images (`transcript.card.cornerRadius` default). */
-    val cardCornerRadius: Dp = 8.dp
+    val cardCornerRadius: Dp = 10.dp
     /** Controls inside sheets and cards: choices and fields. */
     val controlCornerRadius: Dp = 6.dp
 
     /** `transcript.bubble.maxFraction` default. */
-    const val maximumUserBubbleFraction: Float = 0.82f
+    const val maximumUserBubbleFraction: Float = 0.80f
 
     /** The widest the transcript and composer grow, gutters included (tablets centre at it). */
     val readableColumnWidth: Dp = 720.dp
 
     /** Within a reply, paragraphs, Used N, notices and Working are 16 apart (`transcript.row.flowHalf`). */
-    val flowHalf: Dp = 8.dp
+    val flowHalf: Dp = 10.dp
     /** A user message is 20 from the reply around it (`transcript.row.turnHalf`). */
-    val turnHalf: Dp = 12.dp
+    val turnHalf: Dp = 14.dp
     /** A compaction is a context boundary: 24 from its neighbours (`transcript.row.sectionHalf`). */
-    val sectionHalf: Dp = 16.dp
+    val sectionHalf: Dp = 18.dp
 
     /** iOS `MinimumHitRect.side` (44 pt) → Android's 48 dp minimum target. */
     val minimumHitSide: Dp = 48.dp

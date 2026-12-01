@@ -121,9 +121,8 @@ enum class ComposerTextStyle(val rawValue: String) {
  */
 object ComposerTunables {
     const val barHeight = 56f
-    /** The desktop dock's 12. */
-    const val cornerRadius = 12f
-    val textStyle = ComposerTextStyle.body
+    const val cornerRadius = 20f
+    val textStyle = ComposerTextStyle.headline
 
     const val horizontalMargin = 20f
 
@@ -134,8 +133,8 @@ object ComposerTunables {
     const val keyboardHorizontalMargin = 8f
     const val bottomGap = 0f
     const val keyboardGap = 8f
-    const val innerHorizontal = 6f
-    const val innerVertical = 6f
+    const val innerHorizontal = 10f
+    const val innerVertical = 8f
     const val textLeading = 52f
     const val expandedTextLeading = 11f
     const val expandedTopInset = 16f

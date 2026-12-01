@@ -49,6 +49,7 @@ internal object MgyOpenCodeClient {
     /** The probe shared by the connection screen and ServerLink's address race. */
     internal suspend fun health(server: OpenCodeServer) {
         val status = api(server).status()
+        MgyCompatibilityStore.update(server.persistenceID, status.compat)
         if (status.status != "connected" || status.upstream?.is_healthy == false) {
             throw OpenCodeClientError("Gravity is not connected to Antigravity")
         }

@@ -120,6 +120,8 @@ operator fun ServerConnectionNotice.Companion.invoke(
     errorMessage: String?,
     server: OpenCodeServer,
     isSwitching: Boolean,
+    incompatible: Boolean = false,
+    incompatibleVersion: String? = null,
 ): ServerConnectionNotice? = of(
     isConnected = status == HomeConnectionFeature.State.ConnectionStatus.connected,
     isReconnecting = status == HomeConnectionFeature.State.ConnectionStatus.reconnecting,
@@ -127,6 +129,8 @@ operator fun ServerConnectionNotice.Companion.invoke(
     errorMessage = errorMessage,
     serverName = server.friendlyName,
     isSwitching = isSwitching,
+    incompatible = incompatible,
+    incompatibleVersion = incompatibleVersion,
 )
 
 /** The server the drawer shows. */

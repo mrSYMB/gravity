@@ -545,7 +545,7 @@ private fun StatusLine(presentation: ConnectionStatusPresentation, style: Connec
     val color = presentation.foreground()
     val textStyle = OpenCodeTextStyles.subheadline.copy(fontFeatureSettings = "tnum")
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        StatusGlyph(presentation, color, spins = presentation.status == ConnectionHealth.Status.reconnecting && !reduceMotion)
+        StatusGlyph(presentation, OpenCodeTheme.colors.secondaryText, spins = presentation.status == ConnectionHealth.Status.reconnecting && !reduceMotion)
         if (style == ConnectionStatusPresentation.Style.full || presentation.milliseconds == null) {
             Text(presentation.text, style = textStyle, color = color, maxLines = 1)
         }
@@ -755,7 +755,7 @@ private fun StatusRow(presentation: ConnectionStatusPresentation) {
     }) {
         LabeledContent(statusLabel, Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                OpenCodeIcon(presentation.symbol, contentDescription = null, size = 18.dp, tint = color)
+                OpenCodeIcon(presentation.symbol, contentDescription = null, size = 18.dp, tint = OpenCodeTheme.colors.secondaryText)
                 val body = SettingsText.title.copy(fontFeatureSettings = "tnum")
                 val milliseconds = presentation.milliseconds
                 if (milliseconds != null) {

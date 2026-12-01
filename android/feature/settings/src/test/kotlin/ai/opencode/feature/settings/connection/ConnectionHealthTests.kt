@@ -287,7 +287,8 @@ class ConnectionHealthTests {
     @Test fun nextWakeIsTheEarliestDeadlineChangeOrCheck() {
         val health = ConnectionHealth(Link.Connected, 0.0)
         health.beginCheck(0.0)
-        assertTrue(health.nextWake?.let { near(it, ConnectionHealth.answerDeadline + 0.01) } == true)
+        val earliest = minOf(ConnectionHealth.cadence, ConnectionHealth.answerDeadline + 0.01)
+        assertTrue(health.nextWake?.let { near(it, earliest) } == true)
     }
 
     // MARK: Beat shapes

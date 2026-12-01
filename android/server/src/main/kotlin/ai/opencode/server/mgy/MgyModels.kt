@@ -37,6 +37,8 @@ data class MgyCompat(
     val version: String? = null,
     val checked: Boolean = false,
     val coreOk: Boolean = false,
+    val unavailable: List<String> = emptyList(),
+    val missingRpcs: List<String> = emptyList(),
 )
 
 @Serializable

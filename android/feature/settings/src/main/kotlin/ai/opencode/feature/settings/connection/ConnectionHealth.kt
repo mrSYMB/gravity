@@ -76,8 +76,8 @@ class ConnectionHealth(link: Link, at: Double, milliseconds: Int? = null) {
         const val slowMilliseconds = 300
         /** A check not answered by then is a dropped beat. */
         const val answerDeadline = 1.2
-        /** Checks while connected. */
-        const val cadence = 2.0
+        /** Checks while connected; the shown number changes every third one (three seconds). */
+        const val cadence = 1.0
         /** Checks while reconnecting. */
         const val reconnectingCadence = 1.5
         /** One pass of the pen across the scope. */
@@ -88,7 +88,7 @@ class ConnectionHealth(link: Link, at: Double, milliseconds: Int? = null) {
         const val reconnectingDelay = 0.45
         /** Resolved checks that judge the line: any drop among them is Unstable. */
         const val judged = 5
-        /** Answered checks the shown round trip averages, like a game's ping: about six seconds at the connected cadence. */
+        /** Answered checks the shown round trip averages, like a game's ping: three seconds at the connected cadence. */
         const val averaged = 3
 
         private fun status(of: Link): Status = when (of) {
@@ -200,9 +200,10 @@ class ConnectionHealth(link: Link, at: Double, milliseconds: Int? = null) {
 
     /**
      * The check [id] was answered in [milliseconds], now. A late answer, past the deadline,
-     * stays a dropped beat.
+     * stays a dropped beat. [updateNumber] false redraws the beat but keeps the last shown
+     * round trip, so the number changes less often than the trace.
      */
-    fun answer(id: Int, milliseconds: Int, at: Double) {
+    fun answer(id: Int, milliseconds: Int, at: Double, updateNumber: Boolean = true) {
         val index = _beats.indexOfFirst { it.id == id }
         if (index < 0 || _beats[index].outcome != Outcome.Pending || at - _beats[index].time > answerDeadline) return
         _beats[index] = _beats[index].copy(outcome = Outcome.Answered(milliseconds))
@@ -213,8 +214,9 @@ class ConnectionHealth(link: Link, at: Double, milliseconds: Int? = null) {
             recentMilliseconds = (recentMilliseconds + milliseconds).takeLast(averaged)
         }
         val shape = BeatShape(milliseconds)
+        val shown = if (updateNumber) averageMilliseconds ?: milliseconds else display.milliseconds
         schedule(
-            Change(max(at, _beats[index].time + shape.spike), Display(measuredStatus(), averageMilliseconds ?: milliseconds, null)),
+            Change(max(at, _beats[index].time + shape.spike), Display(measuredStatus(), shown, null)),
         )
     }
 

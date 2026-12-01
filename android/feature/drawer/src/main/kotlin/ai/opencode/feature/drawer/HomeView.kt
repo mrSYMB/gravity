@@ -466,14 +466,18 @@ internal fun HomeFeature.State.sessionListContext(session: OpenCodeSession?): Se
  * What the pill says of the connection, from the displayed status, so a reconnect still in its
  * grace says nothing.
  */
-internal fun HomeFeature.State.serverConnectionNotice(): ServerConnectionNotice? =
-    ServerConnectionNotice(
+internal fun HomeFeature.State.serverConnectionNotice(): ServerConnectionNotice? {
+    val incompatible = connection.compatibility?.takeIf { it.checked && !it.coreOk }
+    return ServerConnectionNotice(
         status = connection.displayedStatus,
         credentialsRejected = credentialsRejected,
         errorMessage = connectionErrorMessage,
         server = server,
         isSwitching = switchingTo != null,
+        incompatible = incompatible != null,
+        incompatibleVersion = incompatible?.version,
     )
+}
 
 /** The pill's action, as Home's. */
 internal fun serverConnectionAction(action: ServerConnectionNotice.Action, server: OpenCodeServer): HomeFeature.Action =

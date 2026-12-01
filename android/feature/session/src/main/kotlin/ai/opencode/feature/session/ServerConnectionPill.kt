@@ -52,7 +52,7 @@ data class ServerConnectionNotice(
     /** Why it failed, when the error says more than the title. */
     val detail: String? = null,
 ) {
-    enum class Kind { reconnecting, failed, signInFailed }
+    enum class Kind { reconnecting, failed, signInFailed, incompatible }
 
     enum class Action { retry, pairAgain, editServer }
 
@@ -61,6 +61,7 @@ data class ServerConnectionNotice(
             Kind.reconnecting -> localized(R.string.session_server_reconnecting, serverName)
             Kind.failed -> localized(R.string.session_server_connect_failed, serverName)
             Kind.signInFailed -> localized(R.string.session_server_sign_in_failed, serverName)
+            Kind.incompatible -> localized(R.string.session_server_incompatible, serverName)
         }
 
     /** The pill's tap: retry, or pair again for a sign-in the server refused. */
@@ -72,6 +73,7 @@ data class ServerConnectionNotice(
             Kind.reconnecting -> null
             Kind.failed -> localized(CoreR.string.common_try_again)
             Kind.signInFailed -> localized(R.string.session_server_pair_again)
+            Kind.incompatible -> null
         }
 
     /** What TalkBack says the pill's tap does (“Double-tap to try again”). */
@@ -80,6 +82,7 @@ data class ServerConnectionNotice(
             Kind.reconnecting -> null
             Kind.failed -> localized(R.string.session_server_try_again_click_label)
             Kind.signInFailed -> localized(R.string.session_server_pair_again_click_label)
+            Kind.incompatible -> null
         }
 
     val systemImage: SFSymbol
@@ -87,6 +90,7 @@ data class ServerConnectionNotice(
             Kind.reconnecting -> SFSymbol.ArrowTriangle2Circlepath
             Kind.failed -> SFSymbol.ExclamationmarkCircleFill
             Kind.signInFailed -> SFSymbol.KeyFill
+            Kind.incompatible -> SFSymbol.ExclamationmarkTriangleFill
         }
 
     companion object {
@@ -102,8 +106,17 @@ data class ServerConnectionNotice(
             errorMessage: String?,
             serverName: String,
             isSwitching: Boolean,
+            incompatible: Boolean = false,
+            incompatibleVersion: String? = null,
         ): ServerConnectionNotice? {
-            if (isSwitching || isConnected) return null
+            if (isSwitching) return null
+            if (isConnected && incompatible) {
+                val detail = incompatibleVersion?.takeIf { it.isNotBlank() }
+                    ?.let { localized(R.string.session_server_incompatible_version, it) }
+                    ?: localized(R.string.session_server_incompatible_update)
+                return ServerConnectionNotice(Kind.incompatible, serverName, detail)
+            }
+            if (isConnected) return null
             if (isReconnecting) return ServerConnectionNotice(Kind.reconnecting, serverName)
             if (credentialsRejected) return ServerConnectionNotice(Kind.signInFailed, serverName)
             // The pill already says the server couldn't be reached, so that message adds nothing as a detail.
@@ -138,6 +151,7 @@ fun ServerConnectionPill(
                 ServerConnectionNotice.Kind.reconnecting -> OpenCodeNoticeTone.progress
                 ServerConnectionNotice.Kind.failed -> OpenCodeNoticeTone.failure
                 ServerConnectionNotice.Kind.signInFailed -> OpenCodeNoticeTone.attention
+                ServerConnectionNotice.Kind.incompatible -> OpenCodeNoticeTone.attention
             },
             symbol = notice.systemImage,
             action = notice.action,

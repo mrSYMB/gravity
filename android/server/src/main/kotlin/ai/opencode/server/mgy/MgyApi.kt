@@ -1,5 +1,6 @@
 package ai.opencode.server.mgy
 
+import ai.opencode.core.log.AppLog
 import ai.opencode.server.OpenCodeClientError
 import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.TransportSecurity
@@ -69,7 +70,25 @@ internal class MgyApi(private val server: OpenCodeServer) {
     private val client = baseClient.newBuilder()
         .callTimeout(30, TimeUnit.SECONDS)
         .build()
-    private val webSocketClient = baseClient.newBuilder().build()
+    // `/gateway/` is wrapped in the gateway's GzipHandler. OkHttp advertises gzip, so the handler
+    // compresses the WebSocket stream and its bytes are read as malformed control frames. Ask for
+    // identity on WS requests; keep permessage-deflate off too, the frames are small JSON.
+    private val webSocketClient = baseClient.newBuilder()
+        .addInterceptor { chain ->
+            val request = chain.request()
+            if (!request.header("Upgrade").equals("websocket", ignoreCase = true)) {
+                chain.proceed(request)
+            } else {
+                chain.proceed(
+                    request.newBuilder()
+                        .header("Accept-Encoding", "identity")
+                        .header("Cache-Control", "no-transform")
+                        .removeHeader("Sec-WebSocket-Extensions")
+                        .build(),
+                )
+            }
+        }
+        .build()
 
     private val remoteMutationClient = client.newBuilder().callTimeout(130, TimeUnit.SECONDS).build()
 
@@ -299,20 +318,37 @@ internal class MgyApi(private val server: OpenCodeServer) {
             .header("Authorization", "Bearer $token")
             .build()
         val socket = webSocketClient.newWebSocket(request, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                val encoding = response.header("Content-Encoding").orEmpty()
+                val transfer = response.header("Transfer-Encoding").orEmpty()
+                val via = response.header("Via").orEmpty()
+                val server = response.header("Server").orEmpty()
+                AppLog.stream.notice { "Events open enc=$encoding transfer=$transfer via=$via server=$server" }
+            }
+
             override fun onMessage(webSocket: WebSocket, text: String) {
-                val frame = runCatching { json.decodeFromString<MgyEventFrame>(text) }.getOrNull() ?: return
+                val frame = runCatching { json.decodeFromString<MgyEventFrame>(text) }.getOrNull()
+                if (frame == null) {
+                    AppLog.stream.notice { "Events frame decode failed" }
+                    return
+                }
                 trySend(frame)
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                AppLog.stream.notice { "Events failed: ${response?.code ?: t::class.java.simpleName} ${t.message.orEmpty().take(120)}" }
                 close(OpenCodeClientError("Gravity events connection failed", statusCode = response?.code))
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                AppLog.stream.notice { "Events closed: $code ${reason.take(80)}" }
                 close()
             }
         })
-        awaitClose { socket.close(1000, null) }
+        awaitClose {
+            AppLog.stream.notice { "Events flow closing" }
+            socket.close(1000, null)
+        }
     }
 
     suspend fun sendMessage(

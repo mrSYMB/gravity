@@ -657,6 +657,7 @@ class HomeFeature : Reducer<HomeFeature.State, HomeFeature.Action> {
         data object ConnectionLost : Action
         data class EventStreamFailed(val error: OpenCodeClientError) : Action
         data class ServerConnected(val server: OpenCodeServer) : Action
+        data class CompatibilityChanged(val compatibility: ai.opencode.server.mgy.MgyCompat?) : Action
         data object SnapshotFailed : Action
         /** A failed snapshot's backoff elapsed while the stream stayed live. */
         data object SnapshotRetryRequested : Action
@@ -796,6 +797,7 @@ class HomeFeature : Reducer<HomeFeature.State, HomeFeature.Action> {
         data object SnapshotRetry : CancelID
         data object LastKnownActivity : CancelID
         data object NetworkPath : CancelID
+        data object Compatibility : CancelID
         data object ConnectionGrace : CancelID
         data object LiveUpdatesAfterLeaving : CancelID
         data object SessionActivityWait : CancelID

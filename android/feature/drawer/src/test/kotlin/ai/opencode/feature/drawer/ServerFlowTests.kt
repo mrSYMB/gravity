@@ -103,6 +103,29 @@ class ServerFlowTests {
         assertNull(signIn?.detail)
         assertEquals("Pair Again", signIn?.action)
         assertEquals(ServerConnectionNotice.Action.pairAgain, signIn?.primary)
+
+        val incompatible = ServerConnectionNotice(
+            status = ConnectionStatus.connected,
+            credentialsRejected = false,
+            errorMessage = null,
+            server = studio,
+            isSwitching = false,
+            incompatible = true,
+            incompatibleVersion = "2.36.0",
+        )
+        assertEquals("Antigravity on Studio is not supported", incompatible?.title)
+        assertEquals("Version 2.36.0. Update Gravity on your computer.", incompatible?.detail)
+        assertNull(incompatible?.action)
+        val offline = ServerConnectionNotice(
+            status = ConnectionStatus.disconnected,
+            credentialsRejected = false,
+            errorMessage = null,
+            server = studio,
+            isSwitching = false,
+            incompatible = true,
+            incompatibleVersion = "2.36.0",
+        )
+        assertEquals("a connection failure still wins while offline", ServerConnectionNotice.Kind.failed, offline?.kind)
     }
 
     // Drawer list

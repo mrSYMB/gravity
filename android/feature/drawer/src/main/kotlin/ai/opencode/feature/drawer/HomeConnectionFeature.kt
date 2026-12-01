@@ -19,6 +19,8 @@ import ai.opencode.server.OpenCodeClientError
 import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.OpenCodeServerEvent
 import ai.opencode.server.ServerLinkClient
+import ai.opencode.server.mgy.MgyCompat
+import ai.opencode.server.mgy.MgyCompatibilityStore
 import ai.opencode.server.ServerLinkReset
 import ai.opencode.server.retry.NetworkPathClient
 import ai.opencode.server.retry.NetworkRetry
@@ -76,6 +78,8 @@ class HomeConnectionFeature : Reducer<HomeConnectionFeature.State, HomeConnectio
         val offlineGraceElapsed: Boolean = false,
         /** Left for the background and not yet active again. */
         val isInBackground: Boolean = false,
+        /** The running Antigravity's feature report, from the last successful status probe. */
+        val compatibility: MgyCompat? = null,
     ) {
         @Suppress("EnumEntryName")
         enum class ConnectionStatus { reconnecting, connected, disconnected }
@@ -112,6 +116,7 @@ class HomeConnectionFeature : Reducer<HomeConnectionFeature.State, HomeConnectio
         /** The app became active again (from the background, or from a brief interruption such as the notification shade). */
         data object SceneBecameActive : Action
         data class ServerConnected(val server: OpenCodeServer) : Action
+        data class CompatibilityChanged(val compatibility: MgyCompat?) : Action
         data class EventStreamFailed(val error: OpenCodeClientError) : Action
         data object ConnectionLost : Action
         data object SnapshotFailed : Action
@@ -143,6 +148,9 @@ class HomeConnectionFeature : Reducer<HomeConnectionFeature.State, HomeConnectio
                     Effect.run<Action> { send ->
                         networkPath.reroutes().collect { send(Action.NetworkRerouted) }
                     }.cancellable(HomeFeature.CancelID.NetworkPath, cancelInFlight = true),
+                    Effect.run<Action> { send ->
+                        MgyCompatibilityStore.flow(next.server.persistenceID).collect { send(Action.CompatibilityChanged(it)) }
+                    }.cancellable(HomeFeature.CancelID.Compatibility, cancelInFlight = true),
                     if (next.isConnected) Effect.none() else lastKnownActivityExpiry(next),
                     recovery,
                 ),
@@ -175,6 +183,8 @@ class HomeConnectionFeature : Reducer<HomeConnectionFeature.State, HomeConnectio
             val next = state.copy(isInBackground = false)
             if (!resyncs) Reduced(next) else resync(next, visible = false, reason = ServerLinkReset.Foreground)
         }
+
+        is Action.CompatibilityChanged -> Reduced(state.copy(compatibility = action.compatibility))
 
         is Action.ServerConnected -> {
             // The stream started before any rename since; the name on screen wins.

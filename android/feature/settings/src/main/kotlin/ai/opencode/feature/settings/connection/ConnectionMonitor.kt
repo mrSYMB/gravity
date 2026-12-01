@@ -6,10 +6,11 @@ import ai.opencode.core.dependencies.dependency
 import ai.opencode.core.sharing.SharedKey
 import ai.opencode.core.sharing.shared
 import ai.opencode.feature.settings.ConnectionStatus
+import ai.opencode.server.mgy.MgyCompatibilityStore
 import ai.opencode.server.mgy.MgyStatus
 import ai.opencode.server.OpenCodeServer
-import ai.opencode.server.OpenCodeTransport
 import ai.opencode.server.ServerLinkClient
+import ai.opencode.server.TransportSecurity
 import ai.opencode.server.retry.NetworkRetry
 import ai.opencode.server.retry.RetryPolicy
 import ai.opencode.server.retry.ServerContact
@@ -45,14 +46,16 @@ import kotlin.time.DurationUnit
 
 /**
  * Port of iOS `ConnectionProbeClient` (`Settings/ConnectionMonitor.swift`): health checks for the
- * connection card: a light `GET /gateway/status` every two seconds (1.5 while reconnecting, never more
+ * connection card: a light `GET /gateway/status` every second (1.5 while reconnecting, never more
  * than one out at a time), only while the card is on screen and the app active, timed from the
  * phone. Also finds the server's machine name by a reverse lookup of its IP (MagicDNS answers for
  * a tailnet IP), since V2 servers report only addresses.
  *
- * A single-shot probe on the transport's request pool, not an `OpenCodeClient` call: each beat is
- * one measured round trip and a missed one is a dropped beat, so nothing retries
- * ([RetryPolicy.once]).
+ * A single-shot probe on its own pool, not an `OpenCodeClient` call: each beat is one measured
+ * round trip and a missed one is a dropped beat, so nothing retries at the request layer
+ * ([RetryPolicy.once]). OkHttp may still replace a dead pooled connection, which is not a beat.
+ * The stream's connection resets must not also reset this pool, or every reset costs the next
+ * beat a fresh relay round trip.
  */
 class ConnectionProbeClient(
     val check: suspend (OpenCodeServer) -> Answer,
@@ -74,8 +77,21 @@ class ConnectionProbeClient(
             reverseName = { null },
         )
 
-        /** Bound each probe to four seconds total, without transport retries. */
-        private const val TIMEOUT_SECONDS = 4L
+        /** Bound each probe to two seconds total, without transport retries. */
+        private const val TIMEOUT_SECONDS = 2L
+
+        /** Its own pool: the stream's resets must not turn every probe into a new relay hop. */
+        private val probeClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .callTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                // A dead pooled connection is not a slow beat; OkHttp replaces it on a new one.
+                .retryOnConnectionFailure(true)
+                .addInterceptor(TransportSecurity.interceptor)
+                .build()
+        }
 
         private val json = Json { ignoreUnknownKeys = true }
 
@@ -92,7 +108,7 @@ class ConnectionProbeClient(
         suspend fun liveCheck(
             server: OpenCodeServer,
             contact: ServerContact = ServerContact.shared,
-            client: OkHttpClient = dependency(OpenCodeTransport).request,
+            client: OkHttpClient = probeClient,
         ): Answer {
             val request = request(server)
             val probe = client.newBuilder()
@@ -100,7 +116,7 @@ class ConnectionProbeClient(
                 .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .callTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                .retryOnConnectionFailure(false)
+                .retryOnConnectionFailure(true)
                 .build()
             val start = System.nanoTime()
             val (status, finalUrl, body) = NetworkRetry.policy.withValue(RetryPolicy.once) {
@@ -113,6 +129,7 @@ class ConnectionProbeClient(
             } catch (_: Exception) {
                 throw IOException("Invalid mgy health response")
             }
+            MgyCompatibilityStore.update(server.persistenceID, gateway.compat)
             if (gateway.status != "connected" || gateway.upstream?.is_healthy == false) {
                 throw IOException("mgy is not connected to Antigravity")
             }
@@ -192,12 +209,29 @@ class ConnectionMonitor(server: OpenCodeServer, link: ConnectionHealth.Link) {
     /** Views running checks: the card, and the server page pushed from it. */
     private var runners = 0
     private val isRunning: Boolean get() = runners > 0
+    /** Consecutive failed probes; three in a row read as Offline. */
+    private var consecutiveFailures = 0
+    /** Answered checks since the shown round trip last changed. */
+    private var answersSinceNumber = 0
+    /** When the next probe runs while the card is Offline; Offline has no `nextCheck`. */
+    private var offlineRetryDue: Double? = null
 
     init {
         val now = now()
-        health = ConnectionHealth(link, now, lastMilliseconds[server.persistenceID])
+        health = ConnectionHealth(startLink(link), now, lastMilliseconds[server.persistenceID])
+        offlineRetryDue = if (health.link == ConnectionHealth.Link.Reconnecting) now + retryCadence else null
         resolvedName = savedName(server)
         publish()
+    }
+
+    /**
+     * The card follows the probes, not Home's event stream: a stream reconnect must not blank a
+     * reachable server. Rejected and Switching still come from Home.
+     */
+    private fun startLink(link: ConnectionHealth.Link): ConnectionHealth.Link = when {
+        link == ConnectionHealth.Link.Rejected -> ConnectionHealth.Link.Rejected
+        link is ConnectionHealth.Link.Switching -> link
+        else -> ConnectionHealth.Link.Reconnecting
     }
 
     /** Seconds on the monotonic clock the trace is drawn against. */
@@ -214,26 +248,56 @@ class ConnectionMonitor(server: OpenCodeServer, link: ConnectionHealth.Link) {
     /** Home's connection or server changed. */
     fun update(server: OpenCodeServer, link: ConnectionHealth.Link) {
         val now = now()
+        val rejected = link == ConnectionHealth.Link.Rejected
+        val switching = link as? ConnectionHealth.Link.Switching
         val current = arrivedServer ?: this.server
         if (server.persistenceID != current.persistenceID) {
             cancelChecks()
-            if (health.display.status == ConnectionHealth.Status.switching) {
-                // A switch landed: the same trace carries on with the new server's
-                // checks, and the card names it on their first beat.
+            if (health.display.status == ConnectionHealth.Status.switching && !rejected && switching == null) {
+                // A switch landed: the same trace carries on with the new server's checks.
                 arrivedServer = server
-                health.setLink(link, now)
+                consecutiveFailures = 0
+                answersSinceNumber = 0
+                health.setLink(ConnectionHealth.Link.Reconnecting, now)
+                offlineRetryDue = now + retryCadence
             } else {
                 arrivedServer = null
+                consecutiveFailures = 0
+                answersSinceNumber = 0
                 this.server = server
                 resolvedName = savedName(server)
-                health = ConnectionHealth(link, now, lastMilliseconds[server.persistenceID])
+                val next = startLink(link)
+                health = ConnectionHealth(next, now, lastMilliseconds[server.persistenceID])
+                offlineRetryDue = if (next == ConnectionHealth.Link.Reconnecting) now + retryCadence else null
                 if (isRunning) resolveName()
             }
         } else {
             if (arrivedServer != null) arrivedServer = server else this.server = server
-            // The old server's checks say nothing about the one being switched to.
-            if (link is ConnectionHealth.Link.Switching) cancelChecks()
-            health.setLink(link, now)
+            when {
+                rejected -> {
+                    cancelChecks()
+                    consecutiveFailures = 0
+                    answersSinceNumber = 0
+                    offlineRetryDue = null
+                    health.setLink(ConnectionHealth.Link.Rejected, now)
+                }
+                switching != null -> {
+                    cancelChecks()
+                    consecutiveFailures = 0
+                    answersSinceNumber = 0
+                    offlineRetryDue = null
+                    health.setLink(switching, now)
+                }
+                // Re-paired credentials or a finished switch: probe the server again.
+                health.link == ConnectionHealth.Link.Rejected || health.link is ConnectionHealth.Link.Switching -> {
+                    consecutiveFailures = 0
+                    answersSinceNumber = 0
+                    offlineRetryDue = now + retryCadence
+                    health.setLink(ConnectionHealth.Link.Reconnecting, now)
+                }
+                // Connected/Reconnecting/Offline from Home says nothing about the probes.
+                else -> Unit
+            }
         }
         publish()
         tick()
@@ -261,6 +325,10 @@ class ConnectionMonitor(server: OpenCodeServer, link: ConnectionHealth.Link) {
     /** Retry from the card while Offline. */
     fun retry(onRetry: () -> Unit) {
         onRetry()
+        if (health.link == ConnectionHealth.Link.Offline) {
+            offlineRetryDue = now()
+            tick()
+        }
     }
 
     private fun cancelChecks() {
@@ -280,14 +348,19 @@ class ConnectionMonitor(server: OpenCodeServer, link: ConnectionHealth.Link) {
             resolveName()
         }
         publish()
-        val due = health.nextCheck
-        if (due != null && due <= now + 0.005) startCheck(now)
+        // One probe at a time: a beat that can't send would be a phantom unanswered check.
+        if (checks.isNotEmpty()) return
+        val due = health.nextCheck ?: offlineRetryDue
+        if (due != null && due <= now + 0.005) {
+            if (health.link == ConnectionHealth.Link.Offline) offlineRetryDue = now + retryCadence
+            startCheck(now)
+        }
         schedule(now)
     }
 
     private fun schedule(now: Double) {
         wake?.cancel()
-        val next = health.nextWake
+        val next = listOfNotNull(health.nextWake, offlineRetryDue).minOrNull()
         if (next == null) {
             wake = null
             return
@@ -300,13 +373,11 @@ class ConnectionMonitor(server: OpenCodeServer, link: ConnectionHealth.Link) {
     }
 
     private fun startCheck(now: Double) {
+        // One request at a time: a beat that can't send must not be marked unanswered later.
+        if (checks.isNotEmpty()) return
         val id = health.beginCheck(now)
         publish()
         val server = arrivedServer ?: server
-        // One request at a time: while the last is still out (up to its 4 s timeout), this beat
-        // sends nothing and drops at its deadline. Stacked requests into a dead route can stall a
-        // VPN tunnel.
-        if (checks.isNotEmpty()) return
         val probe = probe
         checks[id] = scope.launch {
             try {
@@ -324,7 +395,18 @@ class ConnectionMonitor(server: OpenCodeServer, link: ConnectionHealth.Link) {
 
     private fun answered(id: Int, answer: ConnectionProbeClient.Answer, persistenceID: String) {
         checks.remove(id)
-        health.answer(id, answer.milliseconds, now())
+        val now = now()
+        consecutiveFailures = 0
+        offlineRetryDue = null
+        val wasDown = health.link != ConnectionHealth.Link.Connected
+        if (wasDown && (health.link == ConnectionHealth.Link.Reconnecting || health.link == ConnectionHealth.Link.Offline)) {
+            health.setLink(ConnectionHealth.Link.Connected, now)
+            answersSinceNumber = numberEvery - 1
+        }
+        answersSinceNumber += 1
+        val updateNumber = answersSinceNumber >= numberEvery
+        if (updateNumber) answersSinceNumber = 0
+        health.answer(id, answer.milliseconds, now, updateNumber)
         answer.version?.let { version = it }
         lastMilliseconds[persistenceID] = health.averageMilliseconds ?: answer.milliseconds
         tick()
@@ -332,7 +414,19 @@ class ConnectionMonitor(server: OpenCodeServer, link: ConnectionHealth.Link) {
 
     private fun failed(id: Int) {
         checks.remove(id)
-        health.fail(id, now())
+        val now = now()
+        consecutiveFailures += 1
+        health.fail(id, now)
+        if (health.link == ConnectionHealth.Link.Rejected || health.link is ConnectionHealth.Link.Switching) {
+            tick()
+            return
+        }
+        if (consecutiveFailures >= offlineFailures) {
+            if (health.link != ConnectionHealth.Link.Offline) health.setLink(ConnectionHealth.Link.Offline, now)
+            offlineRetryDue = now + retryCadence
+        } else if (health.link == ConnectionHealth.Link.Offline) {
+            offlineRetryDue = now + retryCadence
+        }
         tick()
     }
 
@@ -353,6 +447,13 @@ class ConnectionMonitor(server: OpenCodeServer, link: ConnectionHealth.Link) {
     }
 
     companion object {
+        /** Answered checks between shown round trips; the trace keeps beating in between. */
+        private const val numberEvery = 3
+        /** Consecutive failed probes before the card reads Offline. */
+        private const val offlineFailures = 3
+        /** Probe interval while Offline; `ConnectionHealth` has no next check there. */
+        private const val retryCadence = 2.0
+
         /** The last averaged round trip per server, so reopening Settings shows a number at once. */
         private val lastMilliseconds = ConcurrentHashMap<String, Int>()
 

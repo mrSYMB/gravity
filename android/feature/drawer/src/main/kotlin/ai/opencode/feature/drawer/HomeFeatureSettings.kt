@@ -162,9 +162,9 @@ internal fun HomeFeature.reduceSettingsScreen(state: State, action: Presentation
             is SettingsDelegate.RenameServer ->
                 Reduced(state, Effect.send(Action.Delegate(DelegateAction.ServerRenamed(delegate.server, delegate.name))))
             SettingsDelegate.RetryConnection -> Reduced(state, Effect.send(Action.RetryConnectionTapped))
-            is SettingsDelegate.EditServer -> Reduced(state, Effect.send(Action.Delegate(DelegateAction.EditServerRequested(delegate.server))))
+            is SettingsDelegate.EditServer -> Reduced(state, Effect.send(Action.Delegate(DelegateAction.PairServerRequested)))
             SettingsDelegate.PairServer -> Reduced(state, Effect.send(Action.Delegate(DelegateAction.PairServerRequested)))
-            SettingsDelegate.AddServer -> Reduced(state, Effect.send(Action.Delegate(DelegateAction.AddServerRequested)))
+            SettingsDelegate.AddServer -> Reduced(state, Effect.send(Action.Delegate(DelegateAction.PairServerRequested)))
             is SettingsDelegate.RemoveServer ->
                 Reduced(state, Effect.send(Action.Delegate(DelegateAction.ServerRemovalConfirmed(delegate.server))))
             SettingsDelegate.EnableNotificationsTapped -> Reduced(state, Effect.send(Action.EnableNotificationsTapped))

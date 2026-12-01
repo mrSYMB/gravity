@@ -113,7 +113,7 @@ fun SettingsServersSection(
         if (offersEditCurrent && (connectionErrorMessage != null || status == ConnectionStatus.disconnected)) {
             SettingsDivider()
             SettingsButtonRow(
-                stringResource(R.string.settings_servers_edit_server, current.friendlyName),
+                stringResource(R.string.settings_servers_pair_again),
                 onClick = { send(SettingsDelegate.EditServer(current)) },
                 symbol = SFSymbol.ExclamationmarkTriangle,
             )
@@ -242,7 +242,7 @@ private fun SettingsServerRow(
                     },
                 )
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.settings_servers_edit_menu)) },
+                    text = { Text(stringResource(R.string.settings_servers_pair_again)) },
                     leadingIcon = { OpenCodeIcon(SFSymbol.SliderHorizontal3, contentDescription = null) },
                     onClick = {
                         menuShown = false
@@ -266,32 +266,16 @@ private fun SettingsServerRow(
     }
 }
 
-/** Add Server: a menu of Scan Pairing Code and Enter Address. */
+/** Pair a computer: the only way to add a server. */
 @Composable
 private fun AddServerRow(send: (SettingsDelegate) -> Unit) {
-    var menuShown by remember { mutableStateOf(false) }
-    Box {
-        SettingsRowFrame(onClick = { menuShown = true }) {
-            Text(stringResource(R.string.settings_servers_add_server), style = SettingsText.title, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-        }
-        DropdownMenu(expanded = menuShown, onDismissRequest = { menuShown = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.settings_servers_scan_pairing_code)) },
-                leadingIcon = { OpenCodeIcon(SFSymbol.QrcodeViewfinder, contentDescription = null) },
-                onClick = {
-                    menuShown = false
-                    send(SettingsDelegate.PairServer)
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.settings_servers_enter_address)) },
-                leadingIcon = { OpenCodeIcon(SFSymbol.Keyboard, contentDescription = null) },
-                onClick = {
-                    menuShown = false
-                    send(SettingsDelegate.AddServer)
-                },
-            )
-        }
+    SettingsRowFrame(onClick = { send(SettingsDelegate.PairServer) }) {
+        Text(
+            stringResource(R.string.settings_servers_scan_pairing_code),
+            style = SettingsText.title,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 

@@ -330,11 +330,6 @@ private fun PairingActionsButtons(store: StoreOf<AppFeature.State, AppFeature.Ac
             container = colors.groupedCard,
             content = colors.text,
         ) { Text(stringResource(R.string.app_gravity_paste), style = PairingActionLabel, textAlign = TextAlign.Center) }
-        PairingActionButton(
-            onClick = { store.send(AppFeature.Action.AddServerTapped) },
-            container = colors.groupedCard,
-            content = colors.text,
-        ) { Text(stringResource(R.string.app_gravity_manual), style = PairingActionLabel, textAlign = TextAlign.Center) }
     }
 }
 
@@ -566,12 +561,6 @@ private fun SavedServerList(store: StoreOf<AppFeature.State, AppFeature.Action>,
                                 )
                             }
                         } else {
-                            OpenCodeIconButton(
-                                symbol = SFSymbol.Pencil,
-                                contentDescription = stringResource(R.string.app_servers_edit_description, server.displayName),
-                                onClick = { store.send(AppFeature.Action.EditServerTapped(server)) },
-                                style = OpenCodeIconButtonStyle.Standard,
-                            )
                             OpenCodeIconButton(
                                 symbol = SFSymbol.Trash,
                                 contentDescription = stringResource(R.string.app_servers_remove_description, server.displayName),

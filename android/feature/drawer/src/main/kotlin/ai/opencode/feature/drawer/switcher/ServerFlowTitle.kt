@@ -160,7 +160,7 @@ fun ServerFlowTitle(
                     }
                     if (presentation.offersEdit) {
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.drawer_server_edit)) },
+                            text = { Text(stringResource(R.string.drawer_server_pair_again)) },
                             leadingIcon = { OpenCodeIcon(SFSymbol.Key, contentDescription = null) },
                             onClick = {
                                 expanded = false
@@ -213,7 +213,7 @@ fun ServerFlowTitle(
         status = status,
         onSwitch = { store.send(HomeFeature.Action.Delegate(HomeFeature.DelegateAction.ServerSwitchTapped(it))) },
         onRetry = { store.send(HomeFeature.Action.RetryConnectionTapped) },
-        onEdit = { store.send(HomeFeature.Action.Delegate(HomeFeature.DelegateAction.EditServerRequested(current))) },
+        onEdit = { store.send(HomeFeature.Action.Delegate(HomeFeature.DelegateAction.PairServerRequested)) },
         onManage = onManage,
         modifier = modifier,
         credentialsRejected = credentialsRejected,

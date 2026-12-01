@@ -217,6 +217,7 @@
     <string name="settings_servers_remove_menu">Remove…</string>
     <string name="settings_servers_add_server">Add Server</string>
     <string name="settings_servers_scan_pairing_code">Scan Pairing Code</string>
+    <string name="settings_servers_pair_again">Pair Again</string>
     <string name="settings_servers_enter_address">Enter Address</string>
 
 

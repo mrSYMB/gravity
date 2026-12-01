@@ -185,7 +185,7 @@ fun ConnectionCard(
         },
         focusRequest = focusRequest,
         onRetry = { monitor.retry { store.send(SettingsFeature.Action.Delegate(SettingsDelegate.RetryConnection)) } },
-        onEditServer = { store.send(SettingsFeature.Action.Delegate(SettingsDelegate.EditServer(current))) },
+        onEditServer = { store.send(SettingsFeature.Action.Delegate(SettingsDelegate.PairServer)) },
         modifier = modifier,
     )
 }
@@ -383,7 +383,7 @@ private fun CardAddress(monitor: ConnectionMonitor, stacked: Boolean) {
  */
 private enum class CardAction(@StringRes private val titleRes: Int) {
     retry(CoreR.string.common_retry),
-    editServer(R.string.settings_server_edit_server),
+    editServer(R.string.settings_servers_pair_again),
     ;
 
     val title: String get() = localized(titleRes)
@@ -670,7 +670,7 @@ fun ServerPage(store: SettingsStore) {
                     }
                     ConnectionHealth.Status.signInFailed -> {
                         SettingsDivider()
-                        SettingsButtonRow(stringResource(R.string.settings_server_edit_server), onClick = { send(SettingsDelegate.EditServer(current)) })
+                        SettingsButtonRow(stringResource(R.string.settings_servers_pair_again), onClick = { send(SettingsDelegate.PairServer) })
                     }
                     else -> Unit
                 }

@@ -1,5 +1,6 @@
 package ai.opencode.app
 
+import ai.opencode.core.dependencies.DependencyValues
 import ai.opencode.core.dependencies.PasteboardClient
 import ai.opencode.core.dependencies.dependency
 import ai.opencode.core.haptics.Haptic
@@ -286,10 +287,12 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
             fun initial(): State {
                 migrateBeforeRestore()
                 val saved = shared(ServerSharedKeys.savedServer)
+                val servers = shared(ServerSharedKeys.savedServers)
+                retireManualServers(saved, servers)
                 val cached = shared(ServerSharedKeys.cachedHomeSnapshots)
                 var state = State(
                     savedServer = saved,
-                    savedServers = shared(ServerSharedKeys.savedServers),
+                    savedServers = servers,
                     cachedHomeSnapshots = cached,
                     lastViewedSessionIDs = shared(SharedKeys.lastViewedSessionIDs),
                 )
@@ -307,6 +310,19 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
                         ),
                     ),
                 )
+            }
+
+            /**
+             * Typing an address or token is gone: only QR/link pairing creates a server. Entries
+             * from the manual form carry the old username and are removed once at launch.
+             */
+            private fun retireManualServers(saved: Shared<OpenCodeServer?>, servers: Shared<List<OpenCodeServer>>) {
+                if (DependencyValues.isProcessTesting) return
+                val paired = servers.value.filter { it.username == "gravity" }
+                val current = saved.value
+                if (paired.size == servers.value.size && (current == null || current.username == "gravity")) return
+                servers.set(paired)
+                if (current?.username != "gravity") saved.set(paired.firstOrNull())
             }
         }
 
@@ -953,7 +969,11 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
         }
         val history = shared(SharedKeys.installHistory).value
         val arrival = PairingArrival.of(server, state.knownServers, history)
-        return connect(state.load(server.keepingLocalSettings(state.knownServers)), pairing = arrival)
+        val paired = server.keepingLocalSettings(state.knownServers)
+        // Save the new device token before the first Home read: a failed read must not leave the
+        // phone reconnecting with the previous token on the next launch.
+        if (!DependencyValues.isProcessTesting) paired.remember()
+        return connect(state.load(paired), pairing = arrival)
     }
 
     // MARK: Connecting

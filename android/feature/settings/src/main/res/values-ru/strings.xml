@@ -214,6 +214,7 @@
     <string name="settings_servers_remove_menu">Удалить…</string>
     <string name="settings_servers_add_server">Добавить сервер</string>
     <string name="settings_servers_scan_pairing_code">Сканировать код сопряжения</string>
+    <string name="settings_servers_pair_again">Сопрячить заново</string>
     <string name="settings_servers_enter_address">Ввести адрес</string>
 
     <!-- Pairing scanner -->

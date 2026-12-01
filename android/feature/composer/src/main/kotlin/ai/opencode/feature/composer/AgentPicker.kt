@@ -78,8 +78,8 @@ object AgentPickerSharedKeys {
 }
 
 /**
- * The agent chip beside the model chip, only while Agent Selection is on ([isEnabled]). [isFolded]
- * hides it as the composer folds.
+ * The agent chip beside the model chip, only while Agent Selection is on ([isEnabled]) and the
+ * server lists more than one primary agent. [isFolded] hides it as the composer folds.
  */
 @Composable
 fun ComposerAgentChip(
@@ -93,7 +93,7 @@ fun ComposerAgentChip(
     isFolded: Boolean = false,
     targetDrop: Dp = 0.dp,
 ) {
-    if (!isEnabled) return
+    if (!isEnabled || agents.size <= 1) return
     AgentChip(
         name = name,
         currentID = currentID,

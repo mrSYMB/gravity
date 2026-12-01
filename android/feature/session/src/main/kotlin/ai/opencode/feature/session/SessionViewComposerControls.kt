@@ -25,6 +25,7 @@ import ai.opencode.core.ui.excludedFromDrawerPan
 import ai.opencode.core.ui.openCodeTapTarget
 import ai.opencode.core.ui.rememberAccessibilityFocusRequest
 import ai.opencode.feature.session.SessionFeature.Action
+import ai.opencode.server.model.OpenCodeAutocompleteAgent
 import ai.opencode.feature.composer.AttachmentPickerButton
 import ai.opencode.feature.composer.ComposerAgentChip
 import ai.opencode.core.store.observe
@@ -119,12 +120,15 @@ internal fun SessionComposerEnv.ComposerLeadingControls(expanded: Boolean, recor
     ) {
         // While dictating, the same + turns into the recording's ×.
         AttachmentButton()
+        val primaryAgents by store.observe { it.primaryAgents }
+        // A one-agent server (Gravity's Antigravity bridge) gets no picker: the agent never changes.
+        val showsAgent = agentSelection && primaryAgents.size > 1
         val chips = @Composable {
-            val chipSpacing = ComposerTunables.leadingSpacing.dp + if (agentSelection) 8.dp else 0.dp
+            val chipSpacing = ComposerTunables.leadingSpacing.dp + if (showsAgent) 8.dp else 0.dp
             Row(horizontalArrangement = Arrangement.spacedBy(chipSpacing), verticalAlignment = Alignment.CenterVertically) {
                 // The composer survives a server switch; the new detail needs its own chip mount to request agents.
-                if (agentSelection) key(s.taskIdentity) { AgentButton() }
-                ModelButton(enabled = expanded && !recording)
+                if (agentSelection) key(s.taskIdentity) { AgentButton(primaryAgents) }
+                ModelButton(enabled = expanded && !recording, besideAgent = showsAgent)
             }
         }
         if (morph != null) {
@@ -141,19 +145,20 @@ internal fun SessionComposerEnv.ComposerLeadingControls(expanded: Boolean, recor
  * menu of the server's primary agents; mounted as the composer expands, which refreshes the list.
  */
 @Composable
-private fun SessionComposerEnv.AgentButton() {
+private fun SessionComposerEnv.AgentButton(agents: List<OpenCodeAutocompleteAgent>) {
     // A pick in a session changes only the shared `sessionAgents`, which the store's states don't follow.
     val picks by remember(store) { store.state.agentSelection.sessionAgents.flow }.collectAsState(store.state.sessionAgents)
     val name by key(picks) { store.observe { it.currentAgentName } }
     val currentID by key(picks) { store.observe { it.currentAgentID } }
-    val agents by store.observe { it.primaryAgents }
+    // Mounted even while the chip is hidden, so a server's agents load before it has more than one.
+    LaunchedEffect(Unit) { store.send(Action.AgentsRequested) }
     ComposerHidden(foldsComposerControls) {
         ComposerAgentChip(
             isEnabled = true,
             name = name,
             currentID = currentID,
             agents = agents,
-            onOpen = { store.send(Action.AgentsRequested) },
+            onOpen = {},
             onPick = { store.send(Action.AgentPicked(it)) },
             targetDrop = ComposerLayoutMetrics.pickerTargetDrop.dp,
         )
@@ -165,7 +170,7 @@ private fun SessionComposerEnv.AgentButton() {
  * out of the composer, or opens it in a sheet when the morph can't present.
  */
 @Composable
-private fun SessionComposerEnv.ModelButton(enabled: Boolean) {
+private fun SessionComposerEnv.ModelButton(enabled: Boolean, besideAgent: Boolean) {
     val picker = rememberModelPickerState(store)
     ComposerHidden(foldsComposerControls) {
         val panels = host.modelPanels
@@ -186,7 +191,7 @@ private fun SessionComposerEnv.ModelButton(enabled: Boolean) {
             },
             isEnabled = enabled && panels?.onePicker?.isOpen != true,
             targetDrop = ComposerLayoutMetrics.pickerTargetDrop.dp,
-            besideAgent = agentSelection,
+            besideAgent = besideAgent,
         )
     }
 }

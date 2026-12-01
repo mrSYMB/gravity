@@ -385,6 +385,7 @@ private fun connectionAction(action: Action): HomeConnectionFeature.Action? = wh
     Action.SceneEnteredBackground -> HomeConnectionFeature.Action.SceneEnteredBackground
     is Action.ServerConnected -> HomeConnectionFeature.Action.ServerConnected(action.server)
     is Action.CompatibilityChanged -> HomeConnectionFeature.Action.CompatibilityChanged(action.compatibility)
+    is Action.QuotaChanged -> HomeConnectionFeature.Action.QuotaChanged(action.quota)
     is Action.EventStreamFailed -> HomeConnectionFeature.Action.EventStreamFailed(action.error)
     Action.ConnectionLost -> HomeConnectionFeature.Action.ConnectionLost
     Action.SnapshotFailed -> HomeConnectionFeature.Action.SnapshotFailed
@@ -404,6 +405,7 @@ private fun homeAction(action: HomeConnectionFeature.Action): Action = when (act
     HomeConnectionFeature.Action.SceneEnteredBackground -> Action.SceneEnteredBackground
     is HomeConnectionFeature.Action.ServerConnected -> Action.ServerConnected(action.server)
     is HomeConnectionFeature.Action.CompatibilityChanged -> Action.CompatibilityChanged(action.compatibility)
+    is HomeConnectionFeature.Action.QuotaChanged -> Action.QuotaChanged(action.quota)
     is HomeConnectionFeature.Action.EventStreamFailed -> Action.EventStreamFailed(action.error)
     HomeConnectionFeature.Action.ConnectionLost -> Action.ConnectionLost
     HomeConnectionFeature.Action.SnapshotFailed -> Action.SnapshotFailed

@@ -757,6 +757,10 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.handleDoctor(w, r)
 		return
 	}
+	if r.URL.Path == "/gateway/quota" {
+		p.handleQuota(w, r)
+		return
+	}
 	if r.URL.Path == "/gateway/rescan" {
 		p.handleRescan(w, r)
 		return

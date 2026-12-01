@@ -459,6 +459,7 @@ internal fun HomeFeature.State.sessionListContext(session: OpenCodeSession?): Se
         isMuted = listed?.let { isMuted(it.id) } ?: false,
         elsewhere = if (isCatchUp) null else drawerBadge(excluding = session?.id),
         connection = if (isCatchUp) null else serverConnectionNotice(),
+        quota = if (isCatchUp) null else connection.quota,
     )
 }
 

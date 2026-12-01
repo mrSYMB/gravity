@@ -30,6 +30,7 @@ import ai.opencode.feature.session.header.titleBreathing
 import ai.opencode.feature.system.notifications.SessionNotificationsClient
 import ai.opencode.server.model.ModelVariant
 import ai.opencode.server.model.isUntitled
+import ai.opencode.server.mgy.MgyQuota
 import ai.opencode.server.model.OpenCodeContextUsage
 import ai.opencode.server.model.OpenCodeExportFormat
 import ai.opencode.server.model.OpenCodeModel
@@ -144,6 +145,8 @@ data class SessionListContext(
     val elsewhere: DrawerBadge? = null,
     /** Server Flow: the server dropped; a pill above the composer says so. */
     val connection: ServerConnectionNotice? = null,
+    /** Account quota gauges for the header, outside Catch Up. */
+    val quota: MgyQuota? = null,
 ) {
     companion object {
         const val globalProjectID = "global"

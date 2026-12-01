@@ -41,6 +41,27 @@ data class MgyCompat(
     val missingRpcs: List<String> = emptyList(),
 )
 
+/** `GET /gateway/quota`: the two usage windows per model provider, without account identity. */
+@Serializable
+data class MgyQuota(
+    val gemini: MgyQuotaProvider? = null,
+    val claude: MgyQuotaProvider? = null,
+    val updatedAt: Long = 0,
+)
+
+@Serializable
+data class MgyQuotaProvider(
+    val fiveHour: MgyQuotaWindow? = null,
+    val weekly: MgyQuotaWindow? = null,
+)
+
+@Serializable
+data class MgyQuotaWindow(
+    val remainingPercent: Double = 0.0,
+    val resetAt: String? = null,
+    val resetFriendly: String? = null,
+)
+
 @Serializable
 internal data class MgySkillsResponse(val skills: List<MgySkill> = emptyList())
 

@@ -27,6 +27,7 @@ import ai.opencode.feature.session.SessionFeature.Action
 import ai.opencode.feature.session.SessionFeature.State
 import ai.opencode.feature.session.header.BreathingTitleHold
 import ai.opencode.feature.session.header.HeaderBlurTunables
+import ai.opencode.feature.session.header.QuotaGauges
 import ai.opencode.feature.session.header.SessionContextGauge
 import ai.opencode.feature.session.header.SessionContextText
 import ai.opencode.server.model.OpenCodeExportFormat
@@ -230,6 +231,9 @@ internal fun SessionHeaderControls(
         Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
             model.backToRootID?.let { rootID ->
                 FloatingControl(SFSymbol.ArrowUturnBackward, stringResource(R.string.session_back_to_main_description)) { store.send(Action.FamilyPicked(rootID)) }
+            }
+            if (onCatchUpOpen == null) {
+                listContext.quota?.let { QuotaGauges(it, Modifier.padding(end = 4.dp)) }
             }
             when {
                 // It fades into the slot a draft kept for it.

@@ -21,6 +21,8 @@ import ai.opencode.server.OpenCodeServerEvent
 import ai.opencode.server.ServerLinkClient
 import ai.opencode.server.mgy.MgyCompat
 import ai.opencode.server.mgy.MgyCompatibilityStore
+import ai.opencode.server.mgy.MgyQuota
+import ai.opencode.server.mgy.MgyQuotaClient
 import ai.opencode.server.ServerLinkReset
 import ai.opencode.server.retry.NetworkPathClient
 import ai.opencode.server.retry.NetworkRetry
@@ -80,6 +82,8 @@ class HomeConnectionFeature : Reducer<HomeConnectionFeature.State, HomeConnectio
         val isInBackground: Boolean = false,
         /** The running Antigravity's feature report, from the last successful status probe. */
         val compatibility: MgyCompat? = null,
+        /** Account quota windows, from the last successful quota read. */
+        val quota: MgyQuota? = null,
     ) {
         @Suppress("EnumEntryName")
         enum class ConnectionStatus { reconnecting, connected, disconnected }
@@ -117,6 +121,7 @@ class HomeConnectionFeature : Reducer<HomeConnectionFeature.State, HomeConnectio
         data object SceneBecameActive : Action
         data class ServerConnected(val server: OpenCodeServer) : Action
         data class CompatibilityChanged(val compatibility: MgyCompat?) : Action
+        data class QuotaChanged(val quota: MgyQuota?) : Action
         data class EventStreamFailed(val error: OpenCodeClientError) : Action
         data object ConnectionLost : Action
         data object SnapshotFailed : Action
@@ -151,6 +156,11 @@ class HomeConnectionFeature : Reducer<HomeConnectionFeature.State, HomeConnectio
                     Effect.run<Action> { send ->
                         MgyCompatibilityStore.flow(next.server.persistenceID).collect { send(Action.CompatibilityChanged(it)) }
                     }.cancellable(HomeFeature.CancelID.Compatibility, cancelInFlight = true),
+                    Effect.run<Action> { send ->
+                        MgyQuotaClient.flow(next.server.persistenceID).collect { send(Action.QuotaChanged(it)) }
+                    }.cancellable(HomeFeature.CancelID.Quota, cancelInFlight = true),
+                    Effect.run<Action> { MgyQuotaClient.refresh(next.server) }
+                        .cancellable(HomeFeature.CancelID.QuotaRefresh, cancelInFlight = true),
                     if (next.isConnected) Effect.none() else lastKnownActivityExpiry(next),
                     recovery,
                 ),
@@ -181,10 +191,19 @@ class HomeConnectionFeature : Reducer<HomeConnectionFeature.State, HomeConnectio
             val silence = dependency(ServerLinkClient).streamSilence(state.server.persistenceID)
             val resyncs = state.resyncsWhenActive(silence)
             val next = state.copy(isInBackground = false)
-            if (!resyncs) Reduced(next) else resync(next, visible = false, reason = ServerLinkReset.Foreground)
+            val quotaRefresh = Effect.run<Action> { MgyQuotaClient.refresh(state.server) }
+                .cancellable(HomeFeature.CancelID.QuotaRefresh, cancelInFlight = true)
+            if (!resyncs) {
+                Reduced(next, quotaRefresh)
+            } else {
+                val resumed = resync(next, visible = false, reason = ServerLinkReset.Foreground)
+                Reduced(resumed.state, Effect.merge(resumed.effect, quotaRefresh))
+            }
         }
 
         is Action.CompatibilityChanged -> Reduced(state.copy(compatibility = action.compatibility))
+
+        is Action.QuotaChanged -> Reduced(state.copy(quota = action.quota))
 
         is Action.ServerConnected -> {
             // The stream started before any rename since; the name on screen wins.

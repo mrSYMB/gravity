@@ -119,6 +119,13 @@
     </plurals>
     <string name="session_dictation_preparing">Preparing dictation…</string>
     <string name="session_message_placeholder">Ask anything…</string>
+    <string name="session_quota_five_hour">5h</string>
+    <string name="session_quota_weekly">7d</string>
+    <string name="session_quota_window">%1$s quota</string>
+    <string name="session_quota_remaining">%1$d%% left</string>
+    <string name="session_quota_reset">Resets %1$s</string>
+    <string name="session_quota_five_hour_description">5-hour quota, %1$d%% left</string>
+    <string name="session_quota_weekly_description">Weekly quota, %1$d%% left</string>
     <!-- Session header -->
     <string name="session_back_to_main_description">Back to main session</string>
     <string name="session_header_open_from_catch_up_label">Open the session and leave Catch Up</string>

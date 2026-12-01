@@ -163,6 +163,8 @@ internal class MgyApi(private val server: OpenCodeServer) {
 
     suspend fun models(): MgyModelsResponse = post("/gateway/models", "{}")
 
+    suspend fun quota(): MgyQuota = get("/gateway/quota")
+
     suspend fun commands(): JsonObject = get("/gateway/slash-commands")
 
     suspend fun findFiles(workspaceUri: String, query: String, limit: Int): MgyFileSearchResponse =

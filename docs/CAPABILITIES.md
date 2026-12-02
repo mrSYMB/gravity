@@ -1,7 +1,7 @@
 # Gravity и официальный Remote Control
 
-Проверено 30 ноября 2026. Android: 0.8.15-gravity.2; шлюз: 1.3.0-gravity.3;
-Antigravity на компьютере: 2.35.2.
+Базовые возможности проверены 30 ноября 2026; текущий комплект — Android
+`0.9.1-gravity.1` (40), шлюз `1.3.1-gravity.1`, Antigravity на компьютере 2.35.2.
 
 Gravity обновлён до официальной Android-базы v0.8.15. Это не означает полного
 соответствия Google Remote Control: Android-база — клиент OpenCode, а мост к

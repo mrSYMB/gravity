@@ -1,5 +1,26 @@
 # Проверка локального релизного комплекта
 
+## v0.9.1-gravity.1 — 2 декабря 2026
+
+- Android `0.9.1-gravity.1` / code40 собран `:app:assembleRelease` с приватным
+  ключом. Package `app.gravity.mobile`, label **Gravity**, сертификат
+  `2491ebd8…f30edb`; `apksigner verify` и `aapt2 dump badging` пройдены.
+- SHA-256 APK `8043D722…452E2B`; kit `artifacts/v0.9.1-gravity.1/` пересобран,
+  `SHA256SUMS` и `release-manifest.json` совпадают с файлами.
+- JVM: `InlineRowsTests`, `TranscriptEntryTests`, `AntigravityTokensTests`
+  проходят. Ранее проходили `ThemePaletteTests`, `UserBubbleFoldTests`,
+  `ServerFlowTests`. Полные suite модулей не зелёные из-за известных проблем
+  среды Robolectric native и устаревших ожиданий типографики (15/19 против
+  текущих 16/22), не связанных с этим комплектом.
+- На телефоне пользователь проверил benchmark-сборки v37/v38: чек-лист шагов,
+  diff-карточка, файловые иконки, цвета Shell, shimmer и знак Working.
+- Gateway `1.3.1-gravity.1` и tray `1.1.0` не менялись; их SHA-256 совпадают с
+  прежним kit. Установка release-варианта поверх 0.9.0 и pairing после неё ещё
+  требуют отдельной проверки на телефоне.
+
+Пределы: публичная раздача не проверялась и не разрешена; Android-база без
+project-wide license, иконка и файловые иконки происходят из Antigravity.
+
 ## v0.8.15-gravity.3-pairing.1 — 30 ноября 2026
 
 - Android `.3` / code9 собран `:app:assembleBenchmark`. Package и сертификат

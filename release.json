@@ -1,15 +1,15 @@
 {
     "schemaVersion":  1,
     "product":  "Gravity",
-    "tag":  "v0.9.0-gravity.1",
+    "tag":  "v0.9.1-gravity.1",
     "prepared":  "2026-12-02",
-    "publicationStatus":  "local-only; Android upstream licensing unresolved",
+    "publicationStatus":  "private personal build; not for public distribution",
     "android":  {
-                    "version":  "0.9.0-gravity.1",
-                    "versionCode":  30,
+                    "version":  "0.9.1-gravity.1",
+                    "versionCode":  40,
                     "package":  "app.gravity.mobile",
                     "certificateSha256":  "2491ebd8de6fa51e390ba92ddaa4b58b87421730fa12e084a1b9fcf6e8f30edb",
-                    "sha256":  "EF04356F5CED37B256A5C25319B785253212D1B1A93F7093F15688C64BBB4002"
+                    "sha256":  "8043D722BD144539D24911A4966856F4DB9CEB151F5A6B46396CA1847A452E2B"
                 },
     "gateway":  {
                     "version":  "1.3.1-gravity.1",

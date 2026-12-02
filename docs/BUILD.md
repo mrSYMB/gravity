@@ -14,15 +14,26 @@ Windows-тесты используют отдельные HOME и USERPROFILE, 
 два LAN/wildcard теста пропускаются. Не запускать тесты оригинального upstream
 на реальной Windows-сети как baseline.
 
-Android: JDK17, Android SDK platform37, `cd android`,
-`.\gradlew.bat :app:assembleBenchmark`. Это ai.opencode.mobilecode.benchmark,
-versionName 0.8.15-gravity.3 / code9, подпись через локальный debug signing config.
-Для обновления уже установленной Gravity нужен ТОТ ЖЕ закрытый ключ:
-сертификат SHA-256 22eda7129b7d0533bfb793b7cdef16aabd9c34e9e011065fe4f183adc68a3bad.
-На текущем ПК ключ находится в пользовательском ~/.android/debug.keystore.
-Он не входит в репозиторий/ZIP. На новом ПК другой автоматически созданный debug
-keystore даст другой сертификат и обновление не установится. Хранить резервную
-копию ключа отдельно и приватно; не загружать его в Git даже для private repo.
+Android: JDK17, Android SDK platform37, `cd android`.
+Локальный release собирается с приватным ключом из `~/.gravity/android-release.jks`;
+пароли читаются из переменных окружения, а не из репозитория:
+
+```powershell
+$env:GRAVITY_RELEASE_STORE_FILE = "$env:USERPROFILE\.gravity\android-release.jks"
+$env:GRAVITY_RELEASE_STORE_PASSWORD = "..."
+$env:GRAVITY_RELEASE_KEY_ALIAS = "gravity"
+$env:GRAVITY_RELEASE_KEY_PASSWORD = "..."
+$env:OC_VERSION_CODE = "40"
+$env:OC_VERSION_NAME = "0.9.1-gravity.1"
+.\gradlew.bat :app:assembleRelease
+```
+
+Пакет `app.gravity.mobile`, label **Gravity**. Для обновления уже установленной
+Gravity нужен ТОТ ЖЕ закрытый ключ: сертификат SHA-256
+`2491ebd8de6fa51e390ba92ddaa4b58b87421730fa12e084a1b9fcf6e8f30edb`.
+Ключ и `android-release.properties` не входят в репозиторий/ZIP; хранить их
+резервную копию отдельно и приватно. `:app:assembleBenchmark`
+(`app.gravity.mobile.benchmark`) — только тестовая сборка, не релиз.
 
 После сборки обязательно apksigner verify --print-certs и проверка package/version;
 не повышать версию пакета без проверки возможности обновления. Для будущей CI-сборки

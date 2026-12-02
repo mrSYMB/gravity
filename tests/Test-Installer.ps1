@@ -97,8 +97,8 @@ try {
         $latest = Get-Content -LiteralPath $latestPath -Raw | ConvertFrom-Json
         $bundle = Join-Path $latest.directory 'bundle'
         $releaseManifest = Test-GravityBundle $bundle
-        Assert-Test ($releaseManifest.androidPackage -eq 'ai.opencode.mobilecode.benchmark') 'Upgrade package identity must match'
-        Assert-Test ($releaseManifest.androidCertificateSha256 -eq '22eda7129b7d0533bfb793b7cdef16aabd9c34e9e011065fe4f183adc68a3bad') 'Original APK signing identity must be retained'
+        Assert-Test ($releaseManifest.androidPackage -eq 'app.gravity.mobile') 'Upgrade package identity must match'
+        Assert-Test ($releaseManifest.androidCertificateSha256 -eq '2491ebd8de6fa51e390ba92ddaa4b58b87421730fa12e084a1b9fcf6e8f30edb') 'Original APK signing identity must be retained'
         # A real verified package can be planned without executing it or modifying the OS.
         & (Join-Path $root 'scripts\Install-Local.ps1') -PackageDirectory $bundle -WhatIf
         Assert-Test $true 'Installer dry run must succeed'

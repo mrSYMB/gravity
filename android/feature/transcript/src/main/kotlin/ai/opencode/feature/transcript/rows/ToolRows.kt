@@ -20,7 +20,6 @@ import ai.opencode.feature.transcript.markdown.ui.BandClock
 import ai.opencode.feature.transcript.markdown.ui.DisclosedContent
 import ai.opencode.feature.transcript.markdown.ui.DisclosedTransition
 import ai.opencode.feature.transcript.markdown.ui.TranscriptBand
-import ai.opencode.feature.transcript.markdown.ui.TranscriptBandStyle
 import ai.opencode.feature.transcript.user.TranscriptDragPayload
 import ai.opencode.feature.transcript.user.transcriptDragSource
 import ai.opencode.server.model.AgentDisplayName
@@ -481,14 +480,14 @@ private fun ToolBody(entry: TranscriptEntry, id: String, call: OpenCodeToolCall,
             .padding(end = TranscriptMetrics.compact, bottom = TranscriptMetrics.clustered)
             .fillMaxWidth()
             .clip(shape)
-            // The desktop's inset console block, not a card on top of the group's band.
-            .background(TranscriptBandStyle.fill(colors))
+            // Desktop's terminal card: the page fill inside a hairline, not a nested band.
+            .background(colors.canvas)
             .border(0.5.dp, colors.border, shape),
     ) {
         if (hasInput) {
             SelectionContainer {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(TranscriptMetrics.compact)) {
-                    if (command != null) WrappedCode(if (cwd != null) "$cwd> $command" else command, colors.text)
+                    if (command != null) CommandCode(cwd, command)
                     for ((key, value) in arguments) {
                         Text(
                             buildAnnotatedString {
@@ -507,7 +506,6 @@ private fun ToolBody(entry: TranscriptEntry, id: String, call: OpenCodeToolCall,
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(colors.userBubble.copy(alpha = colors.userBubble.alpha * 0.6f))
                     .padding(TranscriptMetrics.standard),
                 verticalArrangement = Arrangement.spacedBy(TranscriptMetrics.clustered),
             ) {
@@ -516,7 +514,7 @@ private fun ToolBody(entry: TranscriptEntry, id: String, call: OpenCodeToolCall,
                     val showsAllOutput = context.disclosure.isOpen(Kind, outputKey)
                     val outputLines = output.split("\n").size
                     SelectionContainer {
-                        WrappedCode(output, colors.secondaryText, maxLines = if (showsAllOutput) Int.MAX_VALUE else foldedOutputLines)
+                        WrappedCode(output, colors.text, maxLines = if (showsAllOutput) Int.MAX_VALUE else foldedOutputLines)
                     }
                     if (outputLines > foldedOutputLines) {
                         Box(
@@ -576,6 +574,17 @@ private fun ToolBody(entry: TranscriptEntry, id: String, call: OpenCodeToolCall,
 @Composable
 private fun WrappedCode(text: String, color: Color, maxLines: Int = Int.MAX_VALUE) {
     Text(text, Modifier.fillMaxWidth(), style = TranscriptFonts.toolFont, color = color, maxLines = maxLines, overflow = TextOverflow.Clip)
+}
+
+/** Desktop's prompt line: the cwd stays muted, the command is primary text. */
+@Composable
+private fun CommandCode(cwd: String?, command: String) {
+    val colors = OpenCodeTheme.colors
+    val text = buildAnnotatedString {
+        if (cwd != null) withStyle(SpanStyle(color = colors.tertiaryText)) { append("$cwd> ") }
+        withStyle(SpanStyle(color = colors.text)) { append(command) }
+    }
+    Text(text, Modifier.fillMaxWidth(), style = TranscriptFonts.toolFont)
 }
 
 // Answered questions

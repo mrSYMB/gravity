@@ -58,13 +58,12 @@ import android.content.Intent
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -891,7 +890,16 @@ private fun ShimmeringWorkingText(text: String, style: TextStyle, modifier: Modi
     val progress by shimmer.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2_400, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(
+            // Desktop: 1.9 s linear, then a short hold before the next pass.
+            animation = keyframes {
+                durationMillis = 1_900
+                0f at 0
+                1f at 1_292
+                1f at 1_900
+            },
+            repeatMode = RepeatMode.Restart,
+        ),
         label = "workingShimmerProgress",
     )
     Box(modifier) {
@@ -905,14 +913,14 @@ private fun ShimmeringWorkingText(text: String, style: TextStyle, modifier: Modi
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
-                    val band = maxOf(size.width * 0.55f, 48.dp.toPx())
+                    val band = maxOf(size.width * 0.9f, 64.dp.toPx())
                     val x = -band + progress * (size.width + 2 * band)
                     drawRect(
                         brush = Brush.horizontalGradient(
                             0f to Color.Transparent,
-                            0.35f to Color.Black,
+                            0.25f to Color.Black,
                             0.5f to Color.Black,
-                            0.65f to Color.Transparent,
+                            0.75f to Color.Transparent,
                             startX = x - band,
                             endX = x + band,
                         ),

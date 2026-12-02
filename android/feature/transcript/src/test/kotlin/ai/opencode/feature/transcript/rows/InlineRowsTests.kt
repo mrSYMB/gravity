@@ -171,12 +171,13 @@ class InlineRowsTests {
         val header = InlineToolGroupHeader(items)
         assertEquals("Notices don't count", "Used 3 tools", header.title)
         assertEquals(0, header.failed)
-        assertEquals("No elapsed duration in the header", "Used 3 tools", header.spoken)
+        assertEquals("Worked for 1m", header.workedFor)
+        assertEquals("Worked for 1m, Used 3 tools", header.spoken)
 
         val failed = InlineToolGroupHeader(items + tool("t3", call("shell", status = OpenCodeToolCall.Status.Error)))
         assertEquals("Used 4 tools", failed.title)
         assertEquals(1, failed.failed)
-        assertEquals("Used 4 tools, 1 failed", failed.spoken)
+        assertEquals("Worked for 1m, Used 4 tools, 1 failed", failed.spoken)
 
         assertEquals("Used 1 tool", InlineToolGroupHeader(listOf(tool("t1", call("shell", status = OpenCodeToolCall.Status.Running, startedAt = start)))).spoken)
         assertEquals("Used 1 tool", InlineToolGroupHeader(listOf(read("r1", "a.md"))).title)

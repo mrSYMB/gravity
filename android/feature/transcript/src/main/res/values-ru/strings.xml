@@ -136,6 +136,11 @@
     <string name="transcript_tool_search">поиск %1$s</string>
     <string name="transcript_tool_search_quoted">поиск «%1$s»</string>
     <string name="transcript_tool_group_updates">Обновления</string>
+    <string name="transcript_worked_for">Заняло %1$s</string>
+    <string name="transcript_worked_seconds">%1$d с</string>
+    <string name="transcript_worked_minutes">%1$d мин</string>
+    <string name="transcript_worked_hours">%1$d ч %2$d мин</string>
+    <string name="transcript_worked_hours_only">%1$d ч</string>
     <plurals name="transcript_tool_group_used">
         <item quantity="one">Использован %1$d инструмент</item>
         <item quantity="few">Использовано %1$d инструмента</item>
@@ -147,6 +152,12 @@
         <item quantity="few">%1$d/%2$d шага</item>
         <item quantity="many">%1$d/%2$d шагов</item>
         <item quantity="other">%1$d/%2$d шага</item>
+    </plurals>
+    <plurals name="transcript_files_changed">
+        <item quantity="one">%1$d файл изменён</item>
+        <item quantity="few">%1$d файла изменено</item>
+        <item quantity="many">%1$d файлов изменено</item>
+        <item quantity="other">%1$d файла изменено</item>
     </plurals>
 
     <!-- Question rows -->

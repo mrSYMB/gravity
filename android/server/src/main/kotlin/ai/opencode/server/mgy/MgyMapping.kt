@@ -258,10 +258,13 @@ internal object MgyMapping {
                 }
 
                 "tools" -> {
+                    // The next timestamped message closes the batch; the desktop shows how long
+                    // the turn worked from exactly this span.
+                    val completedAt = update.messages.drop(index + 1).firstNotNullOfOrNull { parseInstant(it.timestamp) }
                     for ((offset, detail) in message.toolDetails.withIndex()) {
                         items += OpenCodeTranscriptItem.Tool(
                             id = "${message.id}-$offset",
-                            call = toolCall(message, detail, offset),
+                            call = toolCall(message, detail, offset, completedAt),
                         )
                     }
                 }
@@ -301,7 +304,7 @@ internal object MgyMapping {
         return items
     }
 
-    private fun toolCall(message: MgyMessage, detail: MgyToolDetail, offset: Int): OpenCodeToolCall {
+    private fun toolCall(message: MgyMessage, detail: MgyToolDetail, offset: Int, completedAt: Instant? = null): OpenCodeToolCall {
         val status = toolStatus(detail.status)
         val output = listOfNotNull(detail.output, detail.markdown, detail.errorText)
             .filter { it.isNotBlank() }
@@ -320,6 +323,8 @@ internal object MgyMapping {
             },
             errorType = null,
             metadata = toolMetadata(detail),
+            startedAt = parseInstant(message.startedAt) ?: parseInstant(message.timestamp),
+            completedAt = completedAt ?: parseInstant(message.timestamp),
         )
     }
 

@@ -132,6 +132,11 @@
     <string name="transcript_tool_search">search %1$s</string>
     <string name="transcript_tool_search_quoted">search “%1$s”</string>
     <string name="transcript_tool_group_updates">Updates</string>
+    <string name="transcript_worked_for">Worked for %1$s</string>
+    <string name="transcript_worked_seconds">%1$ds</string>
+    <string name="transcript_worked_minutes">%1$dm</string>
+    <string name="transcript_worked_hours">%1$dh %2$dm</string>
+    <string name="transcript_worked_hours_only">%1$dh</string>
     <plurals name="transcript_tool_group_used">
         <item quantity="one">Used %1$d tool</item>
         <item quantity="other">Used %1$d tools</item>
@@ -139,6 +144,10 @@
     <plurals name="transcript_tool_group_steps">
         <item quantity="one">%1$d/%2$d step</item>
         <item quantity="other">%1$d/%2$d steps</item>
+    </plurals>
+    <plurals name="transcript_files_changed">
+        <item quantity="one">%1$d file changed</item>
+        <item quantity="other">%1$d files changed</item>
     </plurals>
 
     <!-- Question rows -->

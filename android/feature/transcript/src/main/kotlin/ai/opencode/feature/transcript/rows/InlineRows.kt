@@ -10,6 +10,7 @@ import ai.opencode.server.model.OpenCodeTranscriptItem
 import ai.opencode.server.model.TranscriptNoticeKind
 import ai.opencode.server.model.nonEmpty
 import androidx.compose.runtime.Immutable
+import java.time.Duration
 
 /**
  * What a Used N group shows: one row per tool in a band, with consecutive reads merged into one row
@@ -193,10 +194,12 @@ data class InlineToolGroupHeader(
     val cue: String?,
     /** The turn's checklist, when the group holds an `update_steps` call. */
     val plan: InlineStepPlan? = null,
+    /** How long the turn's tools ran, as desktop's “Worked for 11m”. */
+    val workedFor: String? = null,
 ) {
     val spoken: String
         get() {
-            var spoken = title
+            var spoken = if (workedFor != null) localized(R.string.transcript_spoken_pair, workedFor, title) else title
             if (failed > 0) spoken = localized(R.string.transcript_spoken_pair, spoken, localized(R.string.transcript_tool_group_failed_count, failed))
             if (cue != null) spoken = localized(R.string.transcript_spoken_pair, spoken, cue)
             return spoken
@@ -216,7 +219,37 @@ data class InlineToolGroupHeader(
                 val call = (item as? OpenCodeTranscriptItem.Tool)?.call ?: return@count false
                 call.status == OpenCodeToolCall.Status.Error && call.decline == null
             }
-            return InlineToolGroupHeader(label, failed, cue, plan)
+            val calls = items.mapNotNull { (it as? OpenCodeTranscriptItem.Tool)?.call }
+            val started = calls.mapNotNull { it.startedAt }.minOrNull()
+            val completed = calls.mapNotNull { it.completedAt }.maxOrNull()
+            val workedFor = if (started != null && completed != null && completed.isAfter(started)) {
+                formatWorkedFor(Duration.between(started, completed))
+            } else {
+                null
+            }
+            return InlineToolGroupHeader(label, failed, cue, plan, workedFor)
+        }
+
+        private fun formatWorkedFor(duration: Duration): String {
+            val seconds = duration.seconds
+            val body = when {
+                seconds < 60 -> localized(R.string.transcript_worked_seconds, seconds)
+                else -> {
+                    val minutes = duration.toMinutes()
+                    if (minutes < 60) {
+                        localized(R.string.transcript_worked_minutes, minutes)
+                    } else {
+                        val hours = minutes / 60
+                        val rest = minutes % 60
+                        if (rest == 0L) {
+                            localized(R.string.transcript_worked_hours_only, hours)
+                        } else {
+                            localized(R.string.transcript_worked_hours, hours, rest)
+                        }
+                    }
+                }
+            }
+            return localized(R.string.transcript_worked_for, body)
         }
     }
 }

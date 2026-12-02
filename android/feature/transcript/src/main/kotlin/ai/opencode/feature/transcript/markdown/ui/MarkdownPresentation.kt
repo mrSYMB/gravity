@@ -19,14 +19,18 @@ import ai.opencode.feature.transcript.markdown.SessionLinkText
 import ai.opencode.feature.transcript.markdown.SyntaxTokenKind
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.CornerRadius
@@ -47,6 +51,7 @@ import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -216,6 +221,14 @@ object MarkdownPresentation {
                         val slotted = MarkdownLinks.offersMenu(url)
                         val linkStyles = TextLinkStyles(SpanStyle(color = colors.link))
                         withLink(clickable(url, linkStyles, links)) {
+                            // Local files carry their type before the name, as desktop's inline links do.
+                            val file = MarkdownLinks.fileReference(url)
+                            if (file != null && !file.kind.isVisual) {
+                                val id = "file:$groupIndex"
+                                appendInlineContent(id, wordJoiner)
+                                inlineContent[id] = fileBadge(file.name, options.textSize, colors)
+                                edits += TextEdit(originalOffset, 0, 1)
+                            }
                             if (decoratesLinks && slotted) {
                                 val isOpen = options.isGrowing && originalOffset + groupLength >= totalLength
                                 val domain = MarkdownLinks.iconDomain(url)
@@ -244,7 +257,15 @@ object MarkdownPresentation {
                     else -> for ((runIndex, run) in group.runs.withIndex()) {
                         val delimiter = MathSyntax.Delimiter.from(run.languageIdentifier)
                         if (delimiter == null) {
-                            appendRun(run, options, style, linked = false)
+                            if (run.code && Keycaps.isKeycap(run.text)) {
+                                val id = "key:$groupIndex:$runIndex"
+                                val start = length
+                                appendInlineContent(id, run.text)
+                                inlineContent[id] = keycap(run.text, options.textSize, colors)
+                                atomics += AtomicRun(start, length, run.text)
+                            } else {
+                                appendRun(run, options, style, linked = false)
+                            }
                             continue
                         }
                         val sizePx = InlineMath.fontSizePx(options.textSize, density)
@@ -423,6 +444,96 @@ object MarkdownPresentation {
                 append(label)
             }
             append(chipTrailingPad)
+        }
+    }
+
+    /** A keycap in prose: `T`, `Ctrl`, `Esc`. Only uppercase/short key names, never variables. */
+    private object Keycaps {
+        private val named = setOf(
+            "Ctrl", "Shift", "Alt", "Cmd", "Esc", "Enter", "Tab", "Space", "Backspace", "Delete",
+            "Fn", "Home", "End", "PageUp", "PageDown", "Up", "Down", "Left", "Right",
+        )
+
+        fun isKeycap(text: String): Boolean =
+            text in named || (text.length == 1 && (text[0] in 'A'..'Z' || text[0] in '0'..'9'))
+    }
+
+    private fun keycap(text: String, textSize: TextUnit, colors: OpenCodeColors): InlineTextContent {
+        val width = (text.length * 8.5f + 10f).sp
+        val height = (textSize.value * 1.15f).sp
+        val shape = RoundedCornerShape(4.dp)
+        return InlineTextContent(Placeholder(width, height, PlaceholderVerticalAlign.TextCenter)) {
+            Box(Modifier.fillMaxSize().padding(vertical = 1.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.fillMaxSize().clip(shape).background(colors.inlineCodeFill).border(0.5.dp, colors.border, shape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text,
+                        style = TextStyle(
+                            fontFamily = OpenCodeFonts.monospace,
+                            fontSize = (textSize.value * 0.66f).sp,
+                            lineHeight = (textSize.value * 0.8f).sp,
+                        ),
+                        color = colors.syntaxNumber,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+
+    /** A file link's language badge: C++, PY, JSON, DLL. */
+    private fun fileBadge(name: String, textSize: TextUnit, colors: OpenCodeColors): InlineTextContent {
+        val label = badgeLabel(name)
+        val tint = when (label) {
+            "C++", "TS", "JS" -> colors.link
+            "PY" -> colors.warning
+            "DLL", "LOG" -> colors.tertiaryText
+            else -> colors.secondaryText
+        }
+        val width = maxOf(label.length * 4.8f + 9f, 18f).sp
+        val height = (textSize.value * 1.05f).sp
+        val shape = RoundedCornerShape(4.dp)
+        return InlineTextContent(Placeholder(width, height, PlaceholderVerticalAlign.TextCenter)) {
+            Box(Modifier.fillMaxSize().padding(vertical = 1.dp, horizontal = 3.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.fillMaxSize().clip(shape).background(colors.codeBand).border(0.5.dp, colors.border, shape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        style = TextStyle(
+                            fontFamily = OpenCodeFonts.monospace,
+                            fontSize = (textSize.value * 0.48f).sp,
+                            lineHeight = (textSize.value * 0.6f).sp,
+                        ),
+                        color = tint,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun badgeLabel(name: String): String {
+        val extension = name.substringAfterLast('.', "").lowercase()
+        return when (extension) {
+            "cpp", "cc", "cxx", "h", "hpp", "hxx" -> "C++"
+            "py" -> "PY"
+            "js", "mjs", "cjs" -> "JS"
+            "ts", "tsx" -> "TS"
+            "json" -> "{}"
+            "md", "mdx" -> "MD"
+            "dll" -> "DLL"
+            "log" -> "LOG"
+            "sh", "bash", "zsh", "ps1" -> "SH"
+            "html", "htm" -> "<>"
+            "css", "scss" -> "CSS"
+            "yml", "yaml" -> "YML"
+            "xml" -> "XML"
+            "txt" -> "TXT"
+            else -> if (extension.length in 1..4) extension.uppercase() else "FILE"
         }
     }
 

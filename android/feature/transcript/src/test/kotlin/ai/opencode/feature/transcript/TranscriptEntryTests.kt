@@ -497,6 +497,31 @@ class TranscriptEntryTests {
         )
     }
 
+    @Test
+    fun replyEndCarriesTheTurnsFileChanges() {
+        val edit = OpenCodeTranscriptItem.Tool(
+            "edit",
+            testCall(
+                callID = "call-edit",
+                name = "edit",
+                input = OpenCodeJSONValue.Object(mapOf("path" to OpenCodeJSONValue.Str("C:/work/a.cpp"))),
+            ).copy(
+                metadata = mapOf(
+                    "additions" to OpenCodeJSONValue.Number(98.0),
+                    "deletions" to OpenCodeJSONValue.Number(10.0),
+                ),
+            ),
+        )
+        val entries = TranscriptEntry.build(
+            listOf(OpenCodeTranscriptItem.UserText("u", "Do it"), edit, reply("answer")),
+        )
+        val end = entries.filterIsInstance<TranscriptEntry.ReplyEnd>().single()
+        assertEquals(1, end.changes.size)
+        assertEquals("a.cpp", end.changes.single().name)
+        assertEquals(98, end.changes.single().additions)
+        assertEquals(10, end.changes.single().deletions)
+    }
+
     private fun reply(id: String): OpenCodeTranscriptItem = OpenCodeTranscriptItem.AssistantMarkdown(id, "Reply $id")
 
     private fun question(id: String): OpenCodeTranscriptItem = OpenCodeTranscriptItem.Tool(

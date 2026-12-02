@@ -170,6 +170,7 @@ private fun InlineToolGroupHeaderLabel(header: InlineToolGroupHeader, expanded: 
     val failedCount = stringResource(R.string.transcript_tool_group_failed_count, header.failed)
     if (isAccessibilityTextSize()) {
         val text = buildAnnotatedString {
+            header.workedFor?.let { withStyle(SpanStyle(color = colors.secondaryText)) { append("$it · ") } }
             withStyle(SpanStyle(color = colors.secondaryText)) { append(header.title) }
             if (header.failed > 0) withStyle(SpanStyle(color = colors.danger)) { append(" · $failedCount") }
             header.cue?.let { withStyle(SpanStyle(color = colors.secondaryText)) { append(" · $it") } }
@@ -183,6 +184,9 @@ private fun InlineToolGroupHeaderLabel(header: InlineToolGroupHeader, expanded: 
         // 1.12.1 with "LayoutNode N not found in RectList" (b/549552303, fixed in 1.13.0-beta01;
         // found against a live server). Restore alignByBaseline once Compose is on 1.13.
         Row(modifier) {
+            header.workedFor?.let {
+                Text("$it · ", style = style, color = colors.secondaryText, maxLines = 1, softWrap = false)
+            }
             header.plan?.let {
                 StepProgressRing(
                     it.progress,

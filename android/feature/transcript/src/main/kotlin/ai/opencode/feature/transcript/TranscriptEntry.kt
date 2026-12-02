@@ -5,6 +5,7 @@ import ai.opencode.feature.media.TranscriptMetrics
 import ai.opencode.feature.transcript.rows.TranscriptTimeStamps
 import ai.opencode.server.model.AgentFileReference
 import ai.opencode.server.model.OpenCodeImageAttachment
+import ai.opencode.server.model.OpenCodeJSONValue
 import ai.opencode.server.model.OpenCodeModel
 import ai.opencode.server.model.OpenCodeQueuedInput
 import ai.opencode.server.model.OpenCodeToolCall
@@ -38,6 +39,16 @@ class TranscriptSnapshotTrace {
     }
 }
 
+/** One file's edit counts in a turn, as desktop's diff summary lists them. */
+@Immutable
+data class FileChange(
+    val path: String,
+    val name: String,
+    val additions: Int,
+    val deletions: Int,
+    val file: AgentFileReference?,
+)
+
 /** A stable, list-sized unit of transcript presentation. */
 @Immutable
 sealed interface TranscriptEntry {
@@ -50,7 +61,12 @@ sealed interface TranscriptEntry {
      * assistant texts (items keep raw Markdown) and Copy parses and serializes them on tap
      * (`OpenCodeMarkdownBlock.markdown`).
      */
-    data class ReplyEnd(val endID: String, val texts: List<String>) : TranscriptEntry
+    data class ReplyEnd(
+        val endID: String,
+        val texts: List<String>,
+        /** Edits the turn made, summed per file. */
+        val changes: List<FileChange> = emptyList(),
+    ) : TranscriptEntry
 
     val id: String
         get() = when (this) {
@@ -227,16 +243,33 @@ sealed interface TranscriptEntry {
 
             val reply = mutableListOf<String>()
             var replyID: String? = null
+            val changes = LinkedHashMap<String, FileChange>()
             // The turn already shows how its run ended: the run's idle message repeats its last step's error.
             var turnHasRunError = false
+            fun recordChange(call: OpenCodeToolCall) {
+                val additions = (call.metadata["additions"] as? OpenCodeJSONValue.Number)?.value?.toInt() ?: 0
+                val deletions = (call.metadata["deletions"] as? OpenCodeJSONValue.Number)?.value?.toInt() ?: 0
+                if (additions <= 0 && deletions <= 0) return
+                val file = call.fileReference
+                val path = call.inputPath ?: file?.path ?: return
+                val previous = changes[path]
+                changes[path] = FileChange(
+                    path = path,
+                    name = file?.name ?: path.substringAfterLast('/').substringAfterLast('\\'),
+                    additions = (previous?.additions ?: 0) + additions,
+                    deletions = (previous?.deletions ?: 0) + deletions,
+                    file = file ?: previous?.file,
+                )
+            }
             fun endReply() {
                 val id = replyID
                 if (id != null && reply.isNotEmpty()) {
                     flush()
-                    entries += ReplyEnd("reply-end-$id", reply.toList())
+                    entries += ReplyEnd("reply-end-$id", reply.toList(), changes.values.toList())
                 }
                 reply.clear()
                 replyID = null
+                changes.clear()
             }
 
             for ((index, item) in items.withIndex()) {
@@ -248,7 +281,11 @@ sealed interface TranscriptEntry {
                         flush()
                         entries += Single(item)
                     }
-                    is OpenCodeTranscriptItem.Tool, is OpenCodeTranscriptItem.Notice -> append(item, Run.Tools)
+                    is OpenCodeTranscriptItem.Tool -> {
+                        recordChange(item.call)
+                        append(item, Run.Tools)
+                    }
+                    is OpenCodeTranscriptItem.Notice -> append(item, Run.Tools)
                     is OpenCodeTranscriptItem.UserText, is OpenCodeTranscriptItem.UserImages, is OpenCodeTranscriptItem.UserFiles -> {
                         endReply()
                         turnHasRunError = false

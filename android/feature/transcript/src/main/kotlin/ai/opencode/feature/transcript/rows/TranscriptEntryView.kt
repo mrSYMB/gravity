@@ -5,6 +5,7 @@ import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.appFormattingLocale
 import ai.opencode.feature.media.TranscriptMetrics
+import ai.opencode.feature.transcript.FileChange
 import ai.opencode.feature.transcript.LocalTranscriptRowContext
 import ai.opencode.feature.transcript.R
 import ai.opencode.feature.transcript.RowProps
@@ -15,21 +16,29 @@ import ai.opencode.feature.transcript.links.LinkPreviewReplyEnd
 import ai.opencode.feature.transcript.markdown.OpenCodeMarkdownBlock
 import ai.opencode.feature.transcript.markdown.rememberMarkdownBlocks
 import ai.opencode.feature.transcript.markdown.ui.DisclosedContent
+import ai.opencode.feature.transcript.markdown.ui.HairlineRule
 import ai.opencode.feature.transcript.markdown.ui.LocalQuoteTextHandler
 import ai.opencode.feature.transcript.markdown.ui.LocalSessionLinks
 import ai.opencode.feature.transcript.markdown.ui.LocalMarkdownSecondary
 import ai.opencode.feature.transcript.markdown.ui.MarkdownBlocksView
 import ai.opencode.feature.transcript.markdown.ui.QuoteTextHandler
 import ai.opencode.feature.transcript.markdown.ui.SessionLinkContext
+import ai.opencode.server.model.AgentFileReference
 import ai.opencode.server.model.OpenCodeCompaction
 import ai.opencode.server.model.OpenCodeTranscriptItem
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
@@ -37,9 +46,14 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -48,6 +62,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.unit.dp
@@ -77,8 +92,79 @@ fun TranscriptEntryView(
                 val actions: @Composable () -> Unit = {
                     ReplyActions(entry.texts) { context.send(TranscriptAction.CopyTextTapped(it)) }
                 }
-                // The reply's links sit above its Copy row (iOS `LinkPreviewReplyEnd`).
-                LinkPreviewReplyEnd(entry.texts, key = rowID, entryID = entry.id, actions = actions)
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(TranscriptMetrics.clustered)) {
+                    if (entry.changes.isNotEmpty()) {
+                        FileChangesSummary(entry.changes) { file -> context.send(TranscriptAction.OpenFile(file)) }
+                    }
+                    // The reply's links sit above its Copy row (iOS `LinkPreviewReplyEnd`).
+                    LinkPreviewReplyEnd(entry.texts, key = rowID, entryID = entry.id, actions = actions)
+                }
+            }
+        }
+    }
+}
+
+/** The turn's edits, as desktop's `1 file changed +98 −10` card. */
+@Composable
+private fun FileChangesSummary(changes: List<FileChange>, onOpen: (AgentFileReference) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val colors = OpenCodeTheme.colors
+    val additions = changes.sumOf { it.additions }
+    val deletions = changes.sumOf { it.deletions }
+    val shape = RoundedCornerShape(12.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).border(0.5.dp, colors.border, shape)) {
+        Row(
+            Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                pluralStringResource(R.plurals.transcript_files_changed, changes.size, changes.size),
+                Modifier.weight(1f),
+                style = OpenCodeTextStyles.subheadline,
+                color = colors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (additions > 0) Text("+$additions", style = OpenCodeTextStyles.footnote, color = colors.diffAddedText)
+            if (deletions > 0) Text("−$deletions", style = OpenCodeTextStyles.footnote, color = colors.diffRemovedText)
+            OpenCodeIcon(
+                if (expanded) "chevron.down" else "chevron.right",
+                contentDescription = null,
+                size = 14.dp,
+                tint = colors.tertiaryText,
+            )
+        }
+        if (expanded) {
+            for (change in changes) {
+                HairlineRule()
+                val file = change.file
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .then(if (file != null) Modifier.clickable { onOpen(file) } else Modifier)
+                        .heightIn(min = 40.dp)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OpenCodeIcon(
+                        file?.symbolName ?: "doc.text",
+                        contentDescription = null,
+                        size = 14.dp,
+                        tint = colors.secondaryText,
+                    )
+                    Text(
+                        change.name,
+                        Modifier.weight(1f),
+                        style = OpenCodeTextStyles.footnote,
+                        color = colors.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.MiddleEllipsis,
+                    )
+                    if (change.additions > 0) Text("+${change.additions}", style = OpenCodeTextStyles.footnote, color = colors.diffAddedText)
+                    if (change.deletions > 0) Text("−${change.deletions}", style = OpenCodeTextStyles.footnote, color = colors.diffRemovedText)
+                }
             }
         }
     }

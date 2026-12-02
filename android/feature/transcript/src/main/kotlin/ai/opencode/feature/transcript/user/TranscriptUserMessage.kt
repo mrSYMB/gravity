@@ -47,7 +47,7 @@ data class TranscriptUserMessage(
         voiceDelegation = parsed
         val shared = SharedLocation.parse(text)
         location = shared?.first
-        displayText = shared?.second ?: text
+        displayText = AntigravityTokens.clean(shared?.second ?: text)
     }
 
     /**

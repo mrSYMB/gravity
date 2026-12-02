@@ -4,21 +4,19 @@ import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeIconSize
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
-import ai.opencode.core.ui.drawerPanHorizontalScroller
 import ai.opencode.server.model.AgentFileReference
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -117,36 +115,43 @@ fun FileAttachmentDetail(text: String, modifier: Modifier = Modifier, color: Col
 @Composable
 fun AgentFileCards(files: List<AgentFileReference>, onOpen: (AgentFileReference) -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(TranscriptMetrics.cardCornerRadius)
-    val listState = rememberLazyListState()
-    LazyRow(
-        modifier.fillMaxWidth().drawerPanHorizontalScroller({ listState.canScrollBackward }, { listState.canScrollForward }),
-        state = listState,
-        horizontalArrangement = Arrangement.spacedBy(TranscriptMetrics.clustered),
-    ) {
-        items(files, key = { it.path }) { file ->
-            val openDescription = stringResource(R.string.media_file_card_open_description, file.name)
-            FileAttachmentCard(
-                name = file.name,
-                symbolName = file.symbolName,
-                width = if (files.size == 1) 260.dp else 220.dp,
-                trailingSymbolName = if (file.kind.isTimeBased) "play.fill" else "chevron.right",
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    // Holding drags the file out, served by the row's context; outside the clip and
-                    // fill so the lifted card is the card as drawn.
-                    .mediaDragSource(MediaDragPayload.AgentFile(file))
-                    .clip(shape)
-                    .background(OpenCodeTheme.colors.userBubble)
-                    .mediaZoomSource(file.zoomSourceID, TranscriptMetrics.cardCornerRadius)
-                    .clickable(role = Role.Button) { onOpen(file) }
-                    .clearAndSetSemantics {
-                        role = Role.Button
-                        contentDescription = openDescription
-                        stateDescription = file.typeLabel
-                        testTag = "agent-file-card"
-                        onClick { onOpen(file); true }
-                    },
-            ) { FileAttachmentDetail(file.typeLabel) }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val gap = TranscriptMetrics.clustered
+        // Desktop lays attachments in a grid. Two fixed-width cards overflow a phone row, so split
+        // the available width when a pair fits and let FlowRow wrap the rest.
+        val columns = if (files.size > 1 && maxWidth >= 300.dp) 2 else 1
+        val cardWidth = if (columns == 2) (maxWidth - gap) / 2 else minOf(maxWidth, 260.dp)
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalArrangement = Arrangement.spacedBy(gap),
+            maxItemsInEachRow = columns,
+        ) {
+            for (file in files) {
+                val openDescription = stringResource(R.string.media_file_card_open_description, file.name)
+                FileAttachmentCard(
+                    name = file.name,
+                    symbolName = file.symbolName,
+                    width = cardWidth,
+                    trailingSymbolName = if (file.kind.isTimeBased) "play.fill" else "chevron.right",
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        // Holding drags the file out, served by the row's context; outside the clip and
+                        // fill so the lifted card is the card as drawn.
+                        .mediaDragSource(MediaDragPayload.AgentFile(file))
+                        .clip(shape)
+                        .background(OpenCodeTheme.colors.userBubble)
+                        .mediaZoomSource(file.zoomSourceID, TranscriptMetrics.cardCornerRadius)
+                        .clickable(role = Role.Button) { onOpen(file) }
+                        .clearAndSetSemantics {
+                            role = Role.Button
+                            contentDescription = openDescription
+                            stateDescription = file.typeLabel
+                            testTag = "agent-file-card"
+                            onClick { onOpen(file); true }
+                        },
+                ) { FileAttachmentDetail(file.typeLabel) }
+            }
         }
     }
 }

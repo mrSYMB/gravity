@@ -136,6 +136,10 @@
         <item quantity="one">Used %1$d tool</item>
         <item quantity="other">Used %1$d tools</item>
     </plurals>
+    <plurals name="transcript_tool_group_steps">
+        <item quantity="one">%1$d/%2$d step</item>
+        <item quantity="other">%1$d/%2$d steps</item>
+    </plurals>
 
     <!-- Question rows -->
     <string name="transcript_question">Question</string>

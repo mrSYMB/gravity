@@ -20,6 +20,7 @@ import ai.opencode.feature.transcript.markdown.ui.BandClock
 import ai.opencode.feature.transcript.markdown.ui.DisclosedContent
 import ai.opencode.feature.transcript.markdown.ui.DisclosedTransition
 import ai.opencode.feature.transcript.markdown.ui.TranscriptBand
+import ai.opencode.feature.transcript.markdown.ui.TranscriptBandStyle
 import ai.opencode.feature.transcript.user.TranscriptDragPayload
 import ai.opencode.feature.transcript.user.transcriptDragSource
 import ai.opencode.server.model.AgentDisplayName
@@ -31,6 +32,7 @@ import ai.opencode.server.model.nonEmpty
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,7 +59,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -76,6 +81,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 private val Kind = TranscriptDisclosureState.Kind.Tools
 
@@ -177,6 +183,12 @@ private fun InlineToolGroupHeaderLabel(header: InlineToolGroupHeader, expanded: 
         // 1.12.1 with "LayoutNode N not found in RectList" (b/549552303, fixed in 1.13.0-beta01;
         // found against a live server). Restore alignByBaseline once Compose is on 1.13.
         Row(modifier) {
+            header.plan?.let {
+                StepProgressRing(
+                    it.progress,
+                    Modifier.align(Alignment.CenterVertically).padding(end = 6.dp),
+                )
+            }
             // RollingNumber falls back to plain text when it doesn't fit (iOS `ViewThatFits`).
             RollingNumber(header.title, style = style, color = colors.secondaryText)
             if (header.failed > 0) {
@@ -203,6 +215,69 @@ private fun InlineToolGroupHeaderLabel(header: InlineToolGroupHeader, expanded: 
     }
 }
 
+/** The plan's progress at the group header, as desktop draws 4/4 steps. */
+@Composable
+private fun StepProgressRing(progress: Float, modifier: Modifier = Modifier) {
+    val colors = OpenCodeTheme.colors
+    val ratio = progress.coerceIn(0f, 1f)
+    Canvas(modifier.size(14.dp)) {
+        val stroke = 1.5.dp.toPx()
+        val inset = stroke / 2
+        val arcSize = Size(size.width - stroke, size.height - stroke)
+        drawCircle(colors.border, radius = (size.minDimension - stroke) / 2, style = Stroke(stroke))
+        if (ratio > 0f) {
+            drawArc(
+                colors.secondaryText,
+                startAngle = -90f,
+                sweepAngle = 360f * ratio,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(stroke),
+            )
+        }
+    }
+}
+
+/** The turn's `update_steps` checklist, under the header that counts it. */
+@Composable
+private fun StepPlanChecklist(plan: InlineStepPlan, modifier: Modifier = Modifier) {
+    val colors = OpenCodeTheme.colors
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .border(0.5.dp, colors.border, shape)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        for (item in plan.items) {
+            val (icon, tint) = when (item.status) {
+                InlineStepPlan.Status.Done -> "checkmark.circle" to colors.secondaryText
+                InlineStepPlan.Status.InProgress -> "circle.fill" to colors.accent
+                InlineStepPlan.Status.Failed -> "xmark.circle" to colors.danger
+                InlineStepPlan.Status.Skipped -> "minus.circle.fill" to colors.tertiaryText
+                InlineStepPlan.Status.Pending -> "circle" to colors.tertiaryText
+            }
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 30.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OpenCodeIcon(icon, contentDescription = null, size = 15.dp, tint = tint)
+                Text(
+                    item.title,
+                    Modifier.weight(1f),
+                    style = OpenCodeTextStyles.footnote.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                    color = if (item.status == InlineStepPlan.Status.Failed) colors.danger else colors.text,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
 /**
  * iOS `inlineToolGroupView`: “Used 12 tools”, opening to one row per tool on the band code and
  * tables use. Grouping, notices and counting are unchanged. [key] is the row's identity, so the
@@ -215,6 +290,7 @@ internal fun InlineToolGroupView(entry: TranscriptEntry, key: String, tools: Lis
     val isExpanded = disclosure.isOpen(TranscriptDisclosureState.Kind.ToolGroups, key)
     val images = entry.toolImageAttachments
     val header = InlineToolGroupHeader(tools)
+    val plan = header.plan
     val rows = InlineToolRow.rows(tools)
     val expandedLabel = stringResource(R.string.transcript_expanded)
     val collapsedLabel = stringResource(R.string.transcript_collapsed)
@@ -247,6 +323,7 @@ internal fun InlineToolGroupView(entry: TranscriptEntry, key: String, tools: Lis
         if (videos.isNotEmpty()) AgentFileCards(videos, onOpen = { context.send(TranscriptAction.OpenFile(it)) })
         DisclosedBand(isExpanded) {
             Column {
+                plan?.let { StepPlanChecklist(it, Modifier.padding(bottom = TranscriptMetrics.clustered)) }
                 for (row in rows) InlineToolRowView(entry, row, subagents)
             }
         }
@@ -377,7 +454,7 @@ private fun RowScope.InlineRowText(row: InlineToolRow, style: TextStyle, onDetai
 }
 
 /** iOS `foldedOutputLines`: long output folds after a screenful. */
-private const val foldedOutputLines = 16
+private const val foldedOutputLines = 10
 
 /**
  * The desktop app's console block (iOS `toolBody`): what ran (command or readable arguments)
@@ -390,24 +467,24 @@ private fun ToolBody(entry: TranscriptEntry, id: String, call: OpenCodeToolCall,
     val colors = OpenCodeTheme.colors
     val shellCommand = if (call.isShell) call.input.obj?.get("command")?.string?.nonEmpty else null
     val command = if (shellCommand == headerDetail) null else shellCommand
-    val arguments = call.arguments.filter { (_, value) -> value != headerDetail }
+    val cwd = call.input.obj?.get("cwd")?.string?.trim()?.trimEnd('\\', '/')?.nonEmpty
+    val arguments = call.arguments.filter { (key, value) -> key != "cwd" && value != headerDetail }
     val output = call.output.joinToString("\n").trim('\n', '\r')
-    val shape = RoundedCornerShape(TranscriptMetrics.controlCornerRadius)
+    val shape = RoundedCornerShape(10.dp)
     val hasInput = command != null || arguments.isNotEmpty()
     Column(
         Modifier
             .padding(end = TranscriptMetrics.compact, bottom = TranscriptMetrics.clustered)
             .fillMaxWidth()
             .clip(shape)
-            // The page's own fill, so the box stands off the opened group's faint band around it
-            // (on the band's fill it nearly vanished in light).
-            .background(colors.canvas)
+            // The desktop's inset console block, not a card on top of the group's band.
+            .background(TranscriptBandStyle.fill(colors))
             .border(0.5.dp, colors.border, shape),
     ) {
         if (hasInput) {
             SelectionContainer {
-                Column(Modifier.fillMaxWidth().padding(TranscriptMetrics.standard), verticalArrangement = Arrangement.spacedBy(TranscriptMetrics.compact)) {
-                    if (command != null) WrappedCode(command, colors.text)
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(TranscriptMetrics.compact)) {
+                    if (command != null) WrappedCode(if (cwd != null) "$cwd> $command" else command, colors.text)
                     for ((key, value) in arguments) {
                         Text(
                             buildAnnotatedString {

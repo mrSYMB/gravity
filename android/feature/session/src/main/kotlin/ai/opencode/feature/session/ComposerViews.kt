@@ -670,7 +670,9 @@ fun ComposerTrailingLabel(
     val blend = Motion.swap.animation<Color>(MotionPhase.Enter, reduceMotion)
     val foreground by animateColorAsState(control.foreground(), blend, label = "trailingForeground")
     val background by animateColorAsState(
-        if (dimmedSend) OpenCodeSurfaces.neutralFill else control.background(),
+        // Desktop keeps its Send face visible when the composer is empty; dim it instead of
+        // dropping the disc.
+        if (dimmedSend) colors.text.copy(alpha = 0.18f) else control.background(),
         blend,
         label = "trailingBackground",
     )

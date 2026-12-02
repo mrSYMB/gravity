@@ -387,8 +387,10 @@ object MarkdownPresentation {
             },
             fontStyle = if (run.emphasized) FontStyle.Italic else null,
             fontFamily = if (run.code) OpenCodeFonts.monospace else null,
-            // In a heading it takes the heading's size.
-            fontSize = if (run.code && heading == null) OpenCodeTextStyles.subheadline.fontSize else TextUnit.Unspecified,
+            // In a heading it takes the heading's size. Inline mono reads wider than body text,
+            // so it steps down and tightens slightly to keep the desktop's density.
+            fontSize = if (run.code && heading == null) 14.sp else TextUnit.Unspecified,
+            letterSpacing = if (run.code && heading == null) (-0.1).sp else TextUnit.Unspecified,
             background = if (run.code) colors.inlineCodeFill else Color.Unspecified,
             textDecoration = if (run.strikethrough) TextDecoration.LineThrough else null,
         )

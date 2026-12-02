@@ -58,6 +58,9 @@ data class InlineToolRow(
 
     val isDenied: Boolean get() = (kind as? Kind.Tool)?.call?.decline != null
 
+    /** The live plan an `update_steps` call carries, rendered as the turn's checklist. */
+    val stepPlan: InlineStepPlan? get() = (kind as? Kind.Tool)?.call?.let(InlineStepPlan::of)
+
     companion object {
         /**
          * The group's rows in order. Reads merge only while they run back to back and settled
@@ -69,6 +72,8 @@ data class InlineToolRow(
                 when (item) {
                     is OpenCodeTranscriptItem.Tool -> {
                         val call = item.call
+                        // The plan has its own checklist; it is not a tool row.
+                        if (call.name == "update_steps") continue
                         val last = rows.lastOrNull()
                         if (isMergeableRead(call) && last != null) {
                             val kind = last.kind
@@ -128,6 +133,54 @@ data class InlineToolRow(
     }
 }
 
+/** One turn's `update_steps` checklist, as desktop renders it above the tools. */
+@Immutable
+data class InlineStepPlan(
+    val items: List<Item>,
+    val done: Int,
+    val total: Int,
+    val failed: Int,
+    val skipped: Int,
+) {
+    data class Item(val title: String, val status: Status)
+
+    enum class Status { Pending, InProgress, Done, Skipped, Failed }
+
+    val progress: Float get() = if (total > 0) done.toFloat() / total else 0f
+
+    companion object {
+        fun of(call: OpenCodeToolCall): InlineStepPlan? {
+            if (call.name != "update_steps") return null
+            val values = (call.input.obj?.get("todos") as? OpenCodeJSONValue.Array)?.values ?: return null
+            val items = values.mapNotNull { value ->
+                val item = value.obj ?: return@mapNotNull null
+                val title = (item["content"]?.string ?: item["title"]?.string)?.trim()?.nonEmpty ?: return@mapNotNull null
+                val status = when (item["status"]?.string) {
+                    "done", "completed" -> Status.Done
+                    "in_progress", "running" -> Status.InProgress
+                    "skipped" -> Status.Skipped
+                    "failed", "error" -> Status.Failed
+                    else -> Status.Pending
+                }
+                Item(title, status)
+            }
+            if (items.isEmpty()) return null
+            val skipped = items.count { it.status == Status.Skipped }
+            val done = call.metadata["done"]?.let { it as? OpenCodeJSONValue.Number }?.value?.toInt()
+                ?: items.count { it.status == Status.Done }
+            val total = call.metadata["total"]?.let { it as? OpenCodeJSONValue.Number }?.value?.toInt()
+                ?: (items.size - skipped)
+            return InlineStepPlan(
+                items = items,
+                done = done,
+                total = total,
+                failed = items.count { it.status == Status.Failed },
+                skipped = skipped,
+            )
+        }
+    }
+}
+
 /**
  * The collapsed Used N header: “Used 12 tools”, or “Used 12 tools · 1 failed” in red when a call
  * failed.
@@ -138,6 +191,8 @@ data class InlineToolGroupHeader(
     val failed: Int,
     /** The existing quiet cue: failed notices, or Denied. */
     val cue: String?,
+    /** The turn's checklist, when the group holds an `update_steps` call. */
+    val plan: InlineStepPlan? = null,
 ) {
     val spoken: String
         get() {
@@ -149,12 +204,19 @@ data class InlineToolGroupHeader(
 
     companion object {
         operator fun invoke(items: List<OpenCodeTranscriptItem>): InlineToolGroupHeader {
-            val (label, cue) = ToolGroupLabel.of(items)
+            val plan = items.asReversed().firstNotNullOfOrNull {
+                (it as? OpenCodeTranscriptItem.Tool)?.call?.let(InlineStepPlan::of)
+            }
+            val (label, cue) = if (plan != null) {
+                localizedPlural(R.plurals.transcript_tool_group_steps, plan.total, plan.done, plan.total) to null
+            } else {
+                ToolGroupLabel.of(items)
+            }
             val failed = items.count { item ->
                 val call = (item as? OpenCodeTranscriptItem.Tool)?.call ?: return@count false
                 call.status == OpenCodeToolCall.Status.Error && call.decline == null
             }
-            return InlineToolGroupHeader(label, failed, cue)
+            return InlineToolGroupHeader(label, failed, cue, plan)
         }
     }
 }

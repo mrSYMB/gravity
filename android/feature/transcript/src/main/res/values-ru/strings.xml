@@ -142,6 +142,12 @@
         <item quantity="many">Использовано %1$d инструментов</item>
         <item quantity="other">Использовано %1$d инструмента</item>
     </plurals>
+    <plurals name="transcript_tool_group_steps">
+        <item quantity="one">%1$d/%2$d шаг</item>
+        <item quantity="few">%1$d/%2$d шага</item>
+        <item quantity="many">%1$d/%2$d шагов</item>
+        <item quantity="other">%1$d/%2$d шага</item>
+    </plurals>
 
     <!-- Question rows -->
     <string name="transcript_question">Вопрос</string>

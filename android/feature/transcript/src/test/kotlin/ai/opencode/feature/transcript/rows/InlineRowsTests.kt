@@ -191,6 +191,31 @@ class InlineRowsTests {
         assertEquals("Used 1 tool, Denied", header.spoken)
     }
 
+    @Test fun updateStepsBecomeTheTurnChecklist() {
+        fun obj(vararg pairs: Pair<String, OpenCodeJSONValue>) = OpenCodeJSONValue.Object(mapOf(*pairs))
+        val planCall = call(
+            "update_steps",
+            mapOf(
+                "todos" to OpenCodeJSONValue.Array(
+                    listOf(
+                        obj("content" to str("Add logging"), "status" to str("done")),
+                        obj("content" to str("Run tests"), "status" to str("in_progress")),
+                        obj("content" to str("Deploy"), "status" to str("pending")),
+                    ),
+                ),
+            ),
+        )
+        val plan = InlineStepPlan.of(planCall) ?: return assertTrue("expected a plan", false)
+        assertEquals(listOf("Add logging", "Run tests", "Deploy"), plan.items.map { it.title })
+        assertEquals(1, plan.done)
+        assertEquals(3, plan.total)
+        assertEquals(InlineStepPlan.Status.InProgress, plan.items[1].status)
+
+        val items = listOf(tool("p1", planCall), tool("t1", call("shell")))
+        assertEquals("The plan is not a tool row", listOf("t1"), InlineToolRow.rows(items).map { it.id })
+        assertEquals("1/3 steps", InlineToolGroupHeader(items).title)
+    }
+
     // aLostEdgeCountsFromTheRequest: dropped. It probes the CALayer edge band a reused or
     // scrolled-away cell can lose mid-motion (`attachEdge`, `motion(_:)`); Android's disclosure is the
     // row's own height spring and clip (no cell reuse, no edge layer), see docs/parity/transcript.md.

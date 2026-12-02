@@ -905,10 +905,11 @@ private fun AntigravityMark(modifier: Modifier = Modifier, animate: Boolean) {
     } else {
         remember { mutableStateOf(0.5f) }
     }
-    val blue = Color(0xFF4285F4)
-    val red = Color(0xFFEA4335)
-    val yellow = Color(0xFFFBBC05)
-    val green = Color(0xFF34A853)
+    // Google colours mixed a quarter toward white: present, but not a sticker.
+    val blue = Color(0xFF71A3F7)
+    val red = Color(0xFFEF7268)
+    val yellow = Color(0xFFFCCD44)
+    val green = Color(0xFF67BE7E)
     Box(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
         Image(
             painterResource(R.drawable.antigravity_mark),

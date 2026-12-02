@@ -3,7 +3,7 @@
 Личный Android-клиент для работы с Antigravity на своих компьютерах.
 На Windows работает шлюз Gravity со значком в трее; телефон подключается через Tailscale.
 
-**Текущий комплект:** Android `0.9.1-gravity.1`, шлюз `1.3.1-gravity.1`,
+**Текущий комплект:** Android `0.9.1-gravity.1`, шлюз `1.3.2-gravity.1`,
 трей `1.1.0`. Windows x64 и Android 13+.
 
 [Репозиторий](https://github.com/mrSYMB/gravity) ·

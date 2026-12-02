@@ -1443,6 +1443,69 @@ func (p *Proxy) HandleFileContent(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data)
 }
 
+// HandleFsReadCompat serves the OpenCode-style file read the Android client uses:
+// GET /api/fs/read/<relative>?location[directory]=<absolute directory>.
+// Gravity's native raw-file route has a different shape; without this bridge the proxy
+// forwards the request to the Antigravity RPC upstream, which answers 401.
+func (p *Proxy) HandleFsReadCompat(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	relative, err := url.PathUnescape(strings.TrimPrefix(r.URL.Path, "/api/fs/read/"))
+	if err != nil || strings.TrimSpace(relative) == "" {
+		http.Error(w, "file path is required", http.StatusBadRequest)
+		return
+	}
+	location := strings.TrimSpace(r.URL.Query().Get("location[directory]"))
+	if location == "" {
+		location = strings.TrimSpace(r.URL.Query().Get("directory"))
+	}
+	if strings.HasPrefix(location, "file://") {
+		location = uriToPath(location)
+	}
+	path := relative
+	if !filepath.IsAbs(path) {
+		if location == "" {
+			http.Error(w, "location or an absolute file path is required", http.StatusBadRequest)
+			return
+		}
+		path = filepath.Join(location, filepath.FromSlash(relative))
+	}
+	path = filepath.Clean(path)
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		path = resolved
+	}
+	if !IsSafeReadableFilePath(path) {
+		http.Error(w, "access to file is restricted", http.StatusForbidden)
+		return
+	}
+	f, err := openRegularNoFollow(path)
+	if err != nil {
+		http.Error(w, "file not found", http.StatusNotFound)
+		return
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		http.Error(w, "file not found", http.StatusNotFound)
+		return
+	}
+	if fi.IsDir() {
+		http.Error(w, "path is a directory", http.StatusBadRequest)
+		return
+	}
+	if !fi.Mode().IsRegular() {
+		http.Error(w, "not a regular file", http.StatusBadRequest)
+		return
+	}
+	if strings.HasSuffix(strings.ToLower(path), ".key") && isPrivateKeyFileHeader(f) {
+		http.Error(w, "access to file is restricted", http.StatusForbidden)
+		return
+	}
+	http.ServeContent(w, r, fi.Name(), fi.ModTime(), f)
+}
+
 // HandleFileRaw streams binary or raw file contents with proper Content-Disposition and Range support.
 // GET /api/v1/files/raw?uri=...&cascade_id=...
 func (p *Proxy) HandleFileRaw(w http.ResponseWriter, r *http.Request) {

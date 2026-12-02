@@ -43,7 +43,7 @@ import (
 )
 
 // Version represents the Multigravity Gateway release version.
-var Version = "1.3.1-gravity.1"
+var Version = "1.3.2-gravity.1"
 
 // envDisabled reports whether an opt-out switch is explicitly turned off ("0", "false", "off", "no").
 func envDisabled(name string) bool {
@@ -2604,6 +2604,9 @@ func buildRouterWithOptions(
 		}
 		writeJSON(w, http.StatusOK, resp)
 	})
+
+	// OpenCode-compatible read path used by the Android client.
+	rootMux.Handle("GET /api/fs/read/", http.HandlerFunc(p.HandleFsReadCompat))
 
 	// File / Artifact reading endpoint
 	// Text previews (logs, source, JSON) compress well; images/PDF/video are skipped by GzipHandler.

@@ -58,7 +58,13 @@ import android.content.Intent
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -101,8 +107,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -844,37 +855,71 @@ fun SyncingSessionTitle(
 
 
 /**
- * The session's run status: the status orb, then “Working” (or “Needs your input”) as still
- * text, since the orb carries the motion. While the server waits to retry, the text counts down
- * once a second.
+ * The session's run status as desktop's shimmering “Working” text: a soft highlight sweeps across
+ * the words while the agent runs. While the server waits to retry, the text counts down once a
+ * second. Reduce Motion keeps the words still.
  */
 @Composable
 fun WorkingIndicator(activity: WorkingActivity, modifier: Modifier = Modifier) {
-    val fontScale = LocalDensity.current.fontScale
-    // The subagent cards' orb, scaled with the body text it leads.
-    val orbSize = (18 * fontScale).dp
-    val spacing = (8 * fontScale).dp
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing)) {
-        AgentActivityGlyph(
-            source = AgentActivitySource.Session(activity),
-            size = orbSize,
-            isPaused = activity.phase == WorkingActivity.Phase.stopping || activity.isHeld,
-            modifier = Modifier.clearAndSetSemantics {},
-        )
-        val style = TranscriptFonts.metaFont(FontWeight.Medium)
-        if (activity.retry != null && activity.phase == WorkingActivity.Phase.running && !activity.needsInput) {
-            // The server's retry counts down once a second.
-            var now by remember { mutableStateOf(Instant.now()) }
-            LaunchedEffect(activity.retry) {
-                while (true) {
-                    now = Instant.now()
-                    delay(1000)
-                }
+    val style = TranscriptFonts.metaFont(FontWeight.Medium)
+    var text = activity.title
+    var textStyle = style
+    if (activity.retry != null && activity.phase == WorkingActivity.Phase.running && !activity.needsInput) {
+        // The server's retry counts down once a second.
+        var now by remember { mutableStateOf(Instant.now()) }
+        LaunchedEffect(activity.retry) {
+            while (true) {
+                now = Instant.now()
+                delay(1000)
             }
-            Text(activity.title(now), style = style.copy(fontFeatureSettings = "tnum"), color = OpenCodeTheme.colors.secondaryText)
-        } else {
-            Text(activity.title, style = style, color = OpenCodeTheme.colors.secondaryText)
         }
+        text = activity.title(now)
+        textStyle = style.copy(fontFeatureSettings = "tnum")
+    }
+    if (rememberReduceMotion()) {
+        Text(text, modifier, style = textStyle, color = OpenCodeTheme.colors.secondaryText)
+    } else {
+        ShimmeringWorkingText(text, textStyle, modifier)
+    }
+}
+
+/** One bright band sweeping across the label, on the same mask idea as desktop's shimmer text. */
+@Composable
+private fun ShimmeringWorkingText(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+    val colors = OpenCodeTheme.colors
+    val shimmer = rememberInfiniteTransition(label = "workingShimmer")
+    val progress by shimmer.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2_400, easing = LinearEasing), RepeatMode.Restart),
+        label = "workingShimmerProgress",
+    )
+    Box(modifier) {
+        Text(text, style = style, color = colors.secondaryText)
+        Text(
+            text,
+            style = style,
+            color = colors.text,
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val band = maxOf(size.width * 0.55f, 48.dp.toPx())
+                    val x = -band + progress * (size.width + 2 * band)
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            0f to Color.Transparent,
+                            0.35f to Color.Black,
+                            0.5f to Color.Black,
+                            0.65f to Color.Transparent,
+                            startX = x - band,
+                            endX = x + band,
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
+                },
+        )
     }
 }
 
@@ -965,9 +1010,9 @@ private fun WorkingLine(
                     drawLayer(copyLayer)
                 },
         )
-        // Shrinks about the copy glyph's centre, 9 dp in, where the orb sits. Drawn through a
-        // GraphicsLayer rather than Modifier.offset + Modifier.graphicsLayer so the finale never
-        // mutates layout bounds or fires per-frame subtree accessibility events.
+        // Shrinks about the copy glyph's centre. Drawn through a GraphicsLayer rather than
+        // Modifier.offset + Modifier.graphicsLayer so the finale never mutates layout bounds or
+        // fires per-frame subtree accessibility events.
         WorkingIndicator(
             activity,
             Modifier
@@ -1001,7 +1046,6 @@ private fun WorkingLine(
 /** A quiet text action at the Used N rows' size. It gives way to its glyph alone before it would reach Working. */
 @Composable
 private fun MoveToBackgroundAction(activity: WorkingActivity, onMove: () -> Unit) {
-    val fontScale = LocalDensity.current.fontScale
     val measurer = rememberTextMeasurer()
     val workingStyle = TranscriptFonts.metaFont(FontWeight.Medium)
     val labelStyle = TranscriptFonts.metaFont()
@@ -1010,16 +1054,15 @@ private fun MoveToBackgroundAction(activity: WorkingActivity, onMove: () -> Unit
     val moveToBackgroundHint = stringResource(R.string.session_move_to_background_hint)
     BoxWithConstraints {
         val density = LocalDensity.current
-        // Working's footprint (orb slot + its text) and the 12 dp before the action, without a
-        // second animating orb; the title shows only where the whole label fits beside it
-        // (iOS `ViewThatFits`).
+        // Working's text footprint and the 12 dp before the action; the title shows only where
+        // the whole label fits beside it (iOS `ViewThatFits`).
         val workingText = stringResource(if (activity.needsInput) R.string.session_status_needs_input else R.string.session_status_working)
         val working = remember(workingText, workingStyle, density) {
             measurer.measure(workingText, workingStyle).size.width
         }
         val title = remember(labelStyle, moveToBackgroundLabel, density) { measurer.measure(moveToBackgroundLabel, labelStyle, maxLines = 1).size.width }
         val showsTitle = with(density) {
-            val reserved = (26 * fontScale).dp + working.toDp() + 12.dp
+            val reserved = working.toDp() + 12.dp
             val label = iconSize + 6.dp + title.toDp()
             maxWidth - reserved >= label
         }

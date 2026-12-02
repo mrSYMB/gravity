@@ -89,29 +89,36 @@ private fun QuotaGauge(label: String, window: MgyQuotaWindow, description: Strin
     }
     Box(
         Modifier
-            .size(30.dp)
-            .padding(2.dp)
+            .size(36.dp)
             .clip(CircleShape)
             .clickable { menuOpen = true }
             .semantics(mergeDescendants = true) { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.matchParentSize()) {
-            val stroke = 2.dp.toPx()
-            drawCircle(color = colors.text.copy(alpha = 0.16f), style = Stroke(stroke))
+            val stroke = 3.dp.toPx()
+            val inset = stroke / 2
+            val diameter = size.minDimension - stroke
+            drawCircle(
+                color = colors.text.copy(alpha = 0.16f),
+                radius = diameter / 2,
+                style = Stroke(stroke),
+            )
             drawArc(
                 color = tint,
                 startAngle = -90f,
                 sweepAngle = 360f * animated,
                 useCenter = false,
+                topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                size = androidx.compose.ui.geometry.Size(diameter, diameter),
                 style = Stroke(stroke, cap = StrokeCap.Round),
             )
         }
         Text(
             text = label,
             color = colors.text,
-            fontSize = 9.sp,
-            lineHeight = 10.sp,
+            fontSize = 10.sp,
+            lineHeight = 11.sp,
             fontWeight = FontWeight.Medium,
         )
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {

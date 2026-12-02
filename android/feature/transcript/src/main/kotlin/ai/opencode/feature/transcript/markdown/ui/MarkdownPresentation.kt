@@ -6,6 +6,7 @@ import ai.opencode.core.ui.OpenCodeFonts
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.SFSymbol
+import ai.opencode.feature.media.FileTypeIcons
 import ai.opencode.feature.media.SiteIcon
 import ai.opencode.feature.transcript.R
 import ai.opencode.feature.transcript.SessionLinkTarget
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
@@ -226,7 +228,7 @@ object MarkdownPresentation {
                             if (file != null && !file.kind.isVisual) {
                                 val id = "file:$groupIndex"
                                 appendInlineContent(id, wordJoiner)
-                                inlineContent[id] = fileBadge(file.name, options.textSize, colors)
+                                inlineContent[id] = fileIcon(file.name, options.textSize)
                                 edits += TextEdit(originalOffset, 0, 1)
                             }
                             if (decoratesLinks && slotted) {
@@ -483,57 +485,15 @@ object MarkdownPresentation {
         }
     }
 
-    /** A file link's language badge: C++, PY, JSON, DLL. */
-    private fun fileBadge(name: String, textSize: TextUnit, colors: OpenCodeColors): InlineTextContent {
-        val label = badgeLabel(name)
-        val tint = when (label) {
-            "C++", "TS", "JS" -> colors.link
-            "PY" -> colors.warning
-            "DLL", "LOG" -> colors.tertiaryText
-            else -> colors.secondaryText
-        }
-        val width = maxOf(label.length * 4.8f + 9f, 18f).sp
-        val height = (textSize.value * 1.05f).sp
-        val shape = RoundedCornerShape(4.dp)
-        return InlineTextContent(Placeholder(width, height, PlaceholderVerticalAlign.TextCenter)) {
-            Box(Modifier.fillMaxSize().padding(vertical = 1.dp, horizontal = 3.dp), contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier.fillMaxSize().clip(shape).background(colors.codeBand).border(0.5.dp, colors.border, shape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        label,
-                        style = TextStyle(
-                            fontFamily = OpenCodeFonts.monospace,
-                            fontSize = (textSize.value * 0.48f).sp,
-                            lineHeight = (textSize.value * 0.6f).sp,
-                        ),
-                        color = tint,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    }
-
-    private fun badgeLabel(name: String): String {
-        val extension = name.substringAfterLast('.', "").lowercase()
-        return when (extension) {
-            "cpp", "cc", "cxx", "h", "hpp", "hxx" -> "C++"
-            "py" -> "PY"
-            "js", "mjs", "cjs" -> "JS"
-            "ts", "tsx" -> "TS"
-            "json" -> "{}"
-            "md", "mdx" -> "MD"
-            "dll" -> "DLL"
-            "log" -> "LOG"
-            "sh", "bash", "zsh", "ps1" -> "SH"
-            "html", "htm" -> "<>"
-            "css", "scss" -> "CSS"
-            "yml", "yaml" -> "YML"
-            "xml" -> "XML"
-            "txt" -> "TXT"
-            else -> if (extension.length in 1..4) extension.uppercase() else "FILE"
+    /** The desktop file-icon theme's icon for a local file link. */
+    private fun fileIcon(name: String, textSize: TextUnit): InlineTextContent {
+        val side = textSize.value
+        return InlineTextContent(Placeholder((side + 3f).sp, side.sp, PlaceholderVerticalAlign.TextCenter)) {
+            Image(
+                painterResource(FileTypeIcons.drawableOrDocument(name)),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize().padding(end = 3.dp),
+            )
         }
     }
 

@@ -4,6 +4,7 @@ import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.appFormattingLocale
+import ai.opencode.feature.media.FileTypeIcons
 import ai.opencode.feature.media.TranscriptMetrics
 import ai.opencode.feature.transcript.FileChange
 import ai.opencode.feature.transcript.LocalTranscriptRowContext
@@ -26,6 +27,7 @@ import ai.opencode.feature.transcript.markdown.ui.SessionLinkContext
 import ai.opencode.server.model.AgentFileReference
 import ai.opencode.server.model.OpenCodeCompaction
 import ai.opencode.server.model.OpenCodeTranscriptItem
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -148,11 +151,10 @@ private fun FileChangesSummary(changes: List<FileChange>, onOpen: (AgentFileRefe
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OpenCodeIcon(
-                        file?.symbolName ?: "doc.text",
+                    Image(
+                        painterResource(FileTypeIcons.drawableOrDocument(change.name)),
                         contentDescription = null,
-                        size = 14.dp,
-                        tint = colors.secondaryText,
+                        modifier = Modifier.size(16.dp),
                     )
                     Text(
                         change.name,

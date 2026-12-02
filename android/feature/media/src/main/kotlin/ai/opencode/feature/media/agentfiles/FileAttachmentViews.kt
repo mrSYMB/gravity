@@ -4,7 +4,10 @@ import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeIconSize
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
+import ai.opencode.feature.media.FileTypeIcons
 import ai.opencode.server.model.AgentFileReference
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
@@ -28,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -57,6 +62,8 @@ fun FileAttachmentCard(
     width: Dp = 200.dp,
     height: Dp? = null,
     detailLines: Int = 1,
+    /** The desktop file-icon theme's icon, when the name has one. */
+    @DrawableRes iconRes: Int? = null,
     /** A quiet glyph after the text, such as play for media. */
     trailingSymbolName: String? = null,
     detail: @Composable () -> Unit,
@@ -70,7 +77,11 @@ fun FileAttachmentCard(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
-            OpenCodeIcon(symbolName, contentDescription = null, size = OpenCodeIconSize.medium, tint = OpenCodeTheme.colors.secondaryText)
+            if (iconRes != null) {
+                Image(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(22.dp))
+            } else {
+                OpenCodeIcon(symbolName, contentDescription = null, size = OpenCodeIconSize.medium, tint = OpenCodeTheme.colors.secondaryText)
+            }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
@@ -133,6 +144,7 @@ fun AgentFileCards(files: List<AgentFileReference>, onOpen: (AgentFileReference)
                     name = file.name,
                     symbolName = file.symbolName,
                     width = cardWidth,
+                    iconRes = FileTypeIcons.drawable(file.name),
                     trailingSymbolName = if (file.kind.isTimeBased) "play.fill" else "chevron.right",
                     modifier = Modifier
                         .heightIn(min = 48.dp)

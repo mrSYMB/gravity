@@ -22,7 +22,19 @@ android {
             ?: ("0.8.15-gravity.3" + (providers.environmentVariable("OC_VERSION_SUFFIX").orNull?.let { "-$it" } ?: ""))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    // The release bundle is built unsigned; release.yml signs it with the Play upload key.
+    // The release bundle is unsigned in CI; release.yml signs it with the Play upload key.
+    // Local builds opt into a private key through GRAVITY_RELEASE_* environment variables.
+    signingConfigs {
+        val storePath = providers.environmentVariable("GRAVITY_RELEASE_STORE_FILE").orNull
+        if (!storePath.isNullOrBlank()) {
+            create("localRelease") {
+                storeFile = file(storePath)
+                storePassword = providers.environmentVariable("GRAVITY_RELEASE_STORE_PASSWORD").orNull
+                keyAlias = providers.environmentVariable("GRAVITY_RELEASE_KEY_ALIAS").orNull
+                keyPassword = providers.environmentVariable("GRAVITY_RELEASE_KEY_PASSWORD").orNull
+            }
+        }
+    }
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -34,6 +46,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("localRelease")?.let { signingConfig = it }
         }
         create("benchmark") {
             initWith(getByName("release"))

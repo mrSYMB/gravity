@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -38,6 +39,17 @@ func ExtractToken(r *http.Request) string {
 		parts := strings.SplitN(authHeader, " ", 2)
 		if len(parts) == 2 && strings.EqualFold(parts[0], "bearer") {
 			return strings.TrimSpace(parts[1])
+		}
+		// OpenCode-compatible file readers send Basic <user>:<device token>.
+		// The password is the same token the native client sends as Bearer.
+		if len(parts) == 2 && strings.EqualFold(parts[0], "basic") {
+			if decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(parts[1])); err == nil {
+				if colon := strings.IndexByte(string(decoded), ':'); colon >= 0 {
+					if token := strings.TrimSpace(string(decoded)[colon+1:]); token != "" {
+						return token
+					}
+				}
+			}
 		}
 	}
 

@@ -14,10 +14,12 @@
   текущих 16/22), не связанных с этим комплектом.
 - На телефоне пользователь проверил benchmark-сборки v37/v38: чек-лист шагов,
   diff-карточка, файловые иконки, цвета Shell, shimmer и знак Working.
-- Gateway `1.3.2-gravity.1` добавляет совместимый `GET /api/fs/read/` с Range:
-  открытие файлов из чата больше не уходит в RPC-апстрим с 401. Go-тест
-  `TestHandleFsReadCompat*` проходит; локальная проверка вернула настоящий
-  README (6410 байт), а не HTML-заглушку. Gateway установлен и healthy.
+- Gateway `1.3.3-gravity.1` добавляет совместимый `GET /api/fs/read/` с Range
+  и принимает `Basic <user>:<device token>` от файлового загрузчика Android.
+  Раньше телефон присылал Basic, gateway видел `missing_token` и отвечал 401.
+  Go-тесты `TestHandleFsReadCompat*` и `TestExtractTokenBasic*` проходят;
+  реальный `personal_effects.cpp` через HTTPS `:8444` вернул 200 и 41 911 байт.
+  Gateway установлен и healthy.
 - Tray `1.1.0` не менялся; его SHA-256 совпадает с прежним kit. Установка
   release-варианта поверх 0.9.0 и pairing после неё ещё требуют отдельной
   проверки на телефоне.

@@ -117,10 +117,10 @@ fun AgentFileCards(files: List<AgentFileReference>, onOpen: (AgentFileReference)
     val shape = RoundedCornerShape(TranscriptMetrics.cardCornerRadius)
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val gap = TranscriptMetrics.clustered
-        // Desktop lays attachments in a grid. Two fixed-width cards overflow a phone row, so split
-        // the available width when a pair fits and let FlowRow wrap the rest.
-        val columns = if (files.size > 1 && maxWidth >= 300.dp) 2 else 1
-        val cardWidth = if (columns == 2) (maxWidth - gap) / 2 else minOf(maxWidth, 260.dp)
+        // Desktop lays attachments in a grid. A phone is too narrow for two readable names, so
+        // keep two columns for landscape/tablets and stack full-width cards in portrait.
+        val columns = if (files.size > 1 && maxWidth >= 480.dp) 2 else 1
+        val cardWidth = if (columns == 2) (maxWidth - gap) / 2 else maxWidth
         FlowRow(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(gap),

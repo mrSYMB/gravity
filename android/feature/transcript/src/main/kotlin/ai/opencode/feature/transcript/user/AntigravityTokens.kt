@@ -8,5 +8,5 @@ package ai.opencode.feature.transcript.user
 internal object AntigravityTokens {
     private val quoteMention = Regex("""@\[Quote\]\s*""")
 
-    fun clean(text: String): String = text.replace(quoteMention, "").trimStart()
+    fun clean(text: String): String = text.replace(quoteMention, "").trim()
 }

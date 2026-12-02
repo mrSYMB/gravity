@@ -58,12 +58,14 @@ import android.content.Intent
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -84,6 +86,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
@@ -104,11 +107,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -122,6 +127,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -861,6 +867,7 @@ fun SyncingSessionTitle(
 @Composable
 fun WorkingIndicator(activity: WorkingActivity, modifier: Modifier = Modifier) {
     val style = TranscriptFonts.metaFont(FontWeight.Medium)
+    val reduceMotion = rememberReduceMotion()
     var text = activity.title
     var textStyle = style
     if (activity.retry != null && activity.phase == WorkingActivity.Phase.running && !activity.needsInput) {
@@ -875,10 +882,56 @@ fun WorkingIndicator(activity: WorkingActivity, modifier: Modifier = Modifier) {
         text = activity.title(now)
         textStyle = style.copy(fontFeatureSettings = "tnum")
     }
-    if (rememberReduceMotion()) {
-        Text(text, modifier, style = textStyle, color = OpenCodeTheme.colors.secondaryText)
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AntigravityMark(Modifier.size(16.dp), animate = !reduceMotion)
+        if (reduceMotion) {
+            Text(text, style = textStyle, color = OpenCodeTheme.colors.secondaryText)
+        } else {
+            ShimmeringWorkingText(text, textStyle)
+        }
+    }
+}
+
+/** The Antigravity ribbon mark, filled with a slow Google-colour sweep. */
+@Composable
+private fun AntigravityMark(modifier: Modifier = Modifier, animate: Boolean) {
+    val progress = if (animate) {
+        rememberInfiniteTransition(label = "antigravityMark").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(6_000, easing = LinearEasing), RepeatMode.Restart),
+            label = "antigravityMarkProgress",
+        )
     } else {
-        ShimmeringWorkingText(text, textStyle, modifier)
+        remember { mutableStateOf(0.5f) }
+    }
+    val blue = Color(0xFF4285F4)
+    val red = Color(0xFFEA4335)
+    val yellow = Color(0xFFFBBC05)
+    val green = Color(0xFF34A853)
+    Box(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+        Image(
+            painterResource(R.drawable.antigravity_mark),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            colorFilter = ColorFilter.tint(Color.White),
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .drawBehind {
+                    val width = size.width
+                    val x = -width + progress.value * 3f * width
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            listOf(blue, red, yellow, green, blue),
+                            start = Offset(x, 0f),
+                            end = Offset(x + width * 1.4f, size.height),
+                        ),
+                        blendMode = BlendMode.SrcIn,
+                    )
+                },
+        )
     }
 }
 
@@ -1062,15 +1115,15 @@ private fun MoveToBackgroundAction(activity: WorkingActivity, onMove: () -> Unit
     val moveToBackgroundHint = stringResource(R.string.session_move_to_background_hint)
     BoxWithConstraints {
         val density = LocalDensity.current
-        // Working's text footprint and the 12 dp before the action; the title shows only where
-        // the whole label fits beside it (iOS `ViewThatFits`).
+        // Working's mark, text and the 12 dp before the action; the title shows only where the
+        // whole label fits beside it (iOS `ViewThatFits`).
         val workingText = stringResource(if (activity.needsInput) R.string.session_status_needs_input else R.string.session_status_working)
         val working = remember(workingText, workingStyle, density) {
             measurer.measure(workingText, workingStyle).size.width
         }
         val title = remember(labelStyle, moveToBackgroundLabel, density) { measurer.measure(moveToBackgroundLabel, labelStyle, maxLines = 1).size.width }
         val showsTitle = with(density) {
-            val reserved = working.toDp() + 12.dp
+            val reserved = working.toDp() + 24.dp + 12.dp
             val label = iconSize + 6.dp + title.toDp()
             maxWidth - reserved >= label
         }

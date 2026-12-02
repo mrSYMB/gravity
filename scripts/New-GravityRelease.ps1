@@ -53,6 +53,24 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem, System.IO.Compression
 $zipName = 'Gravity-Setup-windows-x64.zip'
 $archive = Join-Path $output $zipName
 [IO.Compression.ZipFile]::CreateFromDirectory($bundle, $archive, [IO.Compression.CompressionLevel]::Optimal, $false)
+# .NET Framework writes directory separators as '\' on Windows; the bundle contract and its
+# installer require portable '/' entry names.
+$normalized = $archive + '.normalized'
+$source = [IO.Compression.ZipFile]::OpenRead($archive)
+try {
+    $target = [IO.Compression.ZipFile]::Open($normalized, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($entry in $source.Entries) {
+            $copy = $target.CreateEntry($entry.FullName.Replace('\', '/'), [IO.Compression.CompressionLevel]::Optimal)
+            $copy.LastWriteTime = $entry.LastWriteTime
+            $entryIn = $entry.Open()
+            $entryOut = $copy.Open()
+            try { $entryIn.CopyTo($entryOut) } finally { $entryOut.Dispose(); $entryIn.Dispose() }
+        }
+    } finally { $target.Dispose() }
+} finally { $source.Dispose() }
+Remove-Item -LiteralPath $archive -Force
+Move-Item -LiteralPath $normalized -Destination $archive
 Assert-GravityArchive $archive
 $zipHash = (Get-GravityFileHash $archive)
 [IO.File]::WriteAllText(($archive + '.sha256'), "$zipHash  $zipName`n", $utf8)

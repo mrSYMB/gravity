@@ -1,29 +1,29 @@
 {
-  "schemaVersion": 1,
-  "product": "Gravity",
-  "tag": "v0.8.15-gravity.3-pairing.1",
-  "prepared": "2026-11-30",
-  "publicationStatus": "local-only; Android upstream licensing unresolved",
-  "android": {
-    "version": "0.8.15-gravity.3",
-    "versionCode": 9,
-    "package": "ai.opencode.mobilecode.benchmark",
-    "certificateSha256": "22eda7129b7d0533bfb793b7cdef16aabd9c34e9e011065fe4f183adc68a3bad",
-    "sha256": "B0F0CFC2C574F2375E492CA70EDD5C0435EA8557A28FD1B96EF5A7DF6AFD21D7"
-  },
-  "gateway": {
-    "version": "1.3.0-gravity.4",
-    "sha256": "864E4A995CFA8F40806FE4A3B3FA233DDDF0FEA583B18CCC1C5C4A6A665593CB"
-  },
-  "distribution": {
-    "apkAsset": "Gravity.apk",
-    "setupAsset": "Gravity-Setup-windows-x64.zip",
-    "target": "Windows x64 + Android API33+",
-    "port": 58900,
-    "network": "Tailscale only"
-  },
-  "tray": {
-    "version": "1.1.0",
-    "sha256": "FACF34D522678D78D4F40444AA771C0806BD3220332916CA9A308C29B7C19978"
-  }
+    "schemaVersion":  1,
+    "product":  "Gravity",
+    "tag":  "v0.9.0-gravity.1",
+    "prepared":  "2026-12-02",
+    "publicationStatus":  "local-only; Android upstream licensing unresolved",
+    "android":  {
+                    "version":  "0.9.0-gravity.1",
+                    "versionCode":  30,
+                    "package":  "app.gravity.mobile",
+                    "certificateSha256":  "2491ebd8de6fa51e390ba92ddaa4b58b87421730fa12e084a1b9fcf6e8f30edb",
+                    "sha256":  "EF04356F5CED37B256A5C25319B785253212D1B1A93F7093F15688C64BBB4002"
+                },
+    "gateway":  {
+                    "version":  "1.3.1-gravity.1",
+                    "sha256":  "18D8D2F269A66A3B73E52964513C009FFFDC127FB7603C69D325FB85648E22C7"
+                },
+    "distribution":  {
+                         "apkAsset":  "Gravity.apk",
+                         "setupAsset":  "Gravity-Setup-windows-x64.zip",
+                         "target":  "Windows x64 + Android API33+",
+                         "port":  58900,
+                         "network":  "Tailscale only"
+                     },
+    "tray":  {
+                 "version":  "1.1.0",
+                 "sha256":  "EF728A8B6F2E1350DD63E29346D22C2FA0AB0080093DFD0C213173FB6A7DB281"
+             }
 }

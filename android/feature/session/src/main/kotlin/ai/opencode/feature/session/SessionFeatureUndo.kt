@@ -56,7 +56,11 @@ internal fun returnToComposer(
             updated.copy(attachments = pending.attachments + updated.attachments, files = pending.files + updated.files)
         }
         val newChips = pending.chips.filter { chip -> updated.chips.none { it.id == chip.id } }
-        updated.copy(chips = newChips + updated.chips)
+        val newQuotes = pending.quotes.filter { quote -> updated.quotes.none { it.id == quote.id } }
+        updated.copy(
+            chips = newChips + updated.chips,
+            quotes = if (appendText) updated.quotes + newQuotes else newQuotes + updated.quotes,
+        )
     }
     return if (!appendText) next.clearEditedUndoDraft() else next
 }

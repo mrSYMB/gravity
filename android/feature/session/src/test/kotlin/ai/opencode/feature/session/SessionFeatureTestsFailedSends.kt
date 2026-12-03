@@ -5,6 +5,7 @@ import ai.opencode.core.dependencies.ImmediateClock
 import ai.opencode.core.dependencies.TestClock
 import ai.opencode.core.dependencies.UuidClient
 import ai.opencode.core.store.TestStore
+import ai.opencode.feature.composer.ComposerQuote
 import ai.opencode.feature.composer.RequestDockFeature
 import ai.opencode.feature.composer.PendingPrompt
 import ai.opencode.feature.composer.UndeliveredPrompts
@@ -395,11 +396,14 @@ class SessionFeatureTestsFailedSends {
         h.skipInFlightEffects()
     }
 
-    @Test fun editPutsTheWordsAndAttachmentsBackInTheComposer() = sessionTest { h ->
+    @Test fun editPutsTheWordsAttachmentsAndQuotesBackInTheComposer() = sessionTest { h ->
         val session = testSession()
         val kept = UndeliveredPrompts()
         val image = OpenCodeOutgoingAttachment(data = byteArrayOf(0x89.toByte(), 0x50), mime = "image/png")
-        val state = h.makeState(session = session, draft = "hello").withPendingAttachments(listOf(image))
+        val quote = ComposerQuote(id = "quote_1", text = "the quoted words", comment = "my comment")
+        val state = h.makeState(session = session, draft = "hello")
+            .withPendingAttachments(listOf(image))
+            .withPendingQuotes(listOf(quote))
         val store = h.failedSendStore(state, kept = kept, attempts = LockIsolated(emptyList())) { throw http400 }
         store.exhaustive = false
 
@@ -413,6 +417,7 @@ class SessionFeatureTestsFailedSends {
             it.copy(failedSends = emptyList(), items = emptyList(), optimisticPromptIDs = emptySet())
                 .withDraft("hello\n\nand then")
                 .withPendingAttachments(listOf(image))
+                .withPendingQuotes(listOf(quote))
         }
         assertTrue(kept.ids(session.id).isEmpty())
     }

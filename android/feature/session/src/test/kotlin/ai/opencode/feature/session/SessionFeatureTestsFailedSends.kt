@@ -413,12 +413,28 @@ class SessionFeatureTestsFailedSends {
         assertTrue(store.state.pendingAttachments.isEmpty())
 
         store.send(Action.Binding(BindingAction.Draft("and then")))
-        store.send(Action.FailedSendEditTapped(sentID)) {
-            it.copy(failedSends = emptyList(), items = emptyList(), optimisticPromptIDs = emptySet())
-                .withDraft("hello\n\nand then")
-                .withPendingAttachments(listOf(image))
-                .withPendingQuotes(listOf(quote))
-        }
+        store.send(Action.FailedSendEditTapped(sentID))
+        assertEquals("hello\n\nand then", store.state.draft)
+        assertEquals(listOf(image), store.state.pendingAttachments)
+        assertEquals(listOf(quote), store.state.pendingQuotes)
+        assertTrue(kept.ids(session.id).isEmpty())
+    }
+
+    @Test fun editPutsAQuoteOnlyMessageBackInTheComposer() = sessionTest { h ->
+        val session = testSession()
+        val kept = UndeliveredPrompts()
+        val quote = ComposerQuote(id = "quote_1", text = "the quoted words", comment = "my comment")
+        val state = h.makeState(session = session).withPendingQuotes(listOf(quote))
+        val store = h.failedSendStore(state, kept = kept, attempts = LockIsolated(emptyList())) { throw http400 }
+        store.exhaustive = false
+
+        store.send(Action.SendTapped)
+        store.receive(Action.PromptFailed::class)
+        assertEquals(listOf(sentID), store.state.failedSends.map { it.id })
+
+        store.send(Action.FailedSendEditTapped(sentID))
+        assertTrue(store.state.draft.isEmpty())
+        assertEquals(listOf(quote), store.state.pendingQuotes)
         assertTrue(kept.ids(session.id).isEmpty())
     }
 

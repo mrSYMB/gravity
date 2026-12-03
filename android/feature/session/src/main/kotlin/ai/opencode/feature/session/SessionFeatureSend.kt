@@ -134,9 +134,9 @@ internal fun SessionFeature.reduceSending(state: State, action: Action): Reduced
         is Action.FailedSendEditTapped -> {
             val failed = state.failedSends.withID(action.id) ?: return Reduced(state)
             haptics.play(Haptic.tap)
-            var next = removeFailedSend(action.id, state)
+            var next = returnToComposer(failed.pending, state)
+            next = removeFailedSend(action.id, next)
             val cache = publishCache(next)
-            next = returnToComposer(failed.pending, next)
             // The sends that waited behind it go on.
             if (next.hasMovingLocalPrompt) next = next.copy(isAwaitingReply = true)
             return Reduced(next, cache)

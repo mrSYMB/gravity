@@ -3,6 +3,7 @@ package ai.opencode.server.mgy
 import ai.opencode.server.OpenCodeClientError
 import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.model.OpenCodeQuote
+import ai.opencode.server.model.OpenCodeTranscriptItem
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.onEach
@@ -71,13 +72,30 @@ class MgyApiTest {
             assertTrue(
                 body,
                 body.contains(
-                    """"textBlock":{"content":"the quoted words","identifier":{"label":"Quote"}}""",
+                    """"textBlock":{"content":"the quoted words","label":"Quote"}""",
                 ),
             )
             assertTrue(body, body.contains(""""text":"my comment\n\n""""))
         } finally {
             gateway.shutdown()
         }
+    }
+
+    @Test
+    fun transcriptKeepsNativeQuotes() {
+        val update = MgyStreamUpdate(
+            messages = listOf(
+                MgyMessage(
+                    id = "message-1",
+                    type = "user",
+                    text = "my comment",
+                    quotes = listOf(MgyQuote(text = "the quoted words")),
+                ),
+            ),
+        )
+        val item = MgyMapping.transcript(update).single() as OpenCodeTranscriptItem.UserText
+        assertEquals("my comment", item.text)
+        assertEquals(listOf(OpenCodeQuote(text = "the quoted words")), item.quotes)
     }
 
     @Test

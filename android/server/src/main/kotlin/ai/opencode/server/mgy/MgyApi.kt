@@ -376,11 +376,9 @@ internal class MgyApi(private val server: OpenCodeServer) {
                 for (quote in quotes) {
                     add(buildJsonObject {
                         put("item", buildJsonObject {
-                            put("scopeItem", buildJsonObject {
-                                put("textBlock", buildJsonObject {
-                                    put("content", quote.text)
-                                    put("identifier", buildJsonObject { put("label", "Quote") })
-                                })
+                            put("textBlock", buildJsonObject {
+                                put("content", quote.text)
+                                put("label", "Quote")
                             })
                         })
                     })

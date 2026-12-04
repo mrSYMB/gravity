@@ -248,6 +248,7 @@ data class MgyMessage(
     val imageUrls: List<String> = emptyList(),
     val artifacts: List<MgyArtifact> = emptyList(),
     val slashCommands: List<MgySlashCommandMention> = emptyList(),
+    val quotes: List<MgyQuote> = emptyList(),
     val attemptCount: Int? = null,
     val maxAttempts: Int? = null,
     val model: String? = null,
@@ -275,6 +276,9 @@ data class MgyArtifact(
     val title: String = "",
     val summary: String? = null,
 )
+
+@Serializable
+data class MgyQuote(val text: String = "")
 
 @Serializable
 data class MgySlashCommandMention(

@@ -94,8 +94,8 @@ class MgyApiTest {
             ),
         )
         val item = MgyMapping.transcript(update).single() as OpenCodeTranscriptItem.UserText
-        assertEquals("my comment", item.text)
-        assertEquals(listOf(OpenCodeQuote(text = "the quoted words")), item.quotes)
+        assertEquals("", item.text)
+        assertEquals(listOf(OpenCodeQuote(text = "the quoted words", comment = "my comment")), item.quotes)
     }
 
     @Test

@@ -29,7 +29,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,12 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -58,25 +51,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-// Desktop's `outline-quote` icon.
-private val QuoteGlyph: ImageVector by lazy {
-    val marks = listOf(
-        "M9.5 8.49927C10.8333 8.49927 12.1667 8.49927 13.5 8.49927C13.5 9.74927 13.5 11.2493 13.5 12.4993C12.1667 12.4993 10.8333 12.4993 9.5 12.4993V7C9.5 5 10.5 3.5 13 3.5001",
-        "M2.5 8.49927C3.83333 8.49927 5.16667 8.49927 6.5 8.49927C6.5 9.74927 6.5 11.2493 6.5 12.4993C5.16667 12.4993 3.83333 12.4993 2.5 12.4993V7C2.5 5 3.5 3.5 6 3.5001",
-    )
-    val builder = ImageVector.Builder("quote", 16.dp, 16.dp, 16f, 16f)
-    for (mark in marks) {
-        builder.addPath(
-            pathData = addPathNodes(mark),
-            stroke = SolidColor(Color.Black),
-            strokeLineWidth = 1.25f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-        )
-    }
-    builder.build()
-}
 
 fun quoteLine(text: String): String {
     val parts = ArrayList<String>()
@@ -103,9 +77,8 @@ fun quoteCardHeight(): Dp {
 }
 
 /**
- * Desktop's quote card: the comment, else the quote, on one line, over a muted line with the
- * quote glyph and the quote (when commented) or “Quote”. With [offersComment] an uncommented
- * card's second line offers “Add Comment”, as desktop's does on touch.
+ * A quote card: the quoted text on the first line, then the comment (when there is one), or
+ * “Add Comment” when the composer offers it. The comment lives in the card, as desktop shows it.
  */
 @Composable
 fun QuoteCard(
@@ -119,14 +92,15 @@ fun QuoteCard(
     val colors = OpenCodeTheme.colors
     val line = quoteLine(text)
     val spoken = line.trimEnd { it in ",;:." }
-    val description = if (comment != null) {
-        stringResource(R.string.transcript_quote_comment_description, spoken, comment)
+    val commentText = comment?.trim()?.takeIf { it.isNotEmpty() }
+    val description = if (commentText != null) {
+        stringResource(R.string.transcript_quote_comment_description, spoken, commentText)
     } else {
         stringResource(R.string.transcript_quote_description, spoken)
     }
     val openLabel = when {
         !offersComment -> stringResource(R.string.transcript_quote_show)
-        comment != null -> stringResource(R.string.transcript_quote_edit_comment)
+        commentText != null -> stringResource(R.string.transcript_quote_edit_comment)
         else -> stringResource(R.string.transcript_quote_add_comment)
     }
     val density = LocalDensity.current
@@ -146,30 +120,30 @@ fun QuoteCard(
         verticalArrangement = Arrangement.spacedBy(QuoteCardGap),
     ) {
         Text(
-            comment ?: line,
+            line,
             style = QuoteCardStyle.copy(fontWeight = FontWeight.Medium),
             color = colors.text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(end = titleEndPadding),
         )
-        Row(
-            Modifier.heightIn(min = QuoteCardDetailHeight).padding(end = QuoteCardStart),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (offersComment && comment == null) {
+        if (commentText != null) {
+            Row(
+                Modifier.heightIn(min = QuoteCardDetailHeight).padding(end = QuoteCardStart),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OpenCodeIcon(SFSymbol.BubbleLeft, contentDescription = null, size = iconSize, tint = colors.secondaryText)
+                Text(commentText, style = QuoteCardStyle, color = colors.secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        } else if (offersComment) {
+            Row(
+                Modifier.heightIn(min = QuoteCardDetailHeight).padding(end = QuoteCardStart),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 OpenCodeIcon(SFSymbol.BubbleLeft, contentDescription = null, size = iconSize, tint = colors.secondaryText)
                 Text(stringResource(R.string.transcript_quote_add_comment), style = QuoteCardStyle, color = colors.secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            } else {
-                Icon(QuoteGlyph, contentDescription = null, modifier = Modifier.size(iconSize), tint = colors.secondaryText)
-                Text(
-                    if (comment != null) line else stringResource(R.string.transcript_quote),
-                    style = QuoteCardStyle,
-                    color = colors.secondaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
         }
     }

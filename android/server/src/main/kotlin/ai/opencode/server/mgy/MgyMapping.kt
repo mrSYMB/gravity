@@ -240,11 +240,21 @@ internal object MgyMapping {
                     } + message.resolvedImages
                     if (images.isNotEmpty()) items += OpenCodeTranscriptItem.UserImages("$messageID-images", images)
                     val quotes = message.quotes.map { OpenCodeQuote(it.text) }
-                    if (message.text.isNotBlank() || quotes.isNotEmpty()) {
+                    if (quotes.isNotEmpty()) {
+                        val comment = message.text.trim().ifEmpty { null }
+                        items += OpenCodeTranscriptItem.UserText(
+                            id = message.clientMessageId ?: message.id,
+                            text = "",
+                            quotes = if (comment == null) {
+                                quotes
+                            } else {
+                                quotes.mapIndexed { index, quote -> if (index == 0) quote.copy(comment = comment) else quote }
+                            },
+                        )
+                    } else if (message.text.isNotBlank()) {
                         items += OpenCodeTranscriptItem.UserText(
                             id = message.clientMessageId ?: message.id,
                             text = message.text,
-                            quotes = quotes,
                         )
                     }
                 }

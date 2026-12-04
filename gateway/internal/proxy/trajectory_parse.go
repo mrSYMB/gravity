@@ -612,6 +612,7 @@ func buildTrajectoryMessages(steps []TrajectoryStep) ([]CascadeMessageItem, int)
 					Media:           mediaList,
 					ImageURLs:       userImageURLs,
 					SlashCommands:   slashCommands,
+					Quotes:          s.UserInput.ExtractQuotes(),
 					Timestamp:       s.Metadata.CreatedAt,
 					ClientMessageID: s.UserInput.ResolvedClientMessageID(),
 				})

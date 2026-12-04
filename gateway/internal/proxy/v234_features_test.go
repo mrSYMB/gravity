@@ -93,6 +93,25 @@ func TestV234_SlashCommandDefinitionPathPropagation(t *testing.T) {
 	}
 }
 
+func TestV234_NativeQuoteItemsBecomeQuotes(t *testing.T) {
+	var ui TrajectoryUserInput
+	inputJSON := `{"items":[
+		{"item":{"textBlock":{"content":"the quoted words","label":"Quote"}}},
+		{"text":"my comment"}
+	]}`
+	if err := json.Unmarshal([]byte(inputJSON), &ui); err != nil {
+		t.Fatalf("unmarshal TrajectoryUserInput: %v", err)
+	}
+	quotes := ui.ExtractQuotes()
+	if len(quotes) != 1 || quotes[0].Text != "the quoted words" {
+		t.Fatalf("quotes = %+v, want the quoted words", quotes)
+	}
+	text, _ := ui.ExtractTextAndSlashCommands()
+	if text != "my comment" {
+		t.Fatalf("text = %q, want my comment", text)
+	}
+}
+
 func TestV234_McpAppResourceBridgeAndFileContentRouting(t *testing.T) {
 	var calls []string
 	var resourceCalls int

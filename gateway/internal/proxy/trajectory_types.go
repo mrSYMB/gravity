@@ -104,6 +104,7 @@ type CascadeMessageItem struct {
 	ImageURLs     []string              `json:"imageUrls,omitempty"`     // Markdown image URLs
 	Artifacts     []ArtifactItem        `json:"artifacts,omitempty"`     // Linked/generated artifact cards
 	SlashCommands []SlashCommandMention `json:"slashCommands,omitempty"` // Slash commands / skills invoked in this user message
+	Quotes        []UserQuoteItem       `json:"quotes,omitempty"`        // Native Antigravity quote cards attached to this user message
 	AttemptCount  int                   `json:"attemptCount,omitempty"`
 	MaxAttempts   int                   `json:"maxAttempts,omitempty"`
 	// Model / ModelName identify the model that actually generated an agent reply (from the step's
@@ -446,6 +447,10 @@ type TrajectoryMediaItem struct {
 	URI         string `json:"uri"`
 }
 
+type UserQuoteItem struct {
+	Text string `json:"text"`
+}
+
 type TrajectoryUserInput struct {
 	UserResponse string `json:"userResponse"`
 	Items        []struct {
@@ -459,6 +464,10 @@ type TrajectoryUserInput struct {
 					DefinitionPath string `json:"definitionPath,omitempty"`
 				} `json:"info"`
 			} `json:"slashCommand"`
+			TextBlock *struct {
+				Content string `json:"content"`
+				Label   string `json:"label"`
+			} `json:"textBlock"`
 		} `json:"item,omitempty"`
 	} `json:"items"`
 	Images []struct {
@@ -565,6 +574,23 @@ func (ui *TrajectoryUserInput) ExtractTextAndSlashCommands() (string, []SlashCom
 		text = sb.String()
 	}
 	return text, mentions
+}
+
+// ExtractQuotes returns the native Antigravity text-block quotes attached to a user message.
+func (ui *TrajectoryUserInput) ExtractQuotes() []UserQuoteItem {
+	if ui == nil {
+		return nil
+	}
+	var quotes []UserQuoteItem
+	for _, it := range ui.Items {
+		if it.Item == nil || it.Item.TextBlock == nil || it.Item.TextBlock.Label != "Quote" {
+			continue
+		}
+		if text := strings.TrimSpace(it.Item.TextBlock.Content); text != "" {
+			quotes = append(quotes, UserQuoteItem{Text: text})
+		}
+	}
+	return quotes
 }
 
 type TrajectoryCommandOutput struct {

@@ -10,6 +10,7 @@ import ai.opencode.feature.session.SessionFeature.State
 import ai.opencode.core.files.AttachmentFileType
 import ai.opencode.feature.composer.ComposerAttachmentsFeature
 import ai.opencode.feature.composer.ComposerFileAttachment
+import ai.opencode.feature.composer.SharedComposerDraft
 import ai.opencode.server.model.OpenCodeOutgoingAttachment
 
 // Attachments, uploads, and Location as the session sees them. `:feature:composer`'s
@@ -50,10 +51,23 @@ internal fun SessionFeature.reduceAttachments(state: State, action: Action): Red
         ComposerAttachmentsFeature.Action.LocationTapped,
         ComposerAttachmentsFeature.Action.LocationRemoved,
         is ComposerAttachmentsFeature.Action.QuoteRemoved,
-        is ComposerAttachmentsFeature.Action.QuoteCommented,
         ComposerAttachmentsFeature.Action.LocationErrorDismissed,
         ComposerAttachmentsFeature.Action.LocationSettingsTapped,
         -> Reduced(state)
+
+        // A quote's comment is the message's text, as in OpenCode; the card keeps only the quote.
+        is ComposerAttachmentsFeature.Action.QuoteCommented -> {
+            val comment = attachments.comment.trim()
+            if (comment.isEmpty()) return Reduced(state)
+            Reduced(
+                state.applySessionComposer { composer ->
+                    composer.copy(
+                        text = SharedComposerDraft.joined(composer.text, comment),
+                        quotes = composer.quotes.map { if (it.id == attachments.id) it.copy(comment = null) else it },
+                    )
+                },
+            )
+        }
 
         is ComposerAttachmentsFeature.Action.FilesStaged -> {
             var next = state

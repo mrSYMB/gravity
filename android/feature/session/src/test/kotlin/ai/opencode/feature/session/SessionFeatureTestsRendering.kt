@@ -168,9 +168,10 @@ class SessionFeatureTestsRendering {
         assertEquals(listOf(Haptic.tap, Haptic.tap), haptics.log)
 
         store.send(Action.quoteCommented(second.id, "  Why two?  ")) {
-            it.withPendingQuotes(listOf(first, second.copy(comment = "Why two?")))
+            it.withDraft("I agree with this part.\n\nWhy two?").withPendingQuotes(listOf(first, second))
         }
-        store.send(Action.quoteCommented(second.id, " ")) { it.withPendingQuotes(listOf(first, second)) }
+        store.send(Action.quoteCommented(second.id, " "))
+        assertEquals("I agree with this part.\n\nWhy two?", store.state.draft)
         store.send(Action.quoteRemoved(first.id)) { it.withPendingQuotes(listOf(second)) }
     }
 

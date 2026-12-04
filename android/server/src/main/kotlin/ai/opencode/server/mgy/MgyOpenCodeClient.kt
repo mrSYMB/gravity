@@ -128,11 +128,12 @@ internal object MgyOpenCodeClient {
             val prompt = (listOf(promptText(text, files, PromptContext.mentions.current())) + pasted)
                 .filter { it.isNotBlank() }.joinToString("\n\n")
             val media = attachments.filter { it.pastedText == null }
-            if (prompt.isBlank() && media.isEmpty()) throw OpenCodeClientError("The prompt is empty.")
+            val quotes = PromptContext.quotes.current()
+            if (prompt.isBlank() && media.isEmpty() && quotes.isEmpty()) throw OpenCodeClientError("The prompt is empty.")
             val mgy = api(server)
             val running = runningNow(server, sessionID)
             val strategy = if (!running) null else if (delivery == OpenCodeDelivery.Queue) 2 else DELIVERY_NEXT_INVOCATION
-            mgy.sendMessage(sessionID, prompt, selectedModels[sessionKey(server, sessionID)], messageID, strategy, media)
+            mgy.sendMessage(sessionID, prompt, selectedModels[sessionKey(server, sessionID)], messageID, strategy, media, quotes = quotes)
         },
         sendDeliveredPrompt = { server, sessionID, text, delivery ->
             val messageID = PromptContext.messageID.current() ?: ai.opencode.server.ServerIDClient.currentMessageID()
@@ -140,7 +141,9 @@ internal object MgyOpenCodeClient {
             val strategy = if (!running) null else if (delivery == OpenCodeDelivery.Queue) 2 else 1
             val mgy = api(server)
             val prompt = promptText(text, emptyList(), PromptContext.mentions.current())
-            mgy.sendMessage(sessionID, prompt, selectedModels[sessionKey(server, sessionID)], messageID, strategy)
+            val quotes = PromptContext.quotes.current()
+            if (prompt.isBlank() && quotes.isEmpty()) throw OpenCodeClientError("The prompt is empty.")
+            mgy.sendMessage(sessionID, prompt, selectedModels[sessionKey(server, sessionID)], messageID, strategy, quotes = quotes)
             val admitted = kotlinx.coroutines.withTimeoutOrNull(30_000) {
                 while (true) {
                     val update = mgy.messages(sessionID, 30)

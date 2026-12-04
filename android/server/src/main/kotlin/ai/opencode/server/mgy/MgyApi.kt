@@ -6,6 +6,7 @@ import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.TransportSecurity
 import ai.opencode.server.model.OpenCodeOutgoingAttachment
 import ai.opencode.server.model.OpenCodeFormValue
+import ai.opencode.server.model.OpenCodeQuote
 import java.util.Base64
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -362,6 +363,7 @@ internal class MgyApi(private val server: OpenCodeServer) {
         deliveryStrategy: Int? = null,
         attachments: List<OpenCodeOutgoingAttachment> = emptyList(),
         commandName: String? = null,
+        quotes: List<OpenCodeQuote> = emptyList(),
     ) {
         val payload = buildString {
             append("{\"cascadeId\":").append(jsonString(cascadeId))
@@ -371,6 +373,21 @@ internal class MgyApi(private val server: OpenCodeServer) {
                         put("slashCommand", buildJsonObject { put("info", buildJsonObject { put("name", commandName) }) })
                     })
                 })
+                for (quote in quotes) {
+                    add(buildJsonObject {
+                        put("item", buildJsonObject {
+                            put("scopeItem", buildJsonObject {
+                                put("textBlock", buildJsonObject {
+                                    put("content", quote.text)
+                                    put("identifier", buildJsonObject { put("label", "Quote") })
+                                })
+                            })
+                        })
+                    })
+                    quote.comment?.trim()?.takeIf { it.isNotEmpty() }?.let { comment ->
+                        add(buildJsonObject { put("text", "$comment\n\n") })
+                    }
+                }
                 if (text.isNotEmpty()) add(buildJsonObject { put("text", if (commandName == null) text else " $text") })
             }
             append(",\"items\":").append(JsonArray(items))

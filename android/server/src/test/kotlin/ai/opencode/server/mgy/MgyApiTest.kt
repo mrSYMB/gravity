@@ -2,6 +2,7 @@ package ai.opencode.server.mgy
 
 import ai.opencode.server.OpenCodeClientError
 import ai.opencode.server.OpenCodeServer
+import ai.opencode.server.model.OpenCodeQuote
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.onEach
@@ -49,6 +50,31 @@ class MgyApiTest {
             val status = MgyApi(server).status()
             assertEquals("connected", status.status)
             assertEquals("Bearer token-from-the-phone", gateway.takeRequest().getHeader("Authorization"))
+        } finally {
+            gateway.shutdown()
+        }
+    }
+
+    @Test
+    fun sendsQuotesAsNativeTextBlocks() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"status":"ok"}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(url = gateway.url("/").toString(), username = "mgy", password = "token")
+            MgyApi(server).sendMessage(
+                cascadeId = "cascade-1",
+                text = "",
+                quotes = listOf(OpenCodeQuote(text = "the quoted words", comment = "my comment")),
+            )
+            val body = gateway.takeRequest().body.readUtf8()
+            assertTrue(
+                body,
+                body.contains(
+                    """"textBlock":{"content":"the quoted words","identifier":{"label":"Quote"}}""",
+                ),
+            )
+            assertTrue(body, body.contains(""""text":"my comment\n\n""""))
         } finally {
             gateway.shutdown()
         }

@@ -604,6 +604,13 @@ private fun SessionFeature.refreshResponse(
         }
     }
     s = s.updateObservedSession(observed)
+    // Background shells start and end between transcript reads; the capsule follows the run.
+    val shells = if (openCodeClient.listsRunningShells && (s.isRunning || s.shells.isNotEmpty())) {
+        refreshShells(s)
+    } else {
+        Reduced(s)
+    }
+    s = shells.state
     return Reduced(
         s,
         Effect.merge(
@@ -611,6 +618,7 @@ private fun SessionFeature.refreshResponse(
             Effect.send(Action.AcceptedTranscriptUpdated(sessionID = sessionID, items = s.cacheableItems)),
             acknowledgeViewed(refresh.observed, s),
             followup,
+            shells.effect,
             if (!s.hasRenderedFirstContentFrame && s.items.isEmpty()) Effect.send(Action.FirstContentFrameRendered) else Effect.none(),
         ),
     )

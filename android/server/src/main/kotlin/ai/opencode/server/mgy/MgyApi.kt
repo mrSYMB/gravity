@@ -417,6 +417,22 @@ internal class MgyApi(private val server: OpenCodeServer) {
         post<JsonObject>("/gateway/subagent/stop", buildJsonObject { put("conversationId", conversationID) }.toString())
     }
 
+    suspend fun backgroundTasks(): MgyBackgroundTasksResponse = get("/gateway/tasks/background")
+
+    suspend fun backgroundTaskLog(conversationID: String, taskID: String, maxBytes: Int): MgyBackgroundTaskLog =
+        post("/gateway/tasks/background/log", buildJsonObject {
+            put("conversationId", conversationID)
+            put("taskId", taskID)
+            put("maxBytes", maxBytes)
+        }.toString())
+
+    suspend fun stopBackgroundTask(cascadeID: String, taskID: String) {
+        post<JsonObject>("/gateway/cascade/task/stop", buildJsonObject {
+            put("cascadeId", cascadeID)
+            put("taskId", taskID)
+        }.toString())
+    }
+
     suspend fun cancel(cascadeId: String) {
         execute(
             request(

@@ -188,6 +188,8 @@ data class OpenCodeClient(
     val notifyPluginStatus: suspend (server: OpenCodeServer) -> OpenCodeNotifyPluginStatus,
     /** Location-scoped: pass only the open session's directory. */
     val runningShells: suspend (server: OpenCodeServer, directory: String) -> List<OpenCodeShell>,
+    /** Lists shells on demand instead of streaming shell events, so the session re-lists them as it polls. */
+    val listsRunningShells: Boolean = false,
     /** The session's running background jobs, its descendants' included (`GET /api/experimental/job`). */
     val runningJobs: suspend (server: OpenCodeServer, sessionID: String) -> List<OpenCodeJob>,
     /** Cancels a running job and the work it started; one already finished is a no-op. */
@@ -410,7 +412,7 @@ data class OpenCodeClient(
                     cancelForm = { _, _, _, _ -> unimplemented("cancelForm") },
                     getSession = { _, _ -> unimplemented("getSession") },
                     notifyPluginStatus = { unimplemented("notifyPluginStatus") },
-                    runningShells = { _, _ -> unimplemented("runningShells") },
+                    runningShells = { _, _ -> emptyList() },
                     runningJobs = { _, _ -> emptyList() },
                     cancelJob = { _, _ -> },
                     shell = { _, _, _ -> unimplemented("shell") },

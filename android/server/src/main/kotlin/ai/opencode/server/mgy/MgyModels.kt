@@ -431,3 +431,34 @@ data class MgyEventFrame(
     val desktop: String? = null,
     val unchanged: Boolean = false,
 )
+
+/** `GET /gateway/tasks/background`: running commands across every conversation. */
+@Serializable
+data class MgyBackgroundTasksResponse(
+    val tasks: List<MgyBackgroundTask> = emptyList(),
+)
+
+@Serializable
+data class MgyBackgroundTask(
+    val conversationId: String = "",
+    val conversationTitle: String? = null,
+    val workspaceName: String? = null,
+    val taskId: String = "",
+    val stepIndex: Int = 0,
+    val toolName: String? = null,
+    val toolSummary: String? = null,
+    val commandLine: String? = null,
+    val startTime: String? = null,
+    val logUri: String? = null,
+    val isDaemon: Boolean = false,
+)
+
+/** `POST /gateway/tasks/background/log`: the newest bytes of a running task's capture. */
+@Serializable
+data class MgyBackgroundTaskLog(
+    val taskId: String = "",
+    val logUri: String = "",
+    val content: String = "",
+    val truncated: Boolean = false,
+    val sizeBytes: Long = 0L,
+)

@@ -605,6 +605,48 @@ class MgyApiTest {
         } finally { gateway.shutdown() }
     }
 
+    @Test fun backgroundTasksMapToShellsAndTheirOutputStaysOnAbsoluteCursors() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"tasks":[
+          {"conversationId":"cascade-1","taskId":"cascade-1/task-7470","stepIndex":7470,
+           "toolName":"run_command","commandLine":"python analyze.py","startTime":"2026-12-06T12:00:00Z",
+           "logUri":"file:///C:/work/.system_generated/tasks/7470.log"}
+        ]}"""))
+        gateway.enqueue(MockResponse().setBody("""{"taskId":"cascade-1/task-7470","content":"0123456789","truncated":true,"sizeBytes":100}"""))
+        gateway.enqueue(MockResponse().setBody("""{"success":true}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "unused", "token")
+            val client = MgyOpenCodeClient.liveValue
+            val shell = client.runningShells(server, "C:\\work").single()
+            assertEquals("gravity:cascade-1:cascade-1/task-7470", shell.id)
+            assertEquals("cascade-1", shell.sessionID)
+            assertEquals("python analyze.py", shell.command)
+            assertEquals(ai.opencode.server.model.OpenCodeShell.Status.Running, shell.status)
+            assertEquals(java.time.Instant.parse("2026-12-06T12:00:00Z"), shell.startedAt)
+            assertEquals("/gateway/tasks/background", gateway.takeRequest().path)
+
+            val page = client.shellOutput(server, "C:\\work", shell.id, 95, 64)
+            assertEquals("56789", page.output)
+            assertEquals(100, page.cursor)
+            assertEquals(100, page.size)
+            val log = gateway.takeRequest()
+            assertEquals("/gateway/tasks/background/log", log.path)
+            assertTrue(log.body.readUtf8().contains("\"taskId\":\"cascade-1/task-7470\""))
+
+            val probe = MgyMapping.shellOutputPage(MgyBackgroundTaskLog(content = "0123456789", sizeBytes = 100), Int.MAX_VALUE, 1)
+            assertEquals("", probe.output)
+            assertEquals(100, probe.cursor)
+
+            client.stopShell(server, "C:\\work", shell.id)
+            val stop = gateway.takeRequest()
+            assertEquals("/gateway/cascade/task/stop", stop.path)
+            val body = kotlinx.serialization.json.Json.parseToJsonElement(stop.body.readUtf8()).jsonObject
+            assertEquals("cascade-1", body["cascadeId"]?.jsonPrimitive?.content)
+            assertEquals("cascade-1/task-7470", body["taskId"]?.jsonPrimitive?.content)
+        } finally { gateway.shutdown() }
+    }
+
     @Test fun cancelledGatewayReadDoesNotWaitForTheSocketTimeout() = runBlocking {
         val gateway = MockWebServer()
         gateway.enqueue(MockResponse().setBody("""{"status":"connected"}""").setBodyDelay(5, java.util.concurrent.TimeUnit.SECONDS))

@@ -271,10 +271,34 @@ internal object MgyOpenCodeClient {
             if (sessionID == jobID || sessionID.isBlank()) throw OpenCodeClientError("Unknown Gravity background task")
             api(server).stopSubagent(sessionID)
         },
-        runningShells = { _, _ -> emptyList() },
-        shell = { _, _, _ -> throw OpenCodeClientError("Shells are not mapped yet") },
-        shellOutput = { _, _, _, _, _ -> throw OpenCodeClientError("Shells are not mapped yet") },
-        stopShell = { _, _, _ -> },
+        runningShells = { server, _ ->
+            api(server).backgroundTasks().tasks.map(MgyMapping::shell)
+        },
+        listsRunningShells = true,
+        shell = { server, _, shellID ->
+            val (sessionID, taskID) = MgyMapping.shellRef(shellID)
+                ?: throw OpenCodeClientError("Unknown Gravity shell", statusCode = 404)
+            val task = api(server).backgroundTasks().tasks.firstOrNull {
+                it.conversationId == sessionID && (it.taskId == taskID || it.taskId.endsWith("/$taskID"))
+            } ?: throw OpenCodeClientError("Shell not found", statusCode = 404)
+            MgyMapping.shell(task)
+        },
+        shellOutput = { server, _, shellID, cursor, limit ->
+            val (sessionID, taskID) = MgyMapping.shellRef(shellID)
+                ?: throw OpenCodeClientError("Unknown Gravity shell", statusCode = 404)
+            // The glyph probe asks for the capture's size only; don't read a full tail for it.
+            val maxBytes = if (cursor == Int.MAX_VALUE) 1 else SHELL_LOG_TAIL_BYTES
+            MgyMapping.shellOutputPage(
+                api(server).backgroundTaskLog(sessionID, taskID, maxBytes = maxBytes),
+                cursor,
+                limit,
+            )
+        },
+        stopShell = { server, _, shellID ->
+            val (sessionID, taskID) = MgyMapping.shellRef(shellID)
+                ?: throw OpenCodeClientError("Unknown Gravity shell", statusCode = 404)
+            api(server).stopBackgroundTask(sessionID, taskID)
+        },
         moveToBackground = { _, _ -> },
         viewSession = { server, sessionID, _ ->
             api(server).updateAnnotations(sessionID, buildJsonObject {
@@ -626,5 +650,6 @@ internal object MgyOpenCodeClient {
         api(server).trajectories().trajectorySummaries[sessionID]?.let(MgyMapping::isRunning) ?: false
 
     private const val DELIVERY_NEXT_INVOCATION = 1
+    private const val SHELL_LOG_TAIL_BYTES = 64 * 1024
     private const val EVENT_REFRESH_INTERVAL_MILLIS = 800L
 }

@@ -477,6 +477,55 @@ internal object MgyMapping {
         }
     }
 
+    /** A gateway background task as the shell UI sees it; its id carries the conversation for later reads. */
+    fun shell(task: MgyBackgroundTask): OpenCodeShell {
+        val taskID = task.taskId.ifBlank { "task-${task.stepIndex}" }
+        return OpenCodeShell(
+            id = shellID(task.conversationId, taskID),
+            command = task.commandLine?.takeIf { it.isNotBlank() }
+                ?: task.toolSummary?.takeIf { it.isNotBlank() }
+                ?: task.toolName.orEmpty(),
+            sessionID = task.conversationId.takeIf { it.isNotBlank() },
+            isListed = true,
+            status = OpenCodeShell.Status.Running,
+            startedAt = parseInstant(task.startTime),
+        )
+    }
+
+    fun shellID(sessionID: String, taskID: String): String = "gravity:$sessionID:$taskID"
+
+    fun shellRef(id: String): Pair<String, String>? {
+        if (!id.startsWith("gravity:")) return null
+        val rest = id.removePrefix("gravity:")
+        val separator = rest.indexOf(':')
+        if (separator <= 0 || separator == rest.lastIndex) return null
+        return rest.substring(0, separator) to rest.substring(separator + 1)
+    }
+
+    /**
+     * Maps the gateway's newest-bytes log read onto absolute cursors. A cursor older than the
+     * returned tail jumps to its first byte; the bytes in between are already gone.
+     */
+    fun shellOutputPage(log: MgyBackgroundTaskLog, cursor: Int, limit: Int): OpenCodeShellOutputPage {
+        val size = log.sizeBytes.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+        if (limit <= 0 || cursor >= size) return OpenCodeShellOutputPage("", size, size)
+        val content = log.content.encodeToByteArray()
+        val start = (size - content.size).coerceAtLeast(0)
+        val from = cursor.coerceAtLeast(start)
+        if (from >= size) return OpenCodeShellOutputPage("", size, size)
+        val offset = from - start
+        var take = minOf(limit, content.size - offset)
+        if (take <= 0) return OpenCodeShellOutputPage("", from, size)
+        // Never split a UTF-8 character between pages.
+        while (take > 0 && offset + take < content.size && (content[offset + take].toInt() and 0xC0) == 0x80) take--
+        if (take <= 0) return OpenCodeShellOutputPage("", from, size)
+        return OpenCodeShellOutputPage(
+            content.copyOfRange(offset, offset + take).decodeToString(),
+            from + take,
+            size,
+        )
+    }
+
     fun skills(response: MgySkillsResponse): List<OpenCodeAutocompleteSkill> = response.skills
         .filter { it.path.isNotBlank() && it.name.isNotBlank() }
         .map { OpenCodeAutocompleteSkill(it.path, it.name, it.description) }

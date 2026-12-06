@@ -143,8 +143,9 @@ func (p *Proxy) handleCascadeMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Fetch or use cached trajectory
-	rawResp, err := p.fetchUpstreamTrajectory(cascadeID, port, token)
+	// An explicit transcript read must see the latest steps: completed cascades may otherwise
+	// sit in the 60s cache while the desktop or another client has already moved on.
+	rawResp, err := p.fetchUpstreamTrajectoryWithMaxAgeContext(r.Context(), cascadeID, port, token, time.Second)
 	if err != nil {
 		errBytes, _ := json.Marshal(map[string]string{"error": err.Error()})
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")

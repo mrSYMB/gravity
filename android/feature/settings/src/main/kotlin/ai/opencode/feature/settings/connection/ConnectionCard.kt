@@ -490,11 +490,9 @@ private fun rememberSettledSpokenWord(word: String): String {
     return settled
 }
 
-/** The label and trace share the same measured connection state colours. */
+/** The label stays muted; only the trace carries the measured connection state's colour. */
 @Composable
-private fun ConnectionStatusPresentation.foreground(): Color =
-    ConnectionTraceTint.colors(status, OpenCodeTheme.colors.isDark, OpenCodeTheme.colors.highContrast)?.first
-        ?.let { Color(it.r, it.g, it.b, it.a) } ?: OpenCodeTheme.colors.secondaryText
+private fun ConnectionStatusPresentation.foreground(): Color = OpenCodeTheme.colors.secondaryText
 
 /** The round trip rolls on the layout role. */
 private val millisecondsRoll = RollingNumberStyle(duration = MotionTunables.layoutSpring.duration.value, bounce = 0.0)

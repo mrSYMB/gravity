@@ -5,23 +5,31 @@ Renaming the product does not transfer authorship of its upstream code.
 
 - gateway/ derives from GHSaiMo/antigravity-mobile. Its MIT license and original
   copyright notice are retained in gateway/LICENSE and licenses/Gateway-MIT.txt.
-- android/ derives from anomalyco/opencode-android v0.8.15. The inspected source
-  tree contains no project-wide LICENSE; GitHub license metadata is null and its
-  v0.8.15 /license endpoint returned 404 on 2026-11-30. The MIT license of other
-  OpenCode repositories does not establish the license of this separate project.
-  Do not assume permission for redistribution or relicense this component as MIT.
+- android/ derives from anomalyco/opencode-android. The upstream repository added an
+  MIT LICENSE on 2026-12-02 (commit 895c6ddd77afbf5b189229dc5b8e4ec9e16fdd77,
+  Copyright (c) 2026 Anomaly). The MIT text is retained at android/LICENSE,
+  licenses/Android-MIT.txt and in the app's assets/licenses/OpenCode-Android-MIT.txt.
+  Gravity's snapshot is v0.8.15 (a99673e4), taken on 2026-11-30 before the license
+  file existed; a public source release should refresh to a licensed upstream commit
+  or obtain written confirmation from the copyright holder.
 - Inter and OpenMono use their bundled OFL licenses; mermaid/other dependency
   notices remain in the Android source and shipped application.
-- Existing Antigravity-derived icon artwork remains a separate attribution/rights
-  question before wider distribution; no trademark rights are claimed here.
+- The MIT licenses cover code, not trademarks or artwork. Existing Antigravity-derived
+  launcher/file artwork remains a separate attribution/rights question before wider
+  distribution; no trademark rights are claimed here. The product name Gravity and
+  descriptive "based on OpenCode Android / Multigravity" references are not an
+  official endorsement by Google, Anomaly or the Multigravity authors.
+- Connecting to a locally installed Antigravity desktop is also subject to Google's
+  Antigravity terms; the upstream MIT licenses do not grant rights to that service.
 
-The prepared bundle is local only. Before publishing APK/source to any audience,
-clarify the Android source license or obtain the relevant permission. GitHub's
-permission to view/fork public repositories is narrower than a general software
-redistribution license.
+The prepared bundle is local/private only. Before publishing APK/source to a public
+audience, replace or clear the Antigravity-derived artwork, review the Antigravity
+terms, and refresh the Android snapshot to a licensed commit (or obtain permission).
 
-Primary references (checked 2026-11-30):
+Primary references (checked 2026-12-06):
 https://github.com/GHSaiMo/antigravity-mobile/blob/main/LICENSE
+https://github.com/anomalyco/opencode-android/blob/dev/LICENSE
+https://github.com/anomalyco/opencode-android/commit/895c6ddd77afbf5b189229dc5b8e4ec9e16fdd77
 https://github.com/anomalyco/opencode-android/tree/v0.8.15
 https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository
 https://docs.github.com/en/site-policy/github-terms/github-terms-of-service

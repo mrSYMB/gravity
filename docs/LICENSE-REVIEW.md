@@ -1,24 +1,25 @@
-# Проверка лицензий — 30 ноября 2026
+# Проверка лицензий — 6 декабря 2026
 
 | Компонент | Установленный факт | Решение для подготовки |
 | --- | --- | --- |
 | GHSaiMo/antigravity-mobile | MIT, исходное уведомление Copyright 2026 Antigravity Mobile Contributors | Собственный форк возможен с сохранением лицензии и copyright |
-| anomalyco/opencode-android v0.8.15 | В Git tree нет общего LICENSE; README лицензию не объявляет; GitHub license=null и /license?ref=v0.8.15 возвращает 404 | Не переносить MIT из anomalyco/opencode и не утверждать разрешение на распространение этой Android-базы |
+| anomalyco/opencode-android | 2 декабря 2026 добавлен MIT LICENSE (коммит `895c6dd`, Copyright (c) 2026 Anomaly); README объявляет MIT | Код Android-базы можно распространять по MIT с сохранением уведомления. Наш снимок `v0.8.15` (`a99673e4`) сделан 30 ноября, до появления LICENSE; для публичного релиза обновить снимок до лицензированного коммита или получить письменное подтверждение |
 | Inter/OpenMono | OFL-файлы в исходниках и приложении | Уведомления сохранены |
-| Иконка на основе Antigravity | Существующее выбранное пользователем изображение, отдельное разрешение на artwork не установлено | Не считать переименование передачей прав на чужую символику |
+| Иконка и файловый арт Antigravity | Производные изображения, отдельное разрешение на artwork не установлено | MIT не покрывает товарные знаки и арт. Для публичного релиза заменить арт или получить разрешение; приватный релиз — с явной оговоркой |
+| Названия Antigravity / OpenCode / Multigravity | Товарные знаки и названия проектов | Не использовать как название продукта и не заявлять официальную связь; допустимы описательные ссылки «based on / неофициальный клиент» |
+| Antigravity desktop / language server | Проприетарный сервис Google; gateway только подключается локально | Перед публичным релизом проверить Terms of Service Antigravity; MIT шлюза не даёт прав на сам сервис |
 
-Форк публичного репозитория на GitHub разрешён функциональностью сервиса, но он
-остаётся публичным. Это не универсальное разрешение на распространение APK и
-модификаций вне этих условий. Для приватного репозитория — отдельный import, после
-уточнения условий Android-части. Подготовка сейчас только локальная, без публикации.
+Кодовая лицензия Android-базы больше не является блокером. Остаются брендинг,
+Antigravity-арт и условия использования самого Antigravity. Приватный релиз в
+`mrSYMB/gravity` допустим с сохранением MIT-уведомлений; публичный — после
+замены арта и обновления снимка до лицензированного коммита.
 
 Проверенные первичные источники:
 - https://github.com/GHSaiMo/antigravity-mobile/blob/main/LICENSE
+- https://github.com/anomalyco/opencode-android/blob/dev/LICENSE
+- https://github.com/anomalyco/opencode-android/commit/895c6ddd77afbf5b189229dc5b8e4ec9e16fdd77
 - https://github.com/anomalyco/opencode-android/tree/v0.8.15
 - https://api.github.com/repos/anomalyco/opencode-android/license?ref=v0.8.15
-- https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository
-- https://docs.github.com/en/pull-requests/reference/forks
-- https://docs.github.com/en/site-policy/github-terms/github-terms-of-service
 
 Не нужно писать авторам без отдельного поручения. На будущую публикацию сначала
 зафиксировать найденную лицензию/разрешение; приватность сама по себе не заменяет

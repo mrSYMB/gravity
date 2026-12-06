@@ -1,5 +1,30 @@
 # Проверка локального релизного комплекта
 
+## v0.9.1-gravity.3 — 6 декабря 2026
+
+- Android `0.9.1-gravity.9` / code48 собран `:app:assembleRelease` с приватным
+  ключом. Package `app.gravity.mobile`, label **Gravity**, сертификат
+  `2491ebd8…f30edb`; `apksigner verify` и `aapt dump badging` пройдены.
+- SHA-256 APK `D54F0311…49B5C8`; APK отправлен на телефон через Taildrop.
+- Gateway `1.3.3-gravity.2` пересобран из текущего исходника:
+  `go build -trimpath`, SHA-256 `9F5B67A6…2654B3`. Включает 1-секундный кэш
+  транскрипта и чтение цитат; версия поднята с `.1` до `.2`.
+- JVM: `MgyApiTest` (включая новый тест маппинга фоновых задач, курсоров вывода
+  и Stop) проходит; затронутый `SessionFeatureTestsRendering` проходит после
+  возврата прежней каденции опроса. Полный прогон модуля сессии: 871 тест,
+  5 падений среды/устаревших ожиданий (Robolectric native runtime/OOM и схема
+  pairing `opencode-ios` вместо `gravity`), не связанных с шеллами.
+- Лицензии: upstream `anomalyco/opencode-android` добавлен MIT 2 декабря 2026
+  (коммит `895c6dd`, Copyright © 2026 Anomaly). Текст MIT добавлен в
+  `android/LICENSE`, `licenses/Android-MIT.txt` и assets APK; `NOTICE.md` и
+  `upstreams.json` обновлены.
+- Tray `1.1.0` не менялся; SHA-256 прежний.
+
+Пределы: снимок Android `v0.8.15` сделан до появления MIT-файла; для публичного
+релиза нужно обновить снимок до лицензированного коммита или получить письменное
+разрешение. Иконка/арт Antigravity и названия брендов MIT не покрывает; публичная
+раздача требует замены арта и проверки Terms of Service Antigravity.
+
 ## v0.9.1-gravity.1 — 2 декабря 2026
 
 - Android `0.9.1-gravity.1` / code40 собран `:app:assembleRelease` с приватным

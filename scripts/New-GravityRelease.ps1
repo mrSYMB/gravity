@@ -29,7 +29,7 @@ Copy-Item -LiteralPath (Join-Path $root 'install.ps1') -Destination $bundle
 foreach ($script in @('Gravity.Install.psm1', 'Install-Local.ps1', 'Install-Tray.ps1', 'Remove-LegacyMgy.ps1', 'Complete-LegacyRemoval.ps1', 'Uninstall-Gravity.ps1')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $script) -Destination (Join-Path $bundle 'scripts')
 }
-foreach ($license in @('Gateway-MIT.txt', 'Inter-OFL.txt', 'OpenMono-OFL.txt')) {
+foreach ($license in @('Gateway-MIT.txt', 'Android-MIT.txt', 'Inter-OFL.txt', 'OpenMono-OFL.txt')) {
     Copy-Item -LiteralPath (Join-Path (Join-Path $root 'licenses') $license) -Destination (Join-Path $bundle 'licenses')
 }
 Copy-Item -LiteralPath (Join-Path $root 'docs\OFFLINE-INSTALL.md') -Destination (Join-Path $bundle 'README.md')
@@ -43,7 +43,7 @@ $manifest = [ordered]@{
     gatewayVersion = $release.gateway.version; androidVersion = $release.android.version
     androidPackage = $release.android.package; androidVersionCode = $release.android.versionCode
     androidCertificateSha256 = $release.android.certificateSha256
-    publicationStatus = 'local-only; Android upstream licensing unresolved'
+    publicationStatus = 'private personal build; Android code MIT; Antigravity artwork/trademark review pending'
     files = $files
 }
 $utf8 = New-Object Text.UTF8Encoding($false)

@@ -1,11 +1,12 @@
 {
-  "recorded": "2026-11-30",
+  "recorded": "2026-12-06",
   "android": {
     "repository": "https://github.com/anomalyco/opencode-android",
     "upstreamTag": "v0.8.15",
     "upstreamCommit": "a99673e4",
     "gravityCommit": "749c1c80cc1b716df55031bfc45dc274602ec503",
-    "license": "No project-wide license located at v0.8.15; do not assume MIT"
+    "license": "MIT added upstream on 2026-12-02 (commit 895c6ddd77afbf5b189229dc5b8e4ec9e16fdd77, Copyright (c) 2026 Anomaly); snapshot v0.8.15 predates the license file",
+    "licenseCommit": "895c6ddd77afbf5b189229dc5b8e4ec9e16fdd77"
   },
   "gateway": {
     "repository": "https://github.com/GHSaiMo/antigravity-mobile",

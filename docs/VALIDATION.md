@@ -1,5 +1,21 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.18 (57) — images/agent fix, 7 декабря 2026
+
+- Применён `gravity-images-and-agent-fix.patch` (коммит `dcf4946`):
+  дедуп inline media против resolved images, `preview=1` для полноразмерных
+  user-изображений, сохранение выбранного агента как default.
+- Исправлен регресс (`33edfcf`): `defaultAgentID` теперь пишется после
+  `pickingDraftAgent`, иначе draft сохранял лишний `draftModelPicks`.
+- `:server:testDebugUnitTest`: 412 тестов, 2 старых падения
+  (`opencode-ios` vs `gravity`, `/Users` vs `\Users`); новый `MgyApiTest`
+  на дедуп изображений прошёл.
+- `:feature:session:testDebugUnitTest`: 872 теста, 5 старых/env-падений;
+  `SessionFeatureTestsAgentSelection` после фикса зелёный.
+- APK `0.9.1-gravity.18` / code57 собран с прежним сертификатом; SHA-256
+  `44FF9AF0…D2C10`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feature/connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.17 (56) — Hero v3 + AVD splash, 7 декабря 2026
 
 - Применён `gravity-hero-v3-perf-and-splash.patch` (коммит `92a69e7`)

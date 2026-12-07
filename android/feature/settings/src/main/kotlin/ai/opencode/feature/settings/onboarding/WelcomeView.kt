@@ -167,7 +167,7 @@ fun WelcomeView(
                     ) {
                         GravityPrismGlyph(
                             modifier = Modifier.size(84.dp).welcomeEntrance(entrance, reduced, scale = 0.88f),
-                            isAnimated = progress != null,
+                            isAnimated = true,
                             isDark = OpenCodeTheme.colors.canvas.luminance() < 0.5f,
                         )
                         Copy(pairing, problem, reduced, Modifier.welcomeEntrance(entrance, reduced, dy = 10.dp))

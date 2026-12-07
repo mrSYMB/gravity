@@ -1,5 +1,13 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.12 (51) — Welcome animation, 7 декабря 2026
+
+- Prism на Welcome/Connecting анимируется сразу, без ожидания `progress`.
+  Системный splash остаётся статическим: в архиве глифов не было AVD, а
+  `windowSplashScreenAnimatedIcon` указывает на обычный PNG.
+- APK `0.9.1-gravity.12` / code51 собран с прежним сертификатом; SHA-256
+  `228A8F28…6CCCA6`; отправлен на Pixel 5.
+
 ## Android 0.9.1-gravity.11 (50) — UI-глифы, 7 декабря 2026
 
 - В `core/ui` добавлены `GravityWorkingGlyph` и `GravityPrismGlyph` на AGSL

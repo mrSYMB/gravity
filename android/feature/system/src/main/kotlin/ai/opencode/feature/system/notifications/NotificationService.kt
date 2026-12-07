@@ -48,7 +48,7 @@ object SessionPushNotifications {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         SystemNotificationChannels.ensure(context)
         val builder = NotificationCompat.Builder(context, SystemNotificationChannels.SESSIONS)
-            .setSmallIcon(R.drawable.ic_opencode_mark)
+            .setSmallIcon(R.drawable.ic_stat_gravity)
             .setContentTitle(shown.title)
             .setContentText(shown.body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(shown.body))

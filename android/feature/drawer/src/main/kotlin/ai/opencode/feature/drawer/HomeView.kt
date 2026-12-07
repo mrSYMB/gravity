@@ -4,7 +4,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import ai.opencode.feature.settings.onboarding.WelcomeView
 import ai.opencode.feature.settings.onboarding.WelcomeFeature
-import androidx.compose.ui.graphics.painter.Painter
 import ai.opencode.devtools.traces.TraceUploadsHost
 import ai.opencode.core.store.rememberScope
 import ai.opencode.core.dependencies.dependency
@@ -119,7 +118,6 @@ fun HomeView(
     store: StoreOf<HomeFeature.State, HomeFeature.Action>,
     modifier: Modifier = Modifier,
     initiallyOpenDrawer: Boolean = false,
-    welcomeMark: Painter? = null,
 ) {
     val view = rememberHomeViewState(store, initiallyOpenDrawer)
     val reducedMotion = rememberReduceMotion()
@@ -152,7 +150,7 @@ fun HomeView(
         }
     }
     HomeSettingsBack(store)
-    HomeWelcome(store, welcomeMark)
+    HomeWelcome(store)
     HomeFloatingCallWindow(store)
     HomeLifecycle(store, view)
     // Hosted on Home, so deletes from the session's own menu confirm too.
@@ -742,7 +740,7 @@ private fun HomeSettings(store: StoreOf<HomeFeature.State, HomeFeature.Action>) 
  * [mark] is the app mark, from `:app`'s resources.
  */
 @Composable
-private fun HomeWelcome(store: StoreOf<HomeFeature.State, HomeFeature.Action>, mark: Painter?) {
+private fun HomeWelcome(store: StoreOf<HomeFeature.State, HomeFeature.Action>) {
     val shown by store.observe { it.welcome != null }
     val dismiss = { store.send(HomeFeature.Action.Welcome(PresentationAction.Dismiss)) }
     val welcome = remember(store) {
@@ -754,7 +752,7 @@ private fun HomeWelcome(store: StoreOf<HomeFeature.State, HomeFeature.Action>, m
     }
     AnimatedVisibility(shown, enter = fadeIn(tween(WELCOME_FADE_MS)), exit = fadeOut(tween(WELCOME_FADE_MS))) {
         BackHandler(onBack = dismiss)
-        WelcomeView(welcome, progress = null, problem = null, mark = mark, onClose = dismiss)
+        WelcomeView(welcome, progress = null, problem = null, onClose = dismiss)
     }
 }
 

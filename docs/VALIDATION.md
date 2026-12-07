@@ -1,5 +1,18 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.11 (50) — UI-глифы, 7 декабря 2026
+
+- В `core/ui` добавлены `GravityWorkingGlyph` и `GravityPrismGlyph` на AGSL
+  `RuntimeShader`: Working-строка использует 20 dp, Welcome/Connecting — 84 dp.
+  Компоненты учитывают тему (передаём luminance фона), останавливаются вне
+  `RESUMED` и переключаются в статику при Reduce Motion.
+- Уведомления переведены с `ic_opencode_mark` на `ic_stat_gravity`; старые
+  `ic_opencode_mark.png` и `antigravity_mark.xml` удалены.
+- APK `0.9.1-gravity.11` / code50 собран `:app:assembleRelease` с прежним
+  сертификатом; `aapt`/`apksigner` пройдены. SHA-256 `CB2112E1…4A4CDA`;
+  APK отправлен на Pixel 5. Эмулятор на SwiftShader AGSL не отрисовывает,
+  поэтому визуальная проверка — на реальном устройстве.
+
 ## Android 0.9.1-gravity.10 (49) — иконки, 7 декабря 2026
 
 - Добавлен комплект оригинальных иконок Gravity: adaptive `mipmap-anydpi-v26`,
@@ -9,8 +22,8 @@
   сертификатом `2491ebd8…f30edb`; `aapt dump badging` показывает versionCode 49,
   `apksigner verify` пройден. APK установлен на эмулятор, Welcome-экран
   открывается; launcher-иконка заменена.
-- Старые `antigravity_foreground/mark/monochrome` удалены. В строке Working
-  остаётся маленький Antigravity-ribbon — заменить до публичного релиза.
+- Старые `antigravity_foreground/mark/monochrome` удалены. Working-ribbon
+  заменён на `GravityWorkingGlyph`, старый drawable удалён.
 
 ## v0.9.1-gravity.3 — 6 декабря 2026
 

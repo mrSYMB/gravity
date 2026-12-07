@@ -186,7 +186,7 @@ fun AppView(store: StoreOf<AppFeature.State, AppFeature.Action>) {
                 )
                 // The app's one media root (iOS `MediaPresenter` presents over the window): the
                 // transcript image viewer and file/diagram/pasted-text viewers cover the whole Home.
-                MediaView { HomeView(home, welcomeMark = painterResource(R.drawable.gravity_mark)) }
+                MediaView { HomeView(home) }
             } else if (showsWelcome) {
                 val welcome = store.rememberScope<AppFeature.State, AppFeature.Action, WelcomeFeature.State, WelcomeFeature.Action>(
                     state = { it.welcome },
@@ -194,7 +194,7 @@ fun AppView(store: StoreOf<AppFeature.State, AppFeature.Action>) {
                 )
                 val progress by store.observe { it.connectionProgressLabel }
                 val problem by store.observe { it.errorMessage }
-                WelcomeView(welcome, progress, problem, mark = painterResource(R.drawable.gravity_mark))
+                WelcomeView(welcome, progress, problem)
             } else {
                 ConnectionView(store)
             }

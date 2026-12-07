@@ -13,6 +13,7 @@ import ai.opencode.core.motion.rememberReduceMotion
 import ai.opencode.core.motion.transitionBlurEffect
 import ai.opencode.core.store.StoreOf
 import ai.opencode.core.store.observe
+import ai.opencode.core.ui.GravityWorkingGlyph
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.ProviderIcon
@@ -118,6 +119,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -883,56 +885,16 @@ fun WorkingIndicator(activity: WorkingActivity, modifier: Modifier = Modifier) {
         textStyle = style.copy(fontFeatureSettings = "tnum")
     }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AntigravityMark(Modifier.size(16.dp), animate = !reduceMotion)
+        GravityWorkingGlyph(
+            size = 20.dp,
+            isAnimated = true,
+            isDark = OpenCodeTheme.colors.canvas.luminance() < 0.5f,
+        )
         if (reduceMotion) {
             Text(text, style = textStyle, color = OpenCodeTheme.colors.secondaryText)
         } else {
             ShimmeringWorkingText(text, textStyle)
         }
-    }
-}
-
-/** The Antigravity ribbon mark, filled with a slow Google-colour sweep. */
-@Composable
-private fun AntigravityMark(modifier: Modifier = Modifier, animate: Boolean) {
-    val progress = if (animate) {
-        rememberInfiniteTransition(label = "antigravityMark").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(6_000, easing = LinearEasing), RepeatMode.Restart),
-            label = "antigravityMarkProgress",
-        )
-    } else {
-        remember { mutableStateOf(0.5f) }
-    }
-    // Google colours mixed a quarter toward white: present, but not a sticker.
-    val blue = Color(0xFF71A3F7)
-    val red = Color(0xFFEF7268)
-    val yellow = Color(0xFFFCCD44)
-    val green = Color(0xFF67BE7E)
-    Box(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
-        Image(
-            painterResource(R.drawable.antigravity_mark),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            colorFilter = ColorFilter.tint(Color.White),
-        )
-        Box(
-            Modifier
-                .matchParentSize()
-                .drawBehind {
-                    val width = size.width
-                    val x = -width + progress.value * 3f * width
-                    drawRect(
-                        brush = Brush.linearGradient(
-                            listOf(blue, red, yellow, green, blue),
-                            start = Offset(x, 0f),
-                            end = Offset(x + width * 1.4f, size.height),
-                        ),
-                        blendMode = BlendMode.SrcIn,
-                    )
-                },
-        )
     }
 }
 

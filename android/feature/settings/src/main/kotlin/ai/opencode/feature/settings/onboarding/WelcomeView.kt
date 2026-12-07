@@ -16,6 +16,7 @@ import ai.opencode.core.strings.localized
 import ai.opencode.core.store.observe
 import ai.opencode.core.tuning.TuningContext
 import ai.opencode.core.tuning.TuningContextEffect
+import ai.opencode.core.ui.GravityPrismGlyph
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeIconButton
 import ai.opencode.core.ui.OpenCodeIconButtonStyle
@@ -26,7 +27,6 @@ import ai.opencode.core.ui.SFSymbol
 import ai.opencode.core.ui.openCodeTapTarget
 import ai.opencode.feature.settings.R
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -66,7 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -105,7 +105,6 @@ fun WelcomeView(
     store: StoreOf<WelcomeFeature.State, WelcomeFeature.Action>,
     progress: String?,
     problem: String?,
-    mark: Painter?,
     onClose: () -> Unit = {},
 ) {
     val state by store.observe { it }
@@ -166,13 +165,11 @@ fun WelcomeView(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(if (accessibilitySize) 20.dp else 28.dp),
                     ) {
-                        if (mark != null) {
-                            Image(
-                                mark,
-                                contentDescription = null,
-                                modifier = Modifier.size(48.dp).welcomeEntrance(entrance, reduced, scale = 0.88f),
-                            )
-                        }
+                        GravityPrismGlyph(
+                            modifier = Modifier.size(84.dp).welcomeEntrance(entrance, reduced, scale = 0.88f),
+                            isAnimated = progress != null,
+                            isDark = OpenCodeTheme.colors.canvas.luminance() < 0.5f,
+                        )
                         Copy(pairing, problem, reduced, Modifier.welcomeEntrance(entrance, reduced, dy = 10.dp))
                         WelcomeScene(layout, pairing)
                     }

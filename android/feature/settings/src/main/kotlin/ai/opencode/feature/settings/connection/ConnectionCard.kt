@@ -2,7 +2,6 @@ package ai.opencode.feature.settings.connection
 
 import ai.opencode.core.motion.MotionTransition
 import ai.opencode.core.motion.MotionTunables
-import ai.opencode.core.ui.OpenCodeRadius
 import ai.opencode.core.ui.OpenCodeTextField
 import ai.opencode.core.ui.OpenCodeShape
 import ai.opencode.core.motion.rememberReduceMotion
@@ -65,6 +64,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -83,12 +84,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -101,29 +98,28 @@ import ai.opencode.core.ui.OpenCodeFonts
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import java.util.WeakHashMap
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 
 /** The HTTP status a refused sign-in comes back with. */
 const val credentialsRejectedStatus = 401
 
-/**
- * The card's geometry. On this branch the card takes the Settings groups' desktop card radius, so
- * it reads as one of them.
- */
+/** Geometry for the borderless Gravity Hero connection header. */
 private object ConnectionCardMetrics {
-    val cornerRadius = OpenCodeRadius.card
-    /** The scope box's inset from the card. */
-    val boxInset = 6.dp
-    /** The text column's inset from the box. */
-    val textInset = 12.dp
-    val scopeHeight = 96.dp
+    val waveHeight = 104.dp
+    val pillShape = RoundedCornerShape(999.dp)
+}
+
+@Composable
+private fun statusDotColor(status: ConnectionHealth.Status, isDark: Boolean): Color = when (status) {
+    ConnectionHealth.Status.connected -> if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    ConnectionHealth.Status.slow, ConnectionHealth.Status.unstable -> if (isDark) Color(0xFFF59E0B) else Color(0xFFD97706)
+    ConnectionHealth.Status.reconnecting, ConnectionHealth.Status.switching -> if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
+    ConnectionHealth.Status.offline, ConnectionHealth.Status.signInFailed -> if (isDark) Color(0xFFEF4444) else Color(0xFFDC2626)
 }
 
 /** The largest font scales (1.8× and 2×). */
@@ -203,14 +199,11 @@ private fun ConnectionCardContent(
     val presentation = ConnectionStatusPresentation(monitor.display)
     val action = CardAction.of(presentation.status)
     val reduceMotion = rememberReduceMotion()
-    // A ripple answers the press.
     val interaction = remember { MutableInteractionSource() }
-    val cardShape = RoundedCornerShape(ConnectionCardMetrics.cornerRadius)
-    val wellShape = RoundedCornerShape(ConnectionCardMetrics.cornerRadius - ConnectionCardMetrics.boxInset)
-    val wellFill = if (colors.isDark) Color.Black.copy(alpha = if (colors.highContrast) 0.5f else 0.32f) else colors.groupedCanvas
-    val wellEdge = (if (colors.isDark) Color.White else Color.Black).copy(alpha = if (colors.highContrast) 0.16f else 0.06f)
-// TalkBack re-reads the focused card whenever anything it speaks changes, so the card speaks the
-// status word, not the live milliseconds; the number stays on screen and on the Status row.
+    val stacked = isAccessibilitySize()
+
+    // TalkBack re-reads the focused control whenever anything it speaks changes, so it speaks the
+    // settled status word, not live milliseconds; the number stays visible on screen and on Status.
     val accessibilityValue = stringResource(
         R.string.settings_connection_card_value_description,
         rememberSettledSpokenWord(presentation.spokenWord),
@@ -219,79 +212,50 @@ private fun ConnectionCardContent(
     )
     val showServerLabel = stringResource(R.string.settings_connection_show_server_label)
 
-    // Where the inline action sits: reserved after the status, the real button drawn over the card
-    // (outside its click and its merged semantics).
-    var root by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    var slot by remember { mutableStateOf<Rect?>(null) }
-
-    Box(
-        modifier
-            .fillMaxWidth()
-            .onGloballyPositioned { root = it },
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(
-            Modifier
+        GravityConnectionWaveView(
+            monitor = monitor,
+            isHidden = false,
+            modifier = Modifier
                 .fillMaxWidth()
-                .clip(cardShape)
+                .height(ConnectionCardMetrics.waveHeight),
+        )
+
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .clip(ConnectionCardMetrics.pillShape)
                 .background(colors.groupedCard)
-                .border(1.dp, colors.border, cardShape)
+                .border(1.dp, colors.border, ConnectionCardMetrics.pillShape)
                 .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onOpen)
-                // Ahead of the clearing below, which would drop its marker.
                 .accessibilityFocusRequest(focusRequest)
                 .clearAndSetSemantics {
                     contentDescription = monitor.name
                     stateDescription = accessibilityValue
                     role = Role.Button
                     onClick(label = showServerLabel) { onOpen(); true }
-                },
+                }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
-            ConnectionScopeView(
-                monitor = monitor,
-                isHidden = false,
-                modifier = Modifier
-                    .padding(start = ConnectionCardMetrics.boxInset, end = ConnectionCardMetrics.boxInset, top = ConnectionCardMetrics.boxInset)
-                    .fillMaxWidth()
-                    .height(ConnectionCardMetrics.scopeHeight)
-                    .clip(wellShape)
-                    .background(wellFill)
-                    .border(0.5.dp, wellEdge, wellShape),
-            )
-            CardText(
+            HeroStatusPillContent(
                 monitor = monitor,
                 presentation = presentation,
-                action = action,
-                onSlot = { coordinates ->
-                    slot = root?.takeIf { it.isAttached && coordinates.isAttached }?.localBoundingBoxOf(coordinates)
-                },
-                modifier = Modifier.padding(
-                    start = ConnectionCardMetrics.boxInset + ConnectionCardMetrics.textInset,
-                    end = ConnectionCardMetrics.boxInset + ConnectionCardMetrics.textInset,
-                    top = 11.dp,
-                    bottom = 14.dp,
-                ),
+                stacked = stacked,
             )
         }
-        val anchor = slot
+
         AnimatedVisibility(
-            visible = action != null && anchor != null,
-            // The retry arrives on micro.
+            visible = action != null,
             enter = MotionTransition.micro(reduceMotion).enter,
             exit = MotionTransition.micro(reduceMotion).exit,
-            modifier = Modifier.matchParentSize().layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-                val center = anchor?.center
-                layout(constraints.maxWidth, constraints.maxHeight) {
-                    if (center != null) {
-                        placeable.place((center.x - placeable.width / 2f).roundToInt(), (center.y - placeable.height / 2f).roundToInt())
-                    }
-                }
-            },
         ) {
-            // The action that was showing stays while it leaves.
             val shown = remember { mutableStateOf(action) }
             if (action != null) shown.value = action
             shown.value?.let { current ->
-                // A ripple inside the capsule answers the press.
                 val actionInteraction = remember { MutableInteractionSource() }
                 RetryLabel(
                     title = current.title,
@@ -310,69 +274,47 @@ private fun ConnectionCardContent(
     }
 }
 
-/**
- * Name and status share the first line, the status trailing on the text column's edge (the box's
- * inset plus the trace's), the name truncating first. At accessibility sizes the status stacks
- * under it.
- */
 @Composable
-private fun CardText(
+private fun HeroStatusPillContent(
     monitor: ConnectionMonitor,
     presentation: ConnectionStatusPresentation,
-    action: CardAction?,
-    onSlot: (LayoutCoordinates) -> Unit,
-    modifier: Modifier = Modifier,
+    stacked: Boolean,
 ) {
-    val stacked = isAccessibilitySize()
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        val name = @Composable { nameModifier: Modifier ->
-            Text(
-                monitor.name,
-                style = OpenCodeTextStyles.headline,
-                color = OpenCodeTheme.colors.text,
-                maxLines = if (stacked) 3 else 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = nameModifier,
-            )
-        }
-        val label = @Composable {
-            ConnectionStatusLabel(presentation, ConnectionStatusPresentation.Style.current, action, onSlot)
-        }
-        if (stacked) {
-            name(Modifier)
-            label()
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                name(Modifier.weight(1f))
-                label()
-            }
-        }
-        CardAddress(monitor, stacked)
-    }
-}
-
-@Composable
-private fun CardAddress(monitor: ConnectionMonitor, stacked: Boolean) {
-    val color = OpenCodeTheme.colors.tertiaryText
-    val mono = OpenCodeTextStyles.caption1.copy(fontFamily = OpenCodeFonts.monospace)
+    val colors = OpenCodeTheme.colors
+    val dotColor = statusDotColor(presentation.status, colors.isDark)
+    val subheadline = OpenCodeTextStyles.subheadline
     val caption = OpenCodeTextStyles.caption1
+
     if (stacked) {
-        Column(Modifier.padding(top = 1.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(monitor.server.host, style = mono, color = color, maxLines = 2, overflow = TextOverflow.MiddleEllipsis)
-            Text(monitor.route.title, style = caption, color = color, maxLines = 1)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
+                Text(
+                    monitor.name,
+                    style = subheadline.copy(fontWeight = FontWeight.Medium),
+                    color = colors.text,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(monitor.route.title, style = caption, color = colors.tertiaryText, maxLines = 1)
+            ConnectionStatusLabel(presentation, ConnectionStatusPresentation.Style.current)
         }
     } else {
-        Row(Modifier.padding(top = 1.dp), verticalAlignment = Alignment.Bottom) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
             Text(
-                monitor.server.host,
-                style = mono,
-                color = color,
+                monitor.name,
+                style = subheadline.copy(fontWeight = FontWeight.Medium),
+                color = colors.text,
                 maxLines = 1,
-                overflow = TextOverflow.MiddleEllipsis,
-                modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
-            Text(" · ", style = caption, color = color, modifier = Modifier.alignByBaseline())
-            Text(monitor.route.title, style = caption, color = color, maxLines = 1, modifier = Modifier.alignByBaseline())
+            Text("·", style = caption, color = colors.tertiaryText)
+            Text(monitor.route.title, style = caption, color = colors.tertiaryText, maxLines = 1)
+            Text("·", style = caption, color = colors.tertiaryText)
+            ConnectionStatusLabel(presentation, ConnectionStatusPresentation.Style.current)
         }
     }
 }
@@ -500,41 +442,24 @@ private val millisecondsRoll = RollingNumberStyle(duration = MotionTunables.layo
 /**
  * A measured line keeps its identity, so its glyph swaps and its digits roll in place. Any other
  * change replaces the whole line where it stands on the trailing edge, so the glyph never slides
- * across words; under reduce motion, a cross-fade. Followed by the reserved width of the inline
- * action.
+ * across words; under reduce motion, a cross-fade.
  */
 @Composable
 private fun ConnectionStatusLabel(
     presentation: ConnectionStatusPresentation,
     style: ConnectionStatusPresentation.Style,
-    action: CardAction?,
-    onSlot: (LayoutCoordinates) -> Unit,
 ) {
     val reduceMotion = rememberReduceMotion()
     val identity = if (presentation.milliseconds == null) presentation.word else "measured"
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AnimatedContent(
-            targetState = presentation,
-            contentKey = { if (it.milliseconds == null) it.word else "measured" },
-            // The status line swaps in place on the swap role.
-            transitionSpec = { MotionTransition.swap(reduceMotion).content },
-            contentAlignment = Alignment.CenterEnd,
-            label = "ConnectionStatus-$identity",
-        ) { shown ->
-            StatusLine(shown, style, reduceMotion)
-        }
-        if (action != null) {
-            // Reserves the action's width (1 dp tall) and reports where it is.
-            RetryLabel(
-                title = action.title,
-                modifier = Modifier
-                    .layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints.copy(minHeight = 0))
-                        layout(placeable.width, 1.dp.roundToPx()) {}
-                    }
-                    .onGloballyPositioned(onSlot),
-            )
-        }
+    AnimatedContent(
+        targetState = presentation,
+        contentKey = { if (it.milliseconds == null) it.word else "measured" },
+        // The status line swaps in place on the swap role.
+        transitionSpec = { MotionTransition.swap(reduceMotion).content },
+        contentAlignment = Alignment.CenterEnd,
+        label = "ConnectionStatus-$identity",
+    ) { shown ->
+        StatusLine(shown, style, reduceMotion)
     }
 }
 

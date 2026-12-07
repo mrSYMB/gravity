@@ -288,7 +288,7 @@ private fun SettingsRootPage(store: SettingsStore) {
             item(key = "connection", contentType = "connection") {
                 ConnectionCard(
                     store,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
                     onOpen = { returnFocus.opened(SettingsPage.Server) },
                     focusRequest = returnFocus.request(SettingsPage.Server),
                 )

@@ -229,7 +229,7 @@ internal object MgyMapping {
             when (message.type) {
                 "user" -> {
                     val messageID = message.clientMessageId ?: message.id
-                    val images = message.media.mapIndexed { offset, raw ->
+                    val inlineImages = message.media.mapIndexed { offset, raw ->
                         val encoded = if (raw.startsWith("data:")) raw.substringAfter(',') else raw
                         val bytes = runCatching { java.util.Base64.getDecoder().decode(encoded) }.getOrNull()
                         OpenCodeImageAttachment(
@@ -237,7 +237,15 @@ internal object MgyMapping {
                             data = bytes ?: ByteArray(0),
                             isUnavailable = bytes == null,
                         )
-                    } + message.resolvedImages
+                    }
+                    val images = if (message.resolvedImages.isNotEmpty()) {
+                        message.resolvedImages.mapIndexed { index, resolved ->
+                            if (!resolved.isUnavailable && resolved.data.isNotEmpty()) resolved
+                            else inlineImages.getOrNull(index)?.takeUnless { it.isUnavailable } ?: resolved
+                        } + inlineImages.drop(message.resolvedImages.size)
+                    } else {
+                        inlineImages
+                    }
                     if (images.isNotEmpty()) items += OpenCodeTranscriptItem.UserImages("$messageID-images", images)
                     val quotes = message.quotes.map { OpenCodeQuote(it.text) }
                     if (quotes.isNotEmpty()) {

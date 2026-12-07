@@ -253,7 +253,7 @@ internal class MgyApi(private val server: OpenCodeServer) {
             return bytes
         }
         val target = if (uri.startsWith("http://") || uri.startsWith("https://")) uri.toHttpUrl()
-            else (baseUrl + "/api/v1/files/raw?uri=" + URLEncoder.encode(MgyMapping.fileUriToPath(uri).orEmpty(), "UTF-8") + "&preview=thumb").toHttpUrl()
+            else (baseUrl + "/api/v1/files/raw?uri=" + URLEncoder.encode(MgyMapping.fileUriToPath(uri).orEmpty(), "UTF-8") + "&preview=1").toHttpUrl()
         val base = baseUrl.toHttpUrl()
         val builder = Request.Builder().url(target)
         if (target.scheme == base.scheme && target.host == base.host && target.port == base.port) {

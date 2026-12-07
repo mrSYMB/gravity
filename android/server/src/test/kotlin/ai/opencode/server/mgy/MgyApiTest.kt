@@ -349,6 +349,35 @@ class MgyApiTest {
     }
 
     @Test
+    fun deduplicatesInlineMediaWhenResolvedImagesArePresent() {
+        val resolved = ai.opencode.server.model.OpenCodeImageAttachment(
+            id = "client-id-image-0",
+            data = byteArrayOf(9, 8, 7),
+        )
+        val update = MgyStreamUpdate(messages = listOf(MgyMessage(
+            id = "server-id",
+            clientMessageId = "client-id",
+            type = "user",
+            media = listOf("AQID"),
+            resolvedImages = listOf(resolved),
+        )))
+        val images = MgyMapping.transcript(update).single() as ai.opencode.server.model.OpenCodeTranscriptItem.UserImages
+        assertEquals(1, images.images.size)
+        assertTrue(images.images.single().data.contentEquals(byteArrayOf(9, 8, 7)))
+
+        val fallbackUpdate = MgyStreamUpdate(messages = listOf(MgyMessage(
+            id = "server-id",
+            clientMessageId = "client-id",
+            type = "user",
+            media = listOf("AQID"),
+            resolvedImages = listOf(ai.opencode.server.model.OpenCodeImageAttachment("client-id-image-0", isUnavailable = true)),
+        )))
+        val fallbackImages = MgyMapping.transcript(fallbackUpdate).single() as ai.opencode.server.model.OpenCodeTranscriptItem.UserImages
+        assertEquals(1, fallbackImages.images.size)
+        assertTrue(fallbackImages.images.single().data.contentEquals(byteArrayOf(1, 2, 3)))
+    }
+
+    @Test
     fun sendsTheExactPermissionOptionAndScope() = runBlocking {
         val gateway = MockWebServer()
         gateway.enqueue(MockResponse().setBody("""{"pendingInteraction":{"trajectoryId":"t","stepIndex":4,"substepIndex":2,"type":"permission","target":"file.txt","options":[{"id":"allow_once","text":"Allow once","scope":1},{"id":"deny","text":"Deny","isDeny":true}]}}"""))

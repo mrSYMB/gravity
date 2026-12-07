@@ -417,6 +417,30 @@ class SessionFeatureTestsAgentSelection {
         h.skipInFlightEffects()
     }
 
+    /** Picking an agent in a draft or session persists it as the default for new drafts across restarts, falling back when unlisted on another server. */
+    @Test fun pickingAnAgentPersistsDefaultForNewDrafts() = sessionTest { h ->
+        val project = OpenCodeProject(id = "proj_1", name = "demo", directory = "/tmp/demo")
+        val draftStore = h.store(h.state { State.draft(server = testServer, draftProject = project, projects = listOf(project)) })
+        draftStore.send(Action.AgentsResponse(Result.success(agents))) { it.withPrimaryAgents(agents).listed() }
+        draftStore.send(Action.AgentPicked("plan")) { it.withDraftAgent("plan") }
+        assertEquals("plan", draftStore.state.defaultAgentID)
+
+        val restartedDraft = h.state { State.draft(server = testServer, draftProject = project, projects = listOf(project)) }
+            .withPrimaryAgents(agents)
+        assertEquals("plan", restartedDraft.currentAgentID)
+        assertEquals("plan", restartedDraft.sendAgent)
+
+        val otherServerAgents = listOf(OpenCodeAutocompleteAgent(id = "antigravity", name = "Antigravity", mode = "primary"))
+        val otherServerDraft = h.state { State.draft(server = testServer, draftProject = project, projects = listOf(project)) }
+            .withPrimaryAgents(otherServerAgents)
+        assertEquals("antigravity", otherServerDraft.currentAgentID)
+        assertNull(otherServerDraft.sendAgent)
+
+        val sessionStore = h.agentStore(h.makeState(session = agentSession("plan")), calls = LockIsolated(emptyList()))
+        sessionStore.send(Action.AgentPicked("build"))
+        assertEquals("build", sessionStore.state.defaultAgentID)
+    }
+
     private val zen = OpenCodeModel(modelID = "big-pickle", providerID = "opencode", name = "Big Pickle")
     private val flash = OpenCodeModel(modelID = "flash", providerID = "opencode", name = "Flash", variants = listOf("high", "max"))
     private val opus = OpenCodeModel(modelID = "opus", providerID = "opencode", name = "Opus")

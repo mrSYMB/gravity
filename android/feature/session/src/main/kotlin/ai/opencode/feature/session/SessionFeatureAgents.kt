@@ -136,6 +136,7 @@ internal fun SessionFeature.reduceAgents(state: State, action: Action): Reduced<
             Reduced(state)
         } else {
             haptics.play(Haptic.selection)
+            state.agentSelection.defaultAgentID.set(id)
             val session = state.session
             if (session != null) {
                 state.agentSelection.sessionAgents.update { it + (session.id to id) }
@@ -227,6 +228,11 @@ fun State.agentApplied(agent: String, sessionID: String): State {
     return next
 }
 
+private val State.resolvedDefaultAgentID: String?
+    get() = defaultAgentID.ifEmpty { null }?.takeIf { id ->
+        primaryAgents.isEmpty() || primaryAgents.any { it.id == id }
+    }
+
 /**
  * The agent the composer shows: this session's pick, else the agent the server reports for it; a
  * draft's pick, else the Settings default.
@@ -235,7 +241,7 @@ val State.currentAgentID: String?
     get() {
         val session = session
         if (session != null) return sessionAgents[session.id] ?: session.agent ?: primaryAgents.firstOrNull()?.id
-        return draftAgent ?: defaultAgentID.ifEmpty { null } ?: primaryAgents.firstOrNull()?.id
+        return draftAgent ?: resolvedDefaultAgentID ?: primaryAgents.firstOrNull()?.id
     }
 
 val State.currentAgentName: String
@@ -292,7 +298,7 @@ private fun State.pickingDraftAgent(id: String): State {
 /** The agent a send applies first, or null when the session already has it. */
 val State.sendAgent: String?
     get() {
-        val session = session ?: return draftAgent ?: defaultAgentID.ifEmpty { null }
+        val session = session ?: return draftAgent ?: resolvedDefaultAgentID
         val picked = sessionAgents[session.id] ?: return null
         return if (picked != session.agent) picked else null
     }

@@ -63,15 +63,22 @@ float3 prismPalette(float t, bool dark) {
   return mix(c2, c3, smooth01(0.68, 1.0, u));
 }
 
-// Distance from normalized grid cell (nx, ny) to Gaussian Prism Wave curve
-float waveDistance(float nx, float ny) {
+// Crest of the traveling Prism Wave: a Gaussian peak with a sine ripple driven by phase.
+float waveCrest(float nx, float phase) {
+  float peak = 0.30 - 0.72 * exp(-pow(nx / 0.45, 2.0));
+  float ripple = 0.24 * sin(4.6 * nx + phase * 6.2831853) * exp(-pow(nx / 0.95, 2.0));
+  return peak + ripple;
+}
+
+// Distance from normalized grid cell (nx, ny) to the moving Prism Wave curve
+float waveDistance(float nx, float ny, float phase) {
   float minD2 = 1e6;
-  const int SAMPLES = 18;
+  const int SAMPLES = 22;
   float prevX = -1.0;
-  float prevY = 0.30 - 0.78 * exp(-pow(prevX / 0.42, 2.0));
+  float prevY = waveCrest(prevX, phase);
   for (int i = 1; i <= SAMPLES; i++) {
     float curX = -1.0 + 2.0 * (float(i) / float(SAMPLES));
-    float curY = 0.30 - 0.78 * exp(-pow(curX / 0.42, 2.0));
+    float curY = waveCrest(curX, phase);
     float2 ba = float2(curX - prevX, curY - prevY);
     float2 pa = float2(nx - prevX, ny - prevY);
     float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
@@ -122,12 +129,12 @@ half4 main(float2 position) {
       float ny = (cy - (rows - 1.0) * 0.5) / max((rows - 1.0) * 0.5, 1.0);
       float nr = length(float2(nx * 0.88, ny * 0.92));
 
-      float dWave = waveDistance(nx, ny);
+      float dWave = waveDistance(nx, ny, phase);
       // Slightly broader stroke on compact grids so micro-glyph stays crisp
       float strokeW = cols <= 13.0 ? 0.21 : 0.14;
       float beam = exp(-pow(dWave / strokeW, 2.2));
 
-      float yCrest = 0.30 - 0.78 * exp(-pow(nx / 0.42, 2.0));
+      float yCrest = waveCrest(nx, phase);
       float below = ny - yCrest;
       float trail = below > 0.0 ? 0.30 * exp(-pow((below - 0.20) / 0.22, 2.0)) : 0.0;
 

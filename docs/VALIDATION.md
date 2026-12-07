@@ -1,5 +1,16 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.17 (56) — Hero v3 + AVD splash, 7 декабря 2026
+
+- Применён `gravity-hero-v3-perf-and-splash.patch` (коммит `92a69e7`)
+  через `git am -3`; конфликт в `themes.xml` разрешён в пользу нового AVD:
+  фон `#0B0C0F`, `@drawable/avd_gravity_splash`, длительность 550 мс.
+- Hero-шейдер переведён на zero-loop CPU-field, волна увеличена до 152 dp,
+  поправлена ширина pill.
+- APK `0.9.1-gravity.17` / code56 собран с прежним сертификатом; SHA-256
+  `AB952962…2C5856`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feature/connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.16 (55) — Hero wave fix, 7 декабря 2026
 
 - Применён `gravity-connection-hero-fix.patch` (коммит `d7e8fb8`):

@@ -1,5 +1,19 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.19 (58) — model variants + persistence, 7 декабря 2026
+
+- Применён `gravity-model-variants-and-persist.patch` (коммит `e388ab5`):
+  Gravity-модели группируются по effort, выбор модели сохраняется per-server
+  и per-session (`mgy-default-models.json`, `mgy-session-models.json`).
+- `:server:testDebugUnitTest`: 413 тестов, 2 старых падения
+  (`opencode-ios` vs `gravity`, `/Users` vs `\Users`); новые тесты моделей
+  прошли.
+- `:feature:session:testDebugUnitTest`: 872 теста, те же 5 старых/env-падений;
+  регрессов от патча нет.
+- APK `0.9.1-gravity.19` / code58 собран с прежним сертификатом; SHA-256
+  `B3783E9B…696BB1`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feature/connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.18 (57) — images/agent fix, 7 декабря 2026
 
 - Применён `gravity-images-and-agent-fix.patch` (коммит `dcf4946`):

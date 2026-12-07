@@ -136,13 +136,15 @@ internal fun SessionFeature.reduceAgents(state: State, action: Action): Reduced<
             Reduced(state)
         } else {
             haptics.play(Haptic.selection)
-            state.agentSelection.defaultAgentID.set(id)
             val session = state.session
             if (session != null) {
+                state.agentSelection.defaultAgentID.set(id)
                 state.agentSelection.sessionAgents.update { it + (session.id to id) }
                 Reduced(state)
             } else {
-                Reduced(state.pickingDraftAgent(id))
+                val next = state.pickingDraftAgent(id)
+                next.agentSelection.defaultAgentID.set(id)
+                Reduced(next)
             }
         }
     }

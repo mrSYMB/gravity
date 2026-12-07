@@ -191,8 +191,8 @@ float3 prismColor(float t, bool dark) {
 
 float evalCurveY(float nx, float time, float arch, float sine, float drop, float jitter) {
   float breath = 0.04 * sin(time * 1.4);
-  float nxArch = nx / 0.28;
-  float peakY = 0.42 - (1.10 * arch + breath * arch) * exp(-nxArch * nxArch);
+  float nxArch = nx / 0.24;
+  float peakY = 0.44 - (1.14 * arch + breath * arch) * exp(-nxArch * nxArch);
   float jit = jitter * (0.09 * sin(nx * 11.0 + time * 5.2) * cos(time * 2.7));
   float sineY = 0.06 + 0.34 * sin(nx * 5.2 - time * 2.2);
   float flatY = 0.56;
@@ -201,23 +201,29 @@ float evalCurveY(float nx, float time, float arch, float sine, float drop, float
   return clamp(y, -0.88, 0.88);
 }
 
-float curveDistance(float nx, float ny, float time, float arch, float sine, float drop, float jitter) {
+// Squared distance from grid cell (cx, cy) to the curve in isotropic cell units.
+float curveDistance2Cells(float cx, float cy, float cols, float rows, float time, float arch, float sine, float drop, float jitter) {
   float minD2 = 1e6;
-  const int SAMPLES = 24;
-  float prevX = -1.0;
-  float prevY = evalCurveY(prevX, time, arch, sine, drop, jitter);
+  const int SAMPLES = 32;
+  float halfC = max((cols - 1.0) * 0.5, 1.0);
+  float halfR = max((rows - 1.0) * 0.5, 1.0);
+  float maxC = max(cols - 1.0, 1.0);
+  float prevX = 0.0;
+  float prevY = halfR + evalCurveY(-1.0, time, arch, sine, drop, jitter) * (halfR * 0.86);
   for (int i = 1; i <= SAMPLES; i++) {
-    float curX = -1.0 + 2.0 * (float(i) / float(SAMPLES));
-    float curY = evalCurveY(curX, time, arch, sine, drop, jitter);
+    float frac = float(i) / float(SAMPLES);
+    float curX = maxC * frac;
+    float nx = (curX - halfC) / halfC;
+    float curY = halfR + evalCurveY(nx, time, arch, sine, drop, jitter) * (halfR * 0.86);
     float2 ba = float2(curX - prevX, curY - prevY);
-    float2 pa = float2(nx - prevX, ny - prevY);
+    float2 pa = float2(cx - prevX, cy - prevY);
     float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
     float2 diff = pa - ba * h;
     minD2 = min(minD2, dot(diff, diff));
     prevX = curX;
     prevY = curY;
   }
-  return sqrt(minD2);
+  return minD2;
 }
 
 half4 main(float2 position) {
@@ -268,12 +274,12 @@ half4 main(float2 position) {
       float ny = (cy - (rows - 1.0) * 0.5) / max((rows - 1.0) * 0.5, 1.0);
 
       // Seamless borderless dissolve into Settings background
-      float edgeMask = smooth01(1.03, 0.68, abs(nx)) * smooth01(1.04, 0.68, abs(ny));
+      float edgeMask = smooth01(1.03, 0.72, abs(nx)) * smooth01(1.06, 0.82, abs(ny));
       if (edgeMask <= 0.005) continue;
 
-      float dWave = curveDistance(nx, ny, time, arch, sine, drop, jitter);
-      float onBeam = exp(-(dWave * dWave) / 0.032);
-      float softGlow = 0.42 * exp(-dWave / 0.22);
+      float d2Cells = curveDistance2Cells(cx, cy, cols, rows, time, arch, sine, drop, jitter);
+      float onBeam = exp(-d2Cells / 0.28);
+      float softGlow = 0.34 * exp(-sqrt(d2Cells) / 0.72);
 
       // Brightness pulse along the curve
       float nearB = 0.72;

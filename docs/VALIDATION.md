@@ -1,5 +1,17 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.15 (54) — Hero connection card, 7 декабря 2026
+
+- Применён патч `gravity-connection-hero.patch` (коммит `b464ce9`):
+  Settings-карточка подключения стала borderless Hero-волной с четырьмя
+  состояниями (Connected / Slow·Unstable / Reconnecting·Switching / Offline).
+- `:feature:settings:testDebugUnitTest`: 102 теста, 2 падения не по патчу —
+  `VoiceServerPickerTests` (старое ожидание «OpenCode» vs «OpenCode Console»)
+  и `WhatsNewDotSymbolTests` (Robolectric native runtime).
+- APK `0.9.1-gravity.15` / code54 собран с прежним сертификатом; SHA-256
+  `47F6563F…DBE5C`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feature/connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.14 (53) — connection sine, 7 декабря 2026
 
 - Трейс в карточке подключения теперь рисует бегущую дот-синусоиду Gravity

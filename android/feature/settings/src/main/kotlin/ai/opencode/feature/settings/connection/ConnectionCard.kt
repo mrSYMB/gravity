@@ -110,7 +110,7 @@ const val credentialsRejectedStatus = 401
 
 /** Geometry for the borderless Gravity Hero connection header. */
 private object ConnectionCardMetrics {
-    val waveHeight = 104.dp
+    val waveHeight = 152.dp
     val pillShape = RoundedCornerShape(999.dp)
 }
 
@@ -227,7 +227,8 @@ private fun ConnectionCardContent(
 
         Box(
             modifier = Modifier
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 24.dp)
+                .fillMaxWidth()
                 .clip(ConnectionCardMetrics.pillShape)
                 .background(colors.groupedCard)
                 .border(1.dp, colors.border, ConnectionCardMetrics.pillShape)
@@ -239,7 +240,7 @@ private fun ConnectionCardContent(
                     role = Role.Button
                     onClick(label = showServerLabel) { onOpen(); true }
                 }
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 9.dp),
         ) {
             HeroStatusPillContent(
                 monitor = monitor,
@@ -301,19 +302,28 @@ private fun HeroStatusPillContent(
             ConnectionStatusLabel(presentation, ConnectionStatusPresentation.Style.current)
         }
     } else {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
-            Text(
-                monitor.name,
-                style = subheadline.copy(fontWeight = FontWeight.Medium),
-                color = colors.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Text("·", style = caption, color = colors.tertiaryText)
-            Text(monitor.route.title, style = caption, color = colors.tertiaryText, maxLines = 1)
-            Text("·", style = caption, color = colors.tertiaryText)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
+                Text(
+                    monitor.name,
+                    style = subheadline.copy(fontWeight = FontWeight.Medium),
+                    color = colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Text("·", style = caption, color = colors.tertiaryText)
+                Text(monitor.route.title, style = caption, color = colors.tertiaryText, maxLines = 1)
+            }
             ConnectionStatusLabel(presentation, ConnectionStatusPresentation.Style.current)
         }
     }

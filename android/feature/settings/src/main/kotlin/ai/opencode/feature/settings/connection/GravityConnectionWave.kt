@@ -2,7 +2,10 @@ package ai.opencode.feature.settings.connection
 
 import ai.opencode.core.motion.rememberReduceMotion
 import ai.opencode.core.ui.OpenCodeTheme
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.RuntimeShader
+import android.graphics.Shader
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,26 +16,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Gravity's borderless Hero connection wave for Settings (`ConnectionCard`).
  *
- * Unlike OpenCode's boxed EKG trace, this renders a borderless LED dot-matrix horizon whose
- * physical curve responds to link health:
- * - Connected: full levitating Prism Wave crest in Gravity's warm-to-cool spectrum with a slow
- *   traveling glow pulse.
- * - Slow / Unstable: peak sags under gravity with subtle latency jitter in warm amber-gold.
- * - Reconnecting / Switching: flattens into a searching pearly-white sine scanner.
- * - Offline / Sign-in failed: drops into a quiet muted coral-red baseline.
- *
- * Uses a single-pass analytical AGSL [RuntimeShader] (API 33+) with smooth edge falloff so it
- * dissolves cleanly into the Settings canvas. Stops ticking when hidden or paused; under Reduce
- * Motion draws a single settled frame for the current status.
+ * Uses the exact same high-performance architecture as [ConnectionScopeView]:
+ * - CPU evaluates the 1D curve and phosphor afterglow on a tiny `cols × rows` grid (~55 × 21)
+ *   and uploads it to a double-buffered `ARGB_8888` [Bitmap] (`FILTER_MODE_NEAREST`).
+ * - GPU runs a zero-loop AGSL [RuntimeShader] (1 texture lookup per pixel) for crisp anti-aliased
+ *   LED discs, analytical bloom, inverted Gravity spectrum, and borderless edge falloff.
  */
 @Composable
 fun GravityConnectionWaveView(
@@ -51,9 +56,14 @@ fun GravityConnectionWaveView(
     LaunchedEffect(isPaused, reduceMotion) {
         if (isPaused || reduceMotion) return@LaunchedEffect
         renderer.resetClock()
+        var last = 0L
         while (true) {
             withFrameNanos { now ->
-                frameNanos = now
+                // 60 fps cap without starving other UI work
+                if (now - last >= 14_000_000L) {
+                    last = now
+                    frameNanos = now
+                }
             }
         }
     }
@@ -61,7 +71,6 @@ fun GravityConnectionWaveView(
     Canvas(modifier) {
         val status = monitor.display.status
         if (!reduceMotion) {
-            // Read frameNanos inside draw scope so each vsync updates smoothly.
             frameNanos
         }
         renderer.isDark = isDark
@@ -72,15 +81,29 @@ fun GravityConnectionWaveView(
 }
 
 private class GravityConnectionWaveRenderer {
+    companion object {
+        const val FIELD_SCALE = 1.25f
+        private const val AFTERGLOW = 0.16f
+    }
+
     var isDark = true
     var isStill = false
     var highContrast = false
 
     private val shader = RuntimeShader(GRAVITY_CONNECTION_HERO_SHADER)
     private val brush = ShaderBrush(shader)
+    private var grid: DotScopeGrid? = null
+    private var fields: List<Pair<Bitmap, BitmapShader>> = emptyList()
+    private var frameIndex = 0
+    private var pixels = IntArray(0)
+    private var light = FloatArray(0)
+    private var inst = FloatArray(0)
+    private var ys = FloatArray(0)
+    private var colBright = FloatArray(0)
 
-    private var simTime = 0f
+    private var simTime = 1.6f
     private var lastNanos = -1L
+    private var freshSeed = true
 
     private var arch = 1f
     private var sine = 0f
@@ -93,14 +116,39 @@ private class GravityConnectionWaveRenderer {
 
     fun resetClock() {
         lastNanos = -1L
+        freshSeed = true
     }
 
-    fun draw(scope: androidx.compose.ui.graphics.drawscope.DrawScope, status: ConnectionHealth.Status) {
+    private fun prepareGrid(scope: DrawScope): DotScopeGrid? {
         val width = scope.size.width.toInt()
         val height = scope.size.height.toInt()
-        if (width < 1 || height < 1 || scope.density <= 0f) return
+        if (width < 1 || height < 1 || scope.density <= 0f) return null
+        val next = DotScopeGrid(width, height, scope.density, requestedPitch = 6.8f)
+        if (next != grid) {
+            grid = next
+            pixels = IntArray(next.count)
+            light = FloatArray(next.count)
+            inst = FloatArray(next.count)
+            ys = FloatArray(next.columns)
+            colBright = FloatArray(next.columns)
+            fields = List(2) {
+                val bitmap = Bitmap.createBitmap(next.columns, next.rows, Bitmap.Config.ARGB_8888)
+                bitmap to BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                    filterMode = BitmapShader.FILTER_MODE_NEAREST
+                }
+            }
+            frameIndex = 0
+            freshSeed = true
+        }
+        return grid
+    }
 
-        val grid = DotScopeGrid(width, height, scope.density, requestedPitch = 7.4f)
+    fun draw(scope: DrawScope, status: ConnectionHealth.Status) {
+        val grid = prepareGrid(scope) ?: return
+        if (fields.isEmpty()) return
+        val (bitmap, fieldShader) = fields[frameIndex]
+        frameIndex = (frameIndex + 1) % fields.size
+
         val nowNanos = System.nanoTime()
         val dt = if (lastNanos < 0L) 0.016f else min(0.05f, (nowNanos - lastNanos) / 1_000_000_000f)
         lastNanos = nowNanos
@@ -129,18 +177,114 @@ private class GravityConnectionWaveRenderer {
             wRed += (target.wRed - wRed) * k
         }
 
+        rasterizeField(grid, dt)
+        bitmap.setPixels(pixels, 0, grid.columns, 0, 0, grid.columns, grid.rows)
+        shader.setInputShader("field", fieldShader)
+
         shader.setFloatUniform("grid", grid.pitch, grid.columns.toFloat(), grid.rows.toFloat(), grid.scale)
-        shader.setFloatUniform("origin", grid.originX, grid.originY, width.toFloat(), height.toFloat())
-        shader.setFloatUniform("motion", simTime, arch, sine, drop)
+        shader.setFloatUniform("origin", grid.originX, grid.originY, grid.width, grid.height)
         shader.setFloatUniform("weights", wPrism, wAmber, wWhite, wRed)
         shader.setFloatUniform(
             "flags",
             if (isDark) 1f else 0f,
             if (highContrast) 1f else 0f,
-            jitter,
+            FIELD_SCALE,
             if (isStill) 1f else 0f,
         )
         scope.drawRect(brush)
+    }
+
+    private fun evalCurveY(nx: Float): Float {
+        val breath = 0.035f * sin(simTime * 1.4f)
+        val nxArch = nx / 0.25f
+        val peakY = 0.34f - (0.94f * arch + breath * arch) * exp(-nxArch * nxArch)
+        val jit = jitter * (0.08f * sin(nx * 11.0f + simTime * 5.2f) * cos(simTime * 2.7f))
+        val sineY = 0.02f + 0.30f * sin(nx * 5.2f - simTime * 2.2f)
+        val flatY = 0.42f
+        val y = (peakY * (1f - sine) + sineY * sine) + jit
+        val out = y * (1f - drop) + flatY * drop
+        return out.coerceIn(-0.82f, 0.82f)
+    }
+
+    private fun rasterizeField(grid: DotScopeGrid, dt: Float) {
+        val cols = grid.columns
+        val rows = grid.rows
+        val halfC = max((cols - 1) * 0.5f, 1f)
+        val halfR = max((rows - 1) * 0.5f, 1f)
+
+        val uPulse = (simTime * 0.22f) % 1.0f
+        val uRecon = (simTime * 0.48f) % 1.0f
+
+        for (i in 0 until cols) {
+            val nx = (i - halfC) / halfC
+            ys[i] = halfR + evalCurveY(nx) * (halfR * 0.86f)
+            colBright[i] = when {
+                isStill -> if (wRed > 0.5f) 0.48f else 0.82f
+                wWhite > 0.35f -> {
+                    val sx = -1.2f + 2.4f * uRecon
+                    val dx = nx - sx
+                    val wScan = if (dx <= 0f) 0.26f else 0.12f
+                    val scan = exp(-(dx * dx) / (wScan * wScan))
+                    0.24f + 0.76f * scan
+                }
+                wRed > 0.5f -> 0.44f + 0.06f * sin(simTime * 1.6f)
+                else -> {
+                    val pulse = if (uPulse <= 0.80f) {
+                        val px = -1.25f + 2.50f * (uPulse / 0.80f)
+                        val dx = nx - px
+                        val wp = if (dx >= 0f) 0.18f else 0.34f
+                        exp(-(dx * dx) / (wp * wp))
+                    } else 0f
+                    (0.64f - 0.14f * wAmber) + 0.38f * pulse
+                }
+            }
+        }
+
+        inst.fill(0f)
+        // Rasterize segment distances in isotropic cell units (only within +-4 rows of the curve)
+        for (i in 0 until cols) {
+            val b = colBright[i]
+            val segStart = max(0, i - 1)
+            val segEnd = min(cols - 2, i)
+            val yCenter = ys[i]
+            val jLo = max(0, (yCenter - 4f).toInt())
+            val jHi = min(rows - 1, (yCenter + 4f).toInt())
+            for (j in jLo..jHi) {
+                var minD2 = 1e6f
+                for (s in segStart..segEnd) {
+                    val ax = s.toFloat()
+                    val ay = ys[s]
+                    val bx = (s + 1).toFloat()
+                    val by = ys[s + 1]
+                    val dx = bx - ax
+                    val dy = by - ay
+                    val l2 = dx * dx + dy * dy
+                    val t = (((i - ax) * dx + (j - ay) * dy) / max(l2, 1e-5f)).coerceIn(0f, 1f)
+                    val ex = i - (ax + t * dx)
+                    val ey = j - (ay + t * dy)
+                    val d2 = ex * ex + ey * ey
+                    if (d2 < minD2) minD2 = d2
+                }
+                val onBeam = exp(-minD2 / 0.28f)
+                val softGlow = 0.32f * exp(-sqrt(minD2) / 0.72f)
+                val v = min(FIELD_SCALE, (onBeam + softGlow) * b)
+                val idx = j * cols + i
+                if (v > inst[idx]) inst[idx] = v
+            }
+        }
+
+        val keep = if (isStill || freshSeed) 0f else exp(-dt / AFTERGLOW)
+        freshSeed = false
+        for (idx in 0 until grid.count) {
+            val nowV = inst[idx]
+            val prevV = light[idx] * keep
+            val curV = max(nowV, prevV)
+            light[idx] = curV
+            val freshness = if (curV > 1e-4f) min(1f, nowV / curV) else 0f
+            val rByte = (curV / FIELD_SCALE * 255f).roundToInt().coerceIn(0, 255)
+            val gByte = (freshness * 255f).roundToInt().coerceIn(0, 255)
+            pixels[idx] = (0xFF shl 24) or (rByte shl 16) or (gByte shl 8)
+        }
     }
 
     private data class Target(
@@ -167,11 +311,11 @@ private class GravityConnectionWaveRenderer {
 }
 
 private const val GRAVITY_CONNECTION_HERO_SHADER = """
+uniform shader field;
 uniform float4 grid;    // pitch (px), cols, rows, scale (px/dp)
-uniform float4 origin;  // originX (px), originY (px), width (px), height (px)
-uniform float4 motion;  // time (s), arch, sine, drop
+uniform float4 origin;  // originX (px), originY (px), width (dp), height (dp)
 uniform float4 weights; // wPrism, wAmber, wWhite, wRed
-uniform float4 flags;   // isDark, highContrast, jitter, isStill
+uniform float4 flags;   // isDark, highContrast, fieldScale, isStill
 
 float smooth01(float e0, float e1, float x) {
   float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
@@ -189,167 +333,56 @@ float3 prismColor(float t, bool dark) {
   return mix(c2, c3, smooth01(0.68, 1.0, u));
 }
 
-float evalCurveY(float nx, float time, float arch, float sine, float drop, float jitter) {
-  float breath = 0.04 * sin(time * 1.4);
-  float nxArch = nx / 0.24;
-  float peakY = 0.44 - (1.14 * arch + breath * arch) * exp(-nxArch * nxArch);
-  float jit = jitter * (0.09 * sin(nx * 11.0 + time * 5.2) * cos(time * 2.7));
-  float sineY = 0.06 + 0.34 * sin(nx * 5.2 - time * 2.2);
-  float flatY = 0.56;
-  float y = mix(peakY, sineY, sine) + jit;
-  y = mix(y, flatY, drop);
-  return clamp(y, -0.88, 0.88);
-}
-
-// Squared distance from grid cell (cx, cy) to the curve in isotropic cell units.
-float curveDistance2Cells(float cx, float cy, float cols, float rows, float time, float arch, float sine, float drop, float jitter) {
-  float minD2 = 1e6;
-  const int SAMPLES = 32;
-  float halfC = max((cols - 1.0) * 0.5, 1.0);
-  float halfR = max((rows - 1.0) * 0.5, 1.0);
-  float maxC = max(cols - 1.0, 1.0);
-  float prevX = 0.0;
-  float prevY = halfR + evalCurveY(-1.0, time, arch, sine, drop, jitter) * (halfR * 0.86);
-  for (int i = 1; i <= SAMPLES; i++) {
-    float frac = float(i) / float(SAMPLES);
-    float curX = maxC * frac;
-    float nx = (curX - halfC) / halfC;
-    float curY = halfR + evalCurveY(nx, time, arch, sine, drop, jitter) * (halfR * 0.86);
-    float2 ba = float2(curX - prevX, curY - prevY);
-    float2 pa = float2(cx - prevX, cy - prevY);
-    float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
-    float2 diff = pa - ba * h;
-    minD2 = min(minD2, dot(diff, diff));
-    prevX = curX;
-    prevY = curY;
-  }
-  return minD2;
-}
-
 half4 main(float2 position) {
   float pitch = grid.x;
   float cols = grid.y;
   float rows = grid.z;
   float2 o = origin.xy;
 
-  float time = motion.x;
-  float arch = motion.y;
-  float sine = motion.z;
-  float drop = motion.w;
+  float2 g = (position - o) / pitch;
+  float2 cell = floor(g);
+  if (cell.x < 0.0 || cell.y < 0.0 || cell.x >= cols || cell.y >= rows) return half4(0.0);
 
-  float wPrism = weights.x;
-  float wAmber = weights.y;
-  float wWhite = weights.z;
-  float wRed = weights.w;
+  float2 ctr = o + (cell + 0.5) * pitch;
+  float d = length(position - ctr);
+  float4 f = float4(field.eval(cell + 0.5));
+
+  float nx = (cell.x - (cols - 1.0) * 0.5) / max((cols - 1.0) * 0.5, 1.0);
+  float ny = (cell.y - (rows - 1.0) * 0.5) / max((rows - 1.0) * 0.5, 1.0);
+  float edgeMask = smooth01(1.03, 0.72, abs(nx)) * smooth01(1.05, 0.76, abs(ny));
+  if (edgeMask <= 0.005) return half4(0.0);
 
   bool dark = flags.x > 0.5;
   bool hc = flags.y > 0.5;
-  float jitter = flags.z;
-  bool still = flags.w > 0.5;
+  float fieldScale = flags.z;
 
-  float2 g = (position - o) / pitch;
-  float2 baseCell = floor(g);
-  if (baseCell.x < -1.0 || baseCell.y < -1.0 || baseCell.x > cols || baseCell.y > rows) {
-    return half4(0.0);
-  }
+  float P = clamp(f.r * fieldScale, 0.0, 1.0);
+  float fresh = f.g;
 
-  float halfPx = 0.55;
-  float uPulse = fract(time * 0.22);
-  float uRecon = fract(time * 0.48);
+  float a0Base = dark ? (hc ? 0.075 : 0.052) : (hc ? 0.095 : 0.072);
+  float a0 = a0Base * (1.0 - 0.72 * smooth01(0.35, 0.95, abs(ny)));
+  float topA = dark ? 0.96 : 0.98;
+  float pSafe = max(P, 1e-4);
+  float dotAlpha = a0 + (topA - a0) * pow(pSafe, (dark ? 0.88 : 0.78) * mix(1.4, 1.0, fresh));
 
-  float3 premul = float3(0.0);
-  float alphaAcc = 0.0;
+  float shrink = 1.0 + ((0.82 + 0.18 * fresh) - 1.0) * smooth01(0.03, 0.20, P);
+  float dotR = (0.24 + 0.18 * pow(pSafe, 0.6)) * shrink * pitch;
+  float cov = clamp(dotR - d + 0.5, 0.0, 1.0);
+  float halo = (dark ? 0.22 : 0.0) * P * P * exp(-max(d - dotR, 0.0) / (0.14 * pitch)) * (1.0 - cov);
+  float alpha = (dotAlpha * cov + halo) * edgeMask;
+  if (alpha <= 0.004) return half4(0.0);
 
-  for (int dj = -1; dj <= 1; dj++) {
-    for (int di = -1; di <= 1; di++) {
-      float cx = baseCell.x + float(di);
-      float cy = baseCell.y + float(dj);
-      if (cx < 0.0 || cy < 0.0 || cx >= cols || cy >= rows) continue;
+  float tH = clamp((0.46 - ny) / 1.06, 0.0, 1.0);
+  float3 cPrism = prismColor(tH, dark);
+  float3 cAmber = dark ? float3(0.96, 0.66, 0.20) : float3(0.80, 0.44, 0.02);
+  float3 cWhite = dark ? float3(0.82, 0.88, 0.96) : float3(0.24, 0.30, 0.42);
+  float3 cRed   = dark ? float3(0.92, 0.30, 0.27) : float3(0.82, 0.16, 0.12);
 
-      float2 ctr = o + (float2(cx, cy) + 0.5) * pitch;
-      float d = length(position - ctr);
-      if (d > pitch * 1.15 + halfPx) continue;
+  float3 baseCol = cPrism * weights.x + cAmber * weights.y + cWhite * weights.z + cRed * weights.w;
+  float3 coreCol = dark ? float3(0.97, 0.99, 1.00) : float3(0.06, 0.10, 0.20);
+  float coreT = clamp(P * P * 1.1, 0.0, dark ? 0.88 : 0.40) * (0.30 + 0.70 * fresh) * (1.0 - 0.65 * weights.w);
+  float3 rgb = mix(baseCol, coreCol, coreT);
 
-      float nx = (cx - (cols - 1.0) * 0.5) / max((cols - 1.0) * 0.5, 1.0);
-      float ny = (cy - (rows - 1.0) * 0.5) / max((rows - 1.0) * 0.5, 1.0);
-
-      // Seamless borderless dissolve into Settings background
-      float edgeMask = smooth01(1.03, 0.72, abs(nx)) * smooth01(1.06, 0.82, abs(ny));
-      if (edgeMask <= 0.005) continue;
-
-      float d2Cells = curveDistance2Cells(cx, cy, cols, rows, time, arch, sine, drop, jitter);
-      float onBeam = exp(-d2Cells / 0.28);
-      float softGlow = 0.34 * exp(-sqrt(d2Cells) / 0.72);
-
-      // Brightness pulse along the curve
-      float nearB = 0.72;
-      if (!still) {
-        if (wWhite > 0.35) {
-          float sx = -1.2 + 2.4 * uRecon;
-          float dx = nx - sx;
-          float wScan = dx <= 0.0 ? 0.26 : 0.12;
-          float scan = exp(-(dx * dx) / (wScan * wScan));
-          nearB = 0.24 + 0.76 * scan;
-        } else if (wRed > 0.5) {
-          nearB = 0.44 + 0.06 * sin(time * 1.6);
-        } else {
-          float pulse = 0.0;
-          if (uPulse <= 0.80) {
-            float px = -1.25 + 2.50 * (uPulse / 0.80);
-            float dx = nx - px;
-            float wp = dx >= 0.0 ? 0.18 : 0.34;
-            pulse = exp(-(dx * dx) / (wp * wp));
-          }
-          nearB = (0.64 - 0.14 * wAmber) + 0.38 * pulse;
-        }
-      } else if (wRed > 0.5) {
-        nearB = 0.48;
-      }
-
-      float P = clamp(max(onBeam, softGlow) * nearB, 0.0, 1.0);
-      float fresh = clamp((onBeam * nearB + 0.015) / (P + 0.03), 0.0, 1.0);
-
-      float a0Base = dark ? (hc ? 0.075 : 0.052) : (hc ? 0.095 : 0.072);
-      float a0 = a0Base * (1.0 - 0.72 * smooth01(0.35, 0.95, abs(ny)));
-      float topA = dark ? 0.96 : 0.98;
-      float pSafe = max(P, 1e-4);
-      float dotAlpha = (a0 + (topA - a0) * pow(pSafe, (dark ? 0.88 : 0.78) * mix(1.4, 1.0, fresh))) * edgeMask;
-      if (dotAlpha <= 0.005) continue;
-
-      float shrink = 1.0 + ((0.82 + 0.18 * fresh) - 1.0) * smooth01(0.03, 0.20, P);
-      float dotR = (0.24 + 0.18 * pow(pSafe, 0.6)) * shrink * pitch;
-
-      float tH = clamp((0.52 - ny) / 1.10, 0.0, 1.0);
-      float3 cPrism = prismColor(tH, dark);
-      float3 cAmber = dark ? float3(0.96, 0.66, 0.20) : float3(0.80, 0.44, 0.02);
-      float3 cWhite = dark ? float3(0.82, 0.88, 0.96) : float3(0.24, 0.30, 0.42);
-      float3 cRed   = dark ? float3(0.92, 0.30, 0.27) : float3(0.82, 0.16, 0.12);
-
-      float3 baseCol = cPrism * wPrism + cAmber * wAmber + cWhite * wWhite + cRed * wRed;
-      float3 coreCol = dark ? float3(0.97, 0.99, 1.00) : float3(0.06, 0.10, 0.20);
-      float coreT = clamp(P * P * 1.1, 0.0, dark ? 0.88 : 0.40) * (0.30 + 0.70 * fresh) * (1.0 - 0.65 * wRed);
-      float3 rgb = mix(baseCol, coreCol, coreT);
-
-      if (dark && P > 0.12 && wRed < 0.7) {
-        float haloPeak = 0.22 * P * P * edgeMask;
-        float haloR = dotR * 2.4;
-        if (d <= haloR + halfPx) {
-          float outerCov = clamp((haloR - d) + 0.5, 0.0, 1.0);
-          float hA = haloPeak * exp(-max(d - dotR, 0.0) / (0.20 * pitch)) * outerCov;
-          premul = premul * (1.0 - hA) + rgb * hA;
-          alphaAcc = alphaAcc * (1.0 - hA) + hA;
-        }
-      }
-
-      if (d <= dotR + halfPx) {
-        float cov = clamp((dotR - d) + 0.5, 0.0, 1.0);
-        float a = dotAlpha * cov;
-        premul = premul * (1.0 - a) + rgb * a;
-        alphaAcc = alphaAcc * (1.0 - a) + a;
-      }
-    }
-  }
-
-  return half4(half3(premul), half(alphaAcc));
+  return half4(half3(rgb * alpha), half(alpha));
 }
 """

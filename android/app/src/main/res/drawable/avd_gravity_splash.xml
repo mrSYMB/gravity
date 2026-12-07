@@ -1,0 +1,2994 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="288dp"
+            android:height="288dp"
+            android:viewportWidth="288"
+            android:viewportHeight="288">
+            <group android:name="col_0" android:pivotX="77.40" android:pivotY="170.00" android:scaleX="0.760" android:scaleY="0.760">
+                <path android:name="halo_0" android:pathData="M 72.38,170.00 a 5.02,5.02 0 1,0 10.05,0 a 5.02,5.02 0 1,0 -10.05,0" android:fillColor="#F08F70" android:fillAlpha="0.04" />
+                <path android:name="trail_0" android:pathData="M 75.39,180.73 a 2.01,2.01 0 1,0 4.02,0 a 2.01,2.01 0 1,0 -4.02,0" android:fillColor="#F08F70" android:fillAlpha="0.0" />
+                <path android:name="sub_0" android:pathData="M 75.20,175.62 a 2.20,2.20 0 1,0 4.40,0 a 2.20,2.20 0 1,0 -4.40,0" android:fillColor="#F08F70" android:fillAlpha="0.18" />
+                <path android:name="main_0" android:pathData="M 75.01,170.00 a 2.39,2.39 0 1,0 4.78,0 a 2.39,2.39 0 1,0 -4.78,0" android:fillColor="#F08F70" android:fillAlpha="0.650" />
+            </group>
+            <group android:name="col_1" android:pivotX="84.80" android:pivotY="170.00" android:scaleX="0.769" android:scaleY="0.769">
+                <path android:name="halo_1" android:pathData="M 79.73,170.00 a 5.07,5.07 0 1,0 10.13,0 a 5.07,5.07 0 1,0 -10.13,0" android:fillColor="#F09171" android:fillAlpha="0.04" />
+                <path android:name="trail_1" android:pathData="M 82.77,180.73 a 2.03,2.03 0 1,0 4.05,0 a 2.03,2.03 0 1,0 -4.05,0" android:fillColor="#F09171" android:fillAlpha="0.0" />
+                <path android:name="sub_1" android:pathData="M 82.58,175.62 a 2.22,2.22 0 1,0 4.44,0 a 2.22,2.22 0 1,0 -4.44,0" android:fillColor="#F09171" android:fillAlpha="0.18" />
+                <path android:name="main_1" android:pathData="M 82.39,170.00 a 2.41,2.41 0 1,0 4.82,0 a 2.41,2.41 0 1,0 -4.82,0" android:fillColor="#F09171" android:fillAlpha="0.672" />
+            </group>
+            <group android:name="col_2" android:pivotX="92.20" android:pivotY="170.00" android:scaleX="0.778" android:scaleY="0.778">
+                <path android:name="halo_2" android:pathData="M 87.05,170.00 a 5.15,5.15 0 1,0 10.29,0 a 5.15,5.15 0 1,0 -10.29,0" android:fillColor="#F09273" android:fillAlpha="0.04" />
+                <path android:name="trail_2" android:pathData="M 90.14,180.73 a 2.06,2.06 0 1,0 4.12,0 a 2.06,2.06 0 1,0 -4.12,0" android:fillColor="#F09273" android:fillAlpha="0.0" />
+                <path android:name="sub_2" android:pathData="M 89.95,175.62 a 2.25,2.25 0 1,0 4.51,0 a 2.25,2.25 0 1,0 -4.51,0" android:fillColor="#F09273" android:fillAlpha="0.18" />
+                <path android:name="main_2" android:pathData="M 89.75,170.00 a 2.45,2.45 0 1,0 4.90,0 a 2.45,2.45 0 1,0 -4.90,0" android:fillColor="#F09273" android:fillAlpha="0.694" />
+            </group>
+            <group android:name="col_3" android:pivotX="99.60" android:pivotY="170.00" android:scaleX="0.787" android:scaleY="0.787">
+                <path android:name="halo_3" android:pathData="M 94.32,170.00 a 5.28,5.28 0 1,0 10.56,0 a 5.28,5.28 0 1,0 -10.56,0" android:fillColor="#F19474" android:fillAlpha="0.04" />
+                <path android:name="trail_3" android:pathData="M 97.49,180.73 a 2.11,2.11 0 1,0 4.22,0 a 2.11,2.11 0 1,0 -4.22,0" android:fillColor="#F19474" android:fillAlpha="0.0" />
+                <path android:name="sub_3" android:pathData="M 97.29,175.62 a 2.31,2.31 0 1,0 4.63,0 a 2.31,2.31 0 1,0 -4.63,0" android:fillColor="#F19474" android:fillAlpha="0.18" />
+                <path android:name="main_3" android:pathData="M 97.09,170.00 a 2.51,2.51 0 1,0 5.03,0 a 2.51,2.51 0 1,0 -5.03,0" android:fillColor="#F19474" android:fillAlpha="0.717" />
+            </group>
+            <group android:name="col_4" android:pivotX="107.00" android:pivotY="170.00" android:scaleX="0.796" android:scaleY="0.796">
+                <path android:name="halo_4" android:pathData="M 101.52,170.00 a 5.48,5.48 0 1,0 10.95,0 a 5.48,5.48 0 1,0 -10.95,0" android:fillColor="#F19675" android:fillAlpha="0.04" />
+                <path android:name="trail_4" android:pathData="M 104.81,180.73 a 2.19,2.19 0 1,0 4.38,0 a 2.19,2.19 0 1,0 -4.38,0" android:fillColor="#F19675" android:fillAlpha="0.0" />
+                <path android:name="sub_4" android:pathData="M 104.60,175.62 a 2.40,2.40 0 1,0 4.80,0 a 2.40,2.40 0 1,0 -4.80,0" android:fillColor="#F19675" android:fillAlpha="0.18" />
+                <path android:name="main_4" android:pathData="M 104.39,170.00 a 2.61,2.61 0 1,0 5.21,0 a 2.61,2.61 0 1,0 -5.21,0" android:fillColor="#F19675" android:fillAlpha="0.739" />
+            </group>
+            <group android:name="col_5" android:pivotX="114.40" android:pivotY="170.00" android:scaleX="0.804" android:scaleY="0.804">
+                <path android:name="halo_5" android:pathData="M 108.66,170.00 a 5.74,5.74 0 1,0 11.48,0 a 5.74,5.74 0 1,0 -11.48,0" android:fillColor="#F19777" android:fillAlpha="0.04" />
+                <path android:name="trail_5" android:pathData="M 112.10,180.73 a 2.30,2.30 0 1,0 4.59,0 a 2.30,2.30 0 1,0 -4.59,0" android:fillColor="#F19777" android:fillAlpha="0.0" />
+                <path android:name="sub_5" android:pathData="M 111.88,175.62 a 2.52,2.52 0 1,0 5.03,0 a 2.52,2.52 0 1,0 -5.03,0" android:fillColor="#F19777" android:fillAlpha="0.18" />
+                <path android:name="main_5" android:pathData="M 111.67,170.00 a 2.73,2.73 0 1,0 5.47,0 a 2.73,2.73 0 1,0 -5.47,0" android:fillColor="#F19777" android:fillAlpha="0.761" />
+            </group>
+            <group android:name="col_6" android:pivotX="121.80" android:pivotY="170.00" android:scaleX="0.813" android:scaleY="0.813">
+                <path android:name="halo_6" android:pathData="M 115.74,170.00 a 6.06,6.06 0 1,0 12.11,0 a 6.06,6.06 0 1,0 -12.11,0" android:fillColor="#F19978" android:fillAlpha="0.04" />
+                <path android:name="trail_6" android:pathData="M 119.38,180.73 a 2.42,2.42 0 1,0 4.84,0 a 2.42,2.42 0 1,0 -4.84,0" android:fillColor="#F19978" android:fillAlpha="0.0" />
+                <path android:name="sub_6" android:pathData="M 119.15,175.62 a 2.65,2.65 0 1,0 5.31,0 a 2.65,2.65 0 1,0 -5.31,0" android:fillColor="#F19978" android:fillAlpha="0.18" />
+                <path android:name="main_6" android:pathData="M 118.92,170.00 a 2.88,2.88 0 1,0 5.77,0 a 2.88,2.88 0 1,0 -5.77,0" android:fillColor="#F19978" android:fillAlpha="0.783" />
+            </group>
+            <group android:name="col_7" android:pivotX="129.20" android:pivotY="170.00" android:scaleX="0.822" android:scaleY="0.822">
+                <path android:name="halo_7" android:pathData="M 122.82,170.00 a 6.38,6.38 0 1,0 12.75,0 a 6.38,6.38 0 1,0 -12.75,0" android:fillColor="#F29B79" android:fillAlpha="0.04" />
+                <path android:name="trail_7" android:pathData="M 126.65,180.73 a 2.55,2.55 0 1,0 5.10,0 a 2.55,2.55 0 1,0 -5.10,0" android:fillColor="#F29B79" android:fillAlpha="0.0" />
+                <path android:name="sub_7" android:pathData="M 126.41,175.62 a 2.79,2.79 0 1,0 5.59,0 a 2.79,2.79 0 1,0 -5.59,0" android:fillColor="#F29B79" android:fillAlpha="0.18" />
+                <path android:name="main_7" android:pathData="M 126.16,170.00 a 3.04,3.04 0 1,0 6.07,0 a 3.04,3.04 0 1,0 -6.07,0" android:fillColor="#F29B79" android:fillAlpha="0.806" />
+            </group>
+            <group android:name="col_8" android:pivotX="136.60" android:pivotY="170.00" android:scaleX="0.831" android:scaleY="0.831">
+                <path android:name="halo_8" android:pathData="M 129.97,170.00 a 6.63,6.63 0 1,0 13.25,0 a 6.63,6.63 0 1,0 -13.25,0" android:fillColor="#F29C7A" android:fillAlpha="0.04" />
+                <path android:name="trail_8" android:pathData="M 133.95,180.73 a 2.65,2.65 0 1,0 5.30,0 a 2.65,2.65 0 1,0 -5.30,0" android:fillColor="#F29C7A" android:fillAlpha="0.0" />
+                <path android:name="sub_8" android:pathData="M 133.70,175.62 a 2.90,2.90 0 1,0 5.80,0 a 2.90,2.90 0 1,0 -5.80,0" android:fillColor="#F29C7A" android:fillAlpha="0.18" />
+                <path android:name="main_8" android:pathData="M 133.45,170.00 a 3.15,3.15 0 1,0 6.31,0 a 3.15,3.15 0 1,0 -6.31,0" android:fillColor="#F29C7A" android:fillAlpha="0.828" />
+            </group>
+            <group android:name="col_9" android:pivotX="144.00" android:pivotY="170.00" android:scaleX="0.840" android:scaleY="0.840">
+                <path android:name="halo_9" android:pathData="M 137.28,170.00 a 6.72,6.72 0 1,0 13.44,0 a 6.72,6.72 0 1,0 -13.44,0" android:fillColor="#F29E7C" android:fillAlpha="0.04" />
+                <path android:name="trail_9" android:pathData="M 141.31,180.73 a 2.69,2.69 0 1,0 5.38,0 a 2.69,2.69 0 1,0 -5.38,0" android:fillColor="#F29E7C" android:fillAlpha="0.0" />
+                <path android:name="sub_9" android:pathData="M 141.06,175.62 a 2.94,2.94 0 1,0 5.89,0 a 2.94,2.94 0 1,0 -5.89,0" android:fillColor="#F29E7C" android:fillAlpha="0.18" />
+                <path android:name="main_9" android:pathData="M 140.80,170.00 a 3.20,3.20 0 1,0 6.40,0 a 3.20,3.20 0 1,0 -6.40,0" android:fillColor="#F29E7C" android:fillAlpha="0.850" />
+            </group>
+            <group android:name="col_10" android:pivotX="151.40" android:pivotY="170.00" android:scaleX="0.831" android:scaleY="0.831">
+                <path android:name="halo_10" android:pathData="M 144.77,170.00 a 6.63,6.63 0 1,0 13.25,0 a 6.63,6.63 0 1,0 -13.25,0" android:fillColor="#F29C7A" android:fillAlpha="0.04" />
+                <path android:name="trail_10" android:pathData="M 148.75,180.73 a 2.65,2.65 0 1,0 5.30,0 a 2.65,2.65 0 1,0 -5.30,0" android:fillColor="#F29C7A" android:fillAlpha="0.0" />
+                <path android:name="sub_10" android:pathData="M 148.50,175.62 a 2.90,2.90 0 1,0 5.80,0 a 2.90,2.90 0 1,0 -5.80,0" android:fillColor="#F29C7A" android:fillAlpha="0.18" />
+                <path android:name="main_10" android:pathData="M 148.25,170.00 a 3.15,3.15 0 1,0 6.31,0 a 3.15,3.15 0 1,0 -6.31,0" android:fillColor="#F29C7A" android:fillAlpha="0.828" />
+            </group>
+            <group android:name="col_11" android:pivotX="158.80" android:pivotY="170.00" android:scaleX="0.822" android:scaleY="0.822">
+                <path android:name="halo_11" android:pathData="M 152.42,170.00 a 6.38,6.38 0 1,0 12.75,0 a 6.38,6.38 0 1,0 -12.75,0" android:fillColor="#F29B79" android:fillAlpha="0.04" />
+                <path android:name="trail_11" android:pathData="M 156.25,180.73 a 2.55,2.55 0 1,0 5.10,0 a 2.55,2.55 0 1,0 -5.10,0" android:fillColor="#F29B79" android:fillAlpha="0.0" />
+                <path android:name="sub_11" android:pathData="M 156.01,175.62 a 2.79,2.79 0 1,0 5.59,0 a 2.79,2.79 0 1,0 -5.59,0" android:fillColor="#F29B79" android:fillAlpha="0.18" />
+                <path android:name="main_11" android:pathData="M 155.76,170.00 a 3.04,3.04 0 1,0 6.07,0 a 3.04,3.04 0 1,0 -6.07,0" android:fillColor="#F29B79" android:fillAlpha="0.806" />
+            </group>
+            <group android:name="col_12" android:pivotX="166.20" android:pivotY="170.00" android:scaleX="0.813" android:scaleY="0.813">
+                <path android:name="halo_12" android:pathData="M 160.14,170.00 a 6.06,6.06 0 1,0 12.11,0 a 6.06,6.06 0 1,0 -12.11,0" android:fillColor="#F19978" android:fillAlpha="0.04" />
+                <path android:name="trail_12" android:pathData="M 163.78,180.73 a 2.42,2.42 0 1,0 4.84,0 a 2.42,2.42 0 1,0 -4.84,0" android:fillColor="#F19978" android:fillAlpha="0.0" />
+                <path android:name="sub_12" android:pathData="M 163.55,175.62 a 2.65,2.65 0 1,0 5.31,0 a 2.65,2.65 0 1,0 -5.31,0" android:fillColor="#F19978" android:fillAlpha="0.18" />
+                <path android:name="main_12" android:pathData="M 163.32,170.00 a 2.88,2.88 0 1,0 5.77,0 a 2.88,2.88 0 1,0 -5.77,0" android:fillColor="#F19978" android:fillAlpha="0.783" />
+            </group>
+            <group android:name="col_13" android:pivotX="173.60" android:pivotY="170.00" android:scaleX="0.804" android:scaleY="0.804">
+                <path android:name="halo_13" android:pathData="M 167.86,170.00 a 5.74,5.74 0 1,0 11.48,0 a 5.74,5.74 0 1,0 -11.48,0" android:fillColor="#F19777" android:fillAlpha="0.04" />
+                <path android:name="trail_13" android:pathData="M 171.30,180.73 a 2.30,2.30 0 1,0 4.59,0 a 2.30,2.30 0 1,0 -4.59,0" android:fillColor="#F19777" android:fillAlpha="0.0" />
+                <path android:name="sub_13" android:pathData="M 171.08,175.62 a 2.52,2.52 0 1,0 5.03,0 a 2.52,2.52 0 1,0 -5.03,0" android:fillColor="#F19777" android:fillAlpha="0.18" />
+                <path android:name="main_13" android:pathData="M 170.87,170.00 a 2.73,2.73 0 1,0 5.47,0 a 2.73,2.73 0 1,0 -5.47,0" android:fillColor="#F19777" android:fillAlpha="0.761" />
+            </group>
+            <group android:name="col_14" android:pivotX="181.00" android:pivotY="170.00" android:scaleX="0.796" android:scaleY="0.796">
+                <path android:name="halo_14" android:pathData="M 175.52,170.00 a 5.48,5.48 0 1,0 10.95,0 a 5.48,5.48 0 1,0 -10.95,0" android:fillColor="#F19675" android:fillAlpha="0.04" />
+                <path android:name="trail_14" android:pathData="M 178.81,180.73 a 2.19,2.19 0 1,0 4.38,0 a 2.19,2.19 0 1,0 -4.38,0" android:fillColor="#F19675" android:fillAlpha="0.0" />
+                <path android:name="sub_14" android:pathData="M 178.60,175.62 a 2.40,2.40 0 1,0 4.80,0 a 2.40,2.40 0 1,0 -4.80,0" android:fillColor="#F19675" android:fillAlpha="0.18" />
+                <path android:name="main_14" android:pathData="M 178.39,170.00 a 2.61,2.61 0 1,0 5.21,0 a 2.61,2.61 0 1,0 -5.21,0" android:fillColor="#F19675" android:fillAlpha="0.739" />
+            </group>
+            <group android:name="col_15" android:pivotX="188.40" android:pivotY="170.00" android:scaleX="0.787" android:scaleY="0.787">
+                <path android:name="halo_15" android:pathData="M 183.12,170.00 a 5.28,5.28 0 1,0 10.56,0 a 5.28,5.28 0 1,0 -10.56,0" android:fillColor="#F19474" android:fillAlpha="0.04" />
+                <path android:name="trail_15" android:pathData="M 186.29,180.73 a 2.11,2.11 0 1,0 4.22,0 a 2.11,2.11 0 1,0 -4.22,0" android:fillColor="#F19474" android:fillAlpha="0.0" />
+                <path android:name="sub_15" android:pathData="M 186.09,175.62 a 2.31,2.31 0 1,0 4.63,0 a 2.31,2.31 0 1,0 -4.63,0" android:fillColor="#F19474" android:fillAlpha="0.18" />
+                <path android:name="main_15" android:pathData="M 185.89,170.00 a 2.51,2.51 0 1,0 5.03,0 a 2.51,2.51 0 1,0 -5.03,0" android:fillColor="#F19474" android:fillAlpha="0.717" />
+            </group>
+            <group android:name="col_16" android:pivotX="195.80" android:pivotY="170.00" android:scaleX="0.778" android:scaleY="0.778">
+                <path android:name="halo_16" android:pathData="M 190.65,170.00 a 5.15,5.15 0 1,0 10.29,0 a 5.15,5.15 0 1,0 -10.29,0" android:fillColor="#F09273" android:fillAlpha="0.04" />
+                <path android:name="trail_16" android:pathData="M 193.74,180.73 a 2.06,2.06 0 1,0 4.12,0 a 2.06,2.06 0 1,0 -4.12,0" android:fillColor="#F09273" android:fillAlpha="0.0" />
+                <path android:name="sub_16" android:pathData="M 193.55,175.62 a 2.25,2.25 0 1,0 4.51,0 a 2.25,2.25 0 1,0 -4.51,0" android:fillColor="#F09273" android:fillAlpha="0.18" />
+                <path android:name="main_16" android:pathData="M 193.35,170.00 a 2.45,2.45 0 1,0 4.90,0 a 2.45,2.45 0 1,0 -4.90,0" android:fillColor="#F09273" android:fillAlpha="0.694" />
+            </group>
+            <group android:name="col_17" android:pivotX="203.20" android:pivotY="170.00" android:scaleX="0.769" android:scaleY="0.769">
+                <path android:name="halo_17" android:pathData="M 198.13,170.00 a 5.07,5.07 0 1,0 10.13,0 a 5.07,5.07 0 1,0 -10.13,0" android:fillColor="#F09171" android:fillAlpha="0.04" />
+                <path android:name="trail_17" android:pathData="M 201.17,180.73 a 2.03,2.03 0 1,0 4.05,0 a 2.03,2.03 0 1,0 -4.05,0" android:fillColor="#F09171" android:fillAlpha="0.0" />
+                <path android:name="sub_17" android:pathData="M 200.98,175.62 a 2.22,2.22 0 1,0 4.44,0 a 2.22,2.22 0 1,0 -4.44,0" android:fillColor="#F09171" android:fillAlpha="0.18" />
+                <path android:name="main_17" android:pathData="M 200.79,170.00 a 2.41,2.41 0 1,0 4.82,0 a 2.41,2.41 0 1,0 -4.82,0" android:fillColor="#F09171" android:fillAlpha="0.672" />
+            </group>
+            <group android:name="col_18" android:pivotX="210.60" android:pivotY="170.00" android:scaleX="0.760" android:scaleY="0.760">
+                <path android:name="halo_18" android:pathData="M 205.58,170.00 a 5.02,5.02 0 1,0 10.05,0 a 5.02,5.02 0 1,0 -10.05,0" android:fillColor="#F08F70" android:fillAlpha="0.04" />
+                <path android:name="trail_18" android:pathData="M 208.59,180.73 a 2.01,2.01 0 1,0 4.02,0 a 2.01,2.01 0 1,0 -4.02,0" android:fillColor="#F08F70" android:fillAlpha="0.0" />
+                <path android:name="sub_18" android:pathData="M 208.40,175.62 a 2.20,2.20 0 1,0 4.40,0 a 2.20,2.20 0 1,0 -4.40,0" android:fillColor="#F08F70" android:fillAlpha="0.18" />
+                <path android:name="main_18" android:pathData="M 208.21,170.00 a 2.39,2.39 0 1,0 4.78,0 a 2.39,2.39 0 1,0 -4.78,0" android:fillColor="#F08F70" android:fillAlpha="0.650" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="col_0">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:startOffset="55"
+                    android:duration="460"
+                    android:valueFrom="0"
+                    android:valueTo="-0.30"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:startOffset="55"
+                    android:duration="460"
+                    android:valueFrom="0.760"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:startOffset="55"
+                    android:duration="460"
+                    android:valueFrom="0.760"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="main_0">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="55"
+                    android:duration="460"
+                    android:valueFrom="#F08F70"
+                    android:valueTo="#F29D90"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="55"
+                    android:duration="460"
+                    android:valueFrom="0.650"
+                    android:valueTo="0.545"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sub_0">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="85"
+                    android:duration="430"
+                    android:valueFrom="#F08F70"
+                    android:valueTo="#F18473"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="85"
+                    android:duration="430"
+                    android:valueFrom="0.18"
+                    android:valueTo="0.171"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="trail_0">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="145"
+                    android:duration="380"
+                    android:valueFrom="#F08F70"
+                    android:valueTo="#F0705C"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="145"
+                    android:duration="380"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.045"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo_0">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="95"
+                    android:duration="420"
+                    android:valueFrom="#F08F70"
+                    android:valueTo="#F0705C"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="95"
+                    android:duration="420"
+                    android:valueFrom="0.04"
+                    android:valueTo="0.078"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="col_1">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:startOffset="49"
+                    android:duration="463"
+                    android:valueFrom="0"
+                    android:valueTo="-0.92"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:startOffset="49"
+                    android:duration="463"
+                    android:valueFrom="0.769"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:startOffset="49"
+                    android:duration="463"
+                    android:valueFrom="0.769"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="main_1">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="49"
+                    android:duration="463"
+                    android:valueFrom="#F09171"
+                    android:valueTo="#F29E90"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="49"
+                    android:duration="463"
+                    android:valueFrom="0.672"
+                    android:valueTo="0.598"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sub_1">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="79"
+                    android:duration="433"
+                    android:valueFrom="#F09171"
+                    android:valueTo="#F18573"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="79"
+                    android:duration="433"
+                    android:valueFrom="0.18"
+                    android:valueTo="0.190"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="trail_1">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="139"
+                    android:duration="383"
+                    android:valueFrom="#F09171"
+                    android:valueTo="#F0715C"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="139"
+                    android:duration="383"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.051"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo_1">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="89"
+                    android:duration="423"
+                    android:valueFrom="#F09171"
+                    android:valueTo="#F0715C"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="89"
+                    android:duration="423"
+                    android:valueFrom="0.04"
+                    android:valueTo="0.087"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="col_2">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:startOffset="43"
+                    android:duration="467"
+                    android:valueFrom="0"
+                    android:valueTo="-2.50"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:startOffset="43"
+                    android:duration="467"
+                    android:valueFrom="0.778"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:startOffset="43"
+                    android:duration="467"
+                    android:valueFrom="0.778"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="main_2">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="43"
+                    android:duration="467"
+                    android:valueFrom="#F09273"
+                    android:valueTo="#F2A091"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="43"
+                    android:duration="467"
+                    android:valueFrom="0.694"
+                    android:valueTo="0.687"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sub_2">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="73"
+                    android:duration="437"
+                    android:valueFrom="#F09273"
+                    android:valueTo="#F18773"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="73"
+                    android:duration="437"
+                    android:valueFrom="0.18"
+                    android:valueTo="0.225"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="trail_2">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="133"
+                    android:duration="387"
+                    android:valueFrom="#F09273"
+                    android:valueTo="#F0735B"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="133"
+                    android:duration="387"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.062"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo_2">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="83"
+                    android:duration="427"
+                    android:valueFrom="#F09273"
+                    android:valueTo="#F0735B"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="83"
+                    android:duration="427"
+                    android:valueFrom="0.04"
+                    android:valueTo="0.102"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="col_3">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:startOffset="37"
+                    android:duration="470"
+                    android:valueFrom="0"
+                    android:valueTo="-5.97"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:startOffset="37"
+                    android:duration="470"
+                    android:valueFrom="0.787"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:startOffset="37"
+                    android:duration="470"
+                    android:valueFrom="0.787"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="main_3">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="37"
+                    android:duration="470"
+                    android:valueFrom="#F19474"
+                    android:valueTo="#F4AA91"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="37"
+                    android:duration="470"
+                    android:valueFrom="0.717"
+                    android:valueTo="0.791"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sub_3">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="67"
+                    android:duration="440"
+                    android:valueFrom="#F19474"
+                    android:valueTo="#F39372"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="67"
+                    android:duration="440"
+                    android:valueFrom="0.18"
+                    android:valueTo="0.274"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="trail_3">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="127"
+                    android:duration="390"
+                    android:valueFrom="#F19474"
+                    android:valueTo="#F28059"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="127"
+                    android:duration="390"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.082"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo_3">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="77"
+                    android:duration="430"
+                    android:valueFrom="#F19474"
+                    android:valueTo="#F28059"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="77"
+                    android:duration="430"
+                    android:valueFrom="0.04"
+                    android:valueTo="0.123"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="col_4">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:startOffset="31"
+                    android:duration="473"
+                    android:valueFrom="0"
+                    android:valueTo="-12.43"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:startOffset="31"
+                    android:duration="473"
+                    android:valueFrom="0.796"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:startOffset="31"
+                    android:duration="473"
+                    android:valueFrom="0.796"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="main_4">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="31"
+                    android:duration="473"
+                    android:valueFrom="#F19675"
+                    android:valueTo="#F7C593"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="31"
+                    android:duration="473"
+                    android:valueFrom="0.739"
+                    android:valueTo="0.888"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sub_4">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="61"
+                    android:duration="443"
+                    android:valueFrom="#F19675"
+                    android:valueTo="#F6B36F"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="61"
+                    android:duration="443"
+                    android:valueFrom="0.18"
+                    android:valueTo="0.341"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="trail_4">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="121"
+                    android:duration="393"
+                    android:valueFrom="#F19675"
+                    android:valueTo="#F6A452"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="121"
+                    android:duration="393"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.113"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo_4">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="71"
+                    android:duration="433"
+                    android:valueFrom="#F19675"
+                    android:valueTo="#F6A452"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="71"
+                    android:duration="433"
+                    android:valueFrom="0.04"
+                    android:valueTo="0.151"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="col_5">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:startOffset="24"
+                    android:duration="477"
+                    android:valueFrom="0"
+                    android:valueTo="-22.68"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:startOffset="24"
+                    android:duration="477"
+                    android:valueFrom="0.804"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:startOffset="24"
+                    android:duration="477"
+                    android:valueFrom="0.804"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="main_5">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="24"
+                    android:duration="477"
+                    android:valueFrom="#F19777"
+                    android:valueTo="#F7DC9D"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="24"
+                    android:duration="477"
+                    android:valueFrom="0.761"
+                    android:valueTo="0.958"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sub_5">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="54"
+                    android:duration="447"
+                    android:valueFrom="#F19777"
+                    android:valueTo="#F7CE72"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="54"
+                    android:duration="447"
+                    android:valueFrom="0.18"
+                    android:valueTo="0.425"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="trail_5">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="114"
+                    android:duration="397"
+                    android:valueFrom="#F19777"
+                    android:valueTo="#F7C24E"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="114"
+                    android:duration="397"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.159"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo_5">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="64"
+                    android:duration="437"
+                    android:valueFrom="#F19777"
+                    android:valueTo="#F7C24E"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="64"
+                    android:duration="437"
+                    android:valueFrom="0.04"
+                    android:valueTo="0.184"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="col_6">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:startOffset="18"
+                    android:duration="480"
+                    android:valueFrom="0"
+                    android:valueTo="-36.19"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:startOffset="18"
+                    android:duration="480"
+                    android:valueFrom="0.813"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:startOffset="18"
+                    android:duration="480"
+                    android:valueFrom="0.813"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="main_6">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="18"
+                    android:duration="480"
+                    android:valueFrom="#F19978"
+                    android:valueTo="#BAE9DF"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="18"
+                    android:duration="480"
+                    android:valueFrom="0.783"
+                    android:valueTo="0.980"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sub_6">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="48"
+                    android:duration="450"
+                    android:valueFrom="#F19978"
+                    android:valueTo="#90DCC9"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="48"
+                    android:duration="450"
+                    android:valueFrom="0.18"
+                    android:valueTo="0.511"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="trail_6">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="108"
+                    android:duration="400"
+                    android:valueFrom="#F19978"
+                    android:valueTo="#6DD1B7"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="108"
+                    android:duration="400"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.212"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo_6">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="58"
+                    android:duration="440"
+                    android:valueFrom="#F19978"
+                    android:valueTo="#6DD1B7"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="58"
+                    android:duration="440"
+                    android:valueFrom="0.04"
+                    android:valueTo="0.217"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="col_7">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:startOffset="12"
+                    android:duration="483"
+                    android:valueFrom="0"
+                    android:valueTo="-50.53"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:startOffset="12"
+                    android:duration="483"
+                    android:valueFrom="0.822"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:startOffset="12"
+                    android:duration="483"
+                    android:valueFrom="0.822"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="main_7">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="12"
+                    android:duration="483"
+                    android:valueFrom="#F29B79"
+                    android:valueTo="#C3EEF7"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="12"
+                    android:duration="483"
+                    android:valueFrom="0.806"
+                    android:valueTo="0.980"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sub_7">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="42"
+                    android:duration="453"
+                    android:valueFrom="#F29B79"
+                    android:valueTo="#80DCEC"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="42"
+                    android:duration="453"
+                    android:valueFrom="0.18"
+                    android:valueTo="0.592"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="trail_7">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="102"
+                    android:duration="403"
+                    android:valueFrom="#F29B79"
+                    android:valueTo="#49CDE3"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="102"
+                    android:duration="403"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.264"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo_7">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="52"
+                    android:duration="443"
+                    android:valueFrom="#F29B79"
+                    android:valueTo="#49CDE3"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="52"
+                    android:duration="443"
+                    android:valueFrom="0.04"
+                    android:valueTo="0.247"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="col_8">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:startOffset="6"
+                    android:duration="487"
+                    android:valueFrom="0"
+                    android:valueTo="-61.74"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:startOffset="6"
+                    android:duration="487"
+                    android:valueFrom="0.831"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:startOffset="6"
+                    android:duration="487"
+                    android:valueFrom="0.831"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="main_8">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="6"
+                    android:duration="487"
+                    android:valueFrom="#F29C7A"
+                    android:valueTo="#DEEFFE"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="6"
+                    android:duration="487"
+                    android:valueFrom="0.828"
+                    android:valueTo="0.980"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sub_8">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="36"
+                    android:duration="457"
+                    android:valueFrom="#F29C7A"
+                    android:valueTo="#9FCDFD"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="36"
+                    android:duration="457"
+                    android:valueFrom="0.18"
+                    android:valueTo="0.656"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="trail_8">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="96"
+                    android:duration="407"
+                    android:valueFrom="#F29C7A"
+                    android:valueTo="#6BB1FC"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="96"
+                    android:duration="407"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.304"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo_8">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="46"
+                    android:duration="447"
+                    android:valueFrom="#F29C7A"
+                    android:valueTo="#6BB1FC"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="46"
+                    android:duration="447"
+                    android:valueFrom="0.04"
+                    android:valueTo="0.271"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="col_9">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:startOffset="0"
+                    android:duration="490"
+                    android:valueFrom="0"
+                    android:valueTo="-66.00"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:startOffset="0"
+                    android:duration="490"
+                    android:valueFrom="0.840"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:startOffset="0"
+                    android:duration="490"
+                    android:valueFrom="0.840"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="main_9">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="0"
+                    android:duration="490"
+                    android:valueFrom="#F29E7C"
+                    android:valueTo="#E6F2FF"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="0"
+                    android:duration="490"
+                    android:valueFrom="0.850"
+                    android:valueTo="0.980"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sub_9">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="30"
+                    android:duration="460"
+                    android:valueFrom="#F29E7C"
+                    android:valueTo="#A5CCFF"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="30"
+                    android:duration="460"
+                    android:valueFrom="0.18"
+                    android:valueTo="0.680"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="trail_9">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="90"
+                    android:duration="410"
+                    android:valueFrom="#F29E7C"
+                    android:valueTo="#70ADFF"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="90"
+                    android:duration="410"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.320"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo_9">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="40"
+                    android:duration="450"
+                    android:valueFrom="#F29E7C"
+                    android:valueTo="#70ADFF"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="40"
+                    android:duration="450"
+                    android:valueFrom="0.04"
+                    android:valueTo="0.280"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="col_10">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:startOffset="6"
+                    android:duration="487"
+                    android:valueFrom="0"
+                    android:valueTo="-61.74"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:startOffset="6"
+                    android:duration="487"
+                    android:valueFrom="0.831"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:startOffset="6"
+                    android:duration="487"
+                    android:valueFrom="0.831"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="main_10">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="6"
+                    android:duration="487"
+                    android:valueFrom="#F29C7A"
+                    android:valueTo="#DEEFFE"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="6"
+                    android:duration="487"
+                    android:valueFrom="0.828"
+                    android:valueTo="0.980"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sub_10">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="36"
+                    android:duration="457"
+                    android:valueFrom="#F29C7A"
+                    android:valueTo="#9FCDFD"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="36"
+                    android:duration="457"
+                    android:valueFrom="0.18"
+                    android:valueTo="0.656"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="trail_10">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="96"
+                    android:duration="407"
+                    android:valueFrom="#F29C7A"
+                    android:valueTo="#6BB1FC"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="96"
+                    android:duration="407"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.304"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo_10">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="46"
+                    android:duration="447"
+                    android:valueFrom="#F29C7A"
+                    android:valueTo="#6BB1FC"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="46"
+                    android:duration="447"
+                    android:valueFrom="0.04"
+                    android:valueTo="0.271"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="col_11">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:startOffset="12"
+                    android:duration="483"
+                    android:valueFrom="0"
+                    android:valueTo="-50.53"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:startOffset="12"
+                    android:duration="483"
+                    android:valueFrom="0.822"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:startOffset="12"
+                    android:duration="483"
+                    android:valueFrom="0.822"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="main_11">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="12"
+                    android:duration="483"
+                    android:valueFrom="#F29B79"
+                    android:valueTo="#C3EEF7"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="12"
+                    android:duration="483"
+                    android:valueFrom="0.806"
+                    android:valueTo="0.980"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sub_11">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="42"
+                    android:duration="453"
+                    android:valueFrom="#F29B79"
+                    android:valueTo="#80DCEC"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="42"
+                    android:duration="453"
+                    android:valueFrom="0.18"
+                    android:valueTo="0.592"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="trail_11">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="102"
+                    android:duration="403"
+                    android:valueFrom="#F29B79"
+                    android:valueTo="#49CDE3"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="102"
+                    android:duration="403"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.264"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo_11">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="52"
+                    android:duration="443"
+                    android:valueFrom="#F29B79"
+                    android:valueTo="#49CDE3"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="52"
+                    android:duration="443"
+                    android:valueFrom="0.04"
+                    android:valueTo="0.247"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="col_12">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:startOffset="18"
+                    android:duration="480"
+                    android:valueFrom="0"
+                    android:valueTo="-36.19"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:startOffset="18"
+                    android:duration="480"
+                    android:valueFrom="0.813"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:startOffset="18"
+                    android:duration="480"
+                    android:valueFrom="0.813"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="main_12">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="18"
+                    android:duration="480"
+                    android:valueFrom="#F19978"
+                    android:valueTo="#BAE9DF"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="18"
+                    android:duration="480"
+                    android:valueFrom="0.783"
+                    android:valueTo="0.980"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sub_12">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="48"
+                    android:duration="450"
+                    android:valueFrom="#F19978"
+                    android:valueTo="#90DCC9"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="48"
+                    android:duration="450"
+                    android:valueFrom="0.18"
+                    android:valueTo="0.511"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="trail_12">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="108"
+                    android:duration="400"
+                    android:valueFrom="#F19978"
+                    android:valueTo="#6DD1B7"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="108"
+                    android:duration="400"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.212"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo_12">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="58"
+                    android:duration="440"
+                    android:valueFrom="#F19978"
+                    android:valueTo="#6DD1B7"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="58"
+                    android:duration="440"
+                    android:valueFrom="0.04"
+                    android:valueTo="0.217"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="col_13">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:startOffset="24"
+                    android:duration="477"
+                    android:valueFrom="0"
+                    android:valueTo="-22.68"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:startOffset="24"
+                    android:duration="477"
+                    android:valueFrom="0.804"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:startOffset="24"
+                    android:duration="477"
+                    android:valueFrom="0.804"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="main_13">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="24"
+                    android:duration="477"
+                    android:valueFrom="#F19777"
+                    android:valueTo="#F7DC9D"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="24"
+                    android:duration="477"
+                    android:valueFrom="0.761"
+                    android:valueTo="0.958"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sub_13">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="54"
+                    android:duration="447"
+                    android:valueFrom="#F19777"
+                    android:valueTo="#F7CE72"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="54"
+                    android:duration="447"
+                    android:valueFrom="0.18"
+                    android:valueTo="0.425"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="trail_13">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="114"
+                    android:duration="397"
+                    android:valueFrom="#F19777"
+                    android:valueTo="#F7C24E"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="114"
+                    android:duration="397"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.159"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo_13">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="64"
+                    android:duration="437"
+                    android:valueFrom="#F19777"
+                    android:valueTo="#F7C24E"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="64"
+                    android:duration="437"
+                    android:valueFrom="0.04"
+                    android:valueTo="0.184"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="col_14">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:startOffset="31"
+                    android:duration="473"
+                    android:valueFrom="0"
+                    android:valueTo="-12.43"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:startOffset="31"
+                    android:duration="473"
+                    android:valueFrom="0.796"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:startOffset="31"
+                    android:duration="473"
+                    android:valueFrom="0.796"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="main_14">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="31"
+                    android:duration="473"
+                    android:valueFrom="#F19675"
+                    android:valueTo="#F7C593"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="31"
+                    android:duration="473"
+                    android:valueFrom="0.739"
+                    android:valueTo="0.888"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sub_14">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="61"
+                    android:duration="443"
+                    android:valueFrom="#F19675"
+                    android:valueTo="#F6B36F"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="61"
+                    android:duration="443"
+                    android:valueFrom="0.18"
+                    android:valueTo="0.341"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="trail_14">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="121"
+                    android:duration="393"
+                    android:valueFrom="#F19675"
+                    android:valueTo="#F6A452"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="121"
+                    android:duration="393"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.113"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo_14">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="71"
+                    android:duration="433"
+                    android:valueFrom="#F19675"
+                    android:valueTo="#F6A452"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="71"
+                    android:duration="433"
+                    android:valueFrom="0.04"
+                    android:valueTo="0.151"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="col_15">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:startOffset="37"
+                    android:duration="470"
+                    android:valueFrom="0"
+                    android:valueTo="-5.97"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:startOffset="37"
+                    android:duration="470"
+                    android:valueFrom="0.787"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:startOffset="37"
+                    android:duration="470"
+                    android:valueFrom="0.787"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="main_15">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="37"
+                    android:duration="470"
+                    android:valueFrom="#F19474"
+                    android:valueTo="#F4AA91"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="37"
+                    android:duration="470"
+                    android:valueFrom="0.717"
+                    android:valueTo="0.791"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sub_15">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="67"
+                    android:duration="440"
+                    android:valueFrom="#F19474"
+                    android:valueTo="#F39372"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="67"
+                    android:duration="440"
+                    android:valueFrom="0.18"
+                    android:valueTo="0.274"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="trail_15">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="127"
+                    android:duration="390"
+                    android:valueFrom="#F19474"
+                    android:valueTo="#F28059"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="127"
+                    android:duration="390"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.082"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo_15">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="77"
+                    android:duration="430"
+                    android:valueFrom="#F19474"
+                    android:valueTo="#F28059"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="77"
+                    android:duration="430"
+                    android:valueFrom="0.04"
+                    android:valueTo="0.123"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="col_16">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:startOffset="43"
+                    android:duration="467"
+                    android:valueFrom="0"
+                    android:valueTo="-2.50"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:startOffset="43"
+                    android:duration="467"
+                    android:valueFrom="0.778"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:startOffset="43"
+                    android:duration="467"
+                    android:valueFrom="0.778"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="main_16">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="43"
+                    android:duration="467"
+                    android:valueFrom="#F09273"
+                    android:valueTo="#F2A091"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="43"
+                    android:duration="467"
+                    android:valueFrom="0.694"
+                    android:valueTo="0.687"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sub_16">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="73"
+                    android:duration="437"
+                    android:valueFrom="#F09273"
+                    android:valueTo="#F18773"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="73"
+                    android:duration="437"
+                    android:valueFrom="0.18"
+                    android:valueTo="0.225"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="trail_16">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="133"
+                    android:duration="387"
+                    android:valueFrom="#F09273"
+                    android:valueTo="#F0735B"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="133"
+                    android:duration="387"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.062"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo_16">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="83"
+                    android:duration="427"
+                    android:valueFrom="#F09273"
+                    android:valueTo="#F0735B"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="83"
+                    android:duration="427"
+                    android:valueFrom="0.04"
+                    android:valueTo="0.102"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="col_17">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:startOffset="49"
+                    android:duration="463"
+                    android:valueFrom="0"
+                    android:valueTo="-0.92"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:startOffset="49"
+                    android:duration="463"
+                    android:valueFrom="0.769"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:startOffset="49"
+                    android:duration="463"
+                    android:valueFrom="0.769"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="main_17">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="49"
+                    android:duration="463"
+                    android:valueFrom="#F09171"
+                    android:valueTo="#F29E90"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="49"
+                    android:duration="463"
+                    android:valueFrom="0.672"
+                    android:valueTo="0.598"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sub_17">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="79"
+                    android:duration="433"
+                    android:valueFrom="#F09171"
+                    android:valueTo="#F18573"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="79"
+                    android:duration="433"
+                    android:valueFrom="0.18"
+                    android:valueTo="0.190"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="trail_17">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="139"
+                    android:duration="383"
+                    android:valueFrom="#F09171"
+                    android:valueTo="#F0715C"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="139"
+                    android:duration="383"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.051"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo_17">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="89"
+                    android:duration="423"
+                    android:valueFrom="#F09171"
+                    android:valueTo="#F0715C"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="89"
+                    android:duration="423"
+                    android:valueFrom="0.04"
+                    android:valueTo="0.087"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="col_18">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:startOffset="55"
+                    android:duration="460"
+                    android:valueFrom="0"
+                    android:valueTo="-0.30"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:startOffset="55"
+                    android:duration="460"
+                    android:valueFrom="0.760"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:startOffset="55"
+                    android:duration="460"
+                    android:valueFrom="0.760"
+                    android:valueTo="1.0"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="main_18">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="55"
+                    android:duration="460"
+                    android:valueFrom="#F08F70"
+                    android:valueTo="#F29D90"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="55"
+                    android:duration="460"
+                    android:valueFrom="0.650"
+                    android:valueTo="0.545"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="sub_18">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="85"
+                    android:duration="430"
+                    android:valueFrom="#F08F70"
+                    android:valueTo="#F18473"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="85"
+                    android:duration="430"
+                    android:valueFrom="0.18"
+                    android:valueTo="0.171"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="trail_18">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="145"
+                    android:duration="380"
+                    android:valueFrom="#F08F70"
+                    android:valueTo="#F0705C"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="145"
+                    android:duration="380"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.045"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo_18">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillColor"
+                    android:startOffset="95"
+                    android:duration="420"
+                    android:valueFrom="#F08F70"
+                    android:valueTo="#F0705C"
+                    android:valueType="colorType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:startOffset="95"
+                    android:duration="420"
+                    android:valueFrom="0.04"
+                    android:valueTo="0.078"
+                    android:valueType="floatType">
+                        <aapt:attr name="android:interpolator">
+                            <pathInterpolator android:pathData="M 0,0 C 0.22,1.0 0.36,1.0 1,1" />
+                        </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

@@ -1,5 +1,14 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.16 (55) — Hero wave fix, 7 декабря 2026
+
+- Применён `gravity-connection-hero-fix.patch` (коммит `d7e8fb8`):
+  расстояние до Hero-кривой считается в изотропных клетках сетки, поправлены
+  форма гребня и edge-mask.
+- APK `0.9.1-gravity.16` / code55 собран с прежним сертификатом; SHA-256
+  `56309362…56003`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feature/connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.15 (54) — Hero connection card, 7 декабря 2026
 
 - Применён патч `gravity-connection-hero.patch` (коммит `b464ce9`):

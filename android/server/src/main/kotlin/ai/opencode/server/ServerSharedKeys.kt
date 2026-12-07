@@ -474,6 +474,20 @@ object ServerSharedKeys {
     /** Agent Selection: the agent picked in each session. */
     val sessionAgents = SharedKey.fileStorage<Map<String, String>>(FileDirectory.Documents, "session-agents.json", emptyMap())
 
+    /** Gravity: the last model+variant picked per server persistence ID. */
+    val mgyDefaultModels = SharedKey.fileStorage<Map<String, ai.opencode.server.model.OpenCodeModelRef>>(
+        FileDirectory.Documents,
+        "mgy-default-models.json",
+        emptyMap(),
+    )
+
+    /** Gravity: the model+variant picked per server|session key. */
+    val mgySessionModels = SharedKey.fileStorage<Map<String, ai.opencode.server.model.OpenCodeModelRef>>(
+        FileDirectory.Documents,
+        "mgy-session-models.json",
+        emptyMap(),
+    )
+
     /** Each saved server's last Home snapshot, keyed by its persistence ID. */
     val cachedHomeSnapshots = SharedKey.fileStorage<Map<String, CachedHomeSnapshot>>(FileDirectory.Caches, "home-snapshots.json", emptyMap())
 

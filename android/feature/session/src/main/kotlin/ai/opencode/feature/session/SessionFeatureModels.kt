@@ -69,7 +69,7 @@ internal fun SessionFeature.reduceModelsAndFamily(state: State, action: Action):
                 val model = if (next.session == null) {
                     next.draftDefaultModel
                 } else {
-                    catalog.defaultModel?.ref
+                    catalog.newSessionModel(next.modelVariants.value)
                 }
                 next = next.copy(currentModel = model)
             }

@@ -820,4 +820,52 @@ class MgyApiTest {
         } finally {gateway.shutdown()}
     }
 
+    @Test
+    fun groupsModelsByEffortAndResolvesRawIds() {
+        val response = MgyModelsResponse(
+            models = listOf(
+                MgyModel(id = "gemini-4-neon-xhigh", name = "Gemini 4 Neon (XHigh)", supportsImages = true, maxTokens = 1_000_000),
+                MgyModel(id = "gemini-4-neon-high", name = "Gemini 4 Neon (High)", supportsImages = true, maxTokens = 1_000_000),
+                MgyModel(id = "gemini-4-neon-medium", name = "Gemini 4 Neon (Medium)", supportsImages = false, maxTokens = 500_000),
+                MgyModel(id = "orch-neon-medium", name = "Orchestrator (Neon) (Medium)", maxTokens = 200_000),
+                MgyModel(id = "orch-neon-high", name = "Orchestrator (Neon) (High)", maxTokens = 200_000),
+                MgyModel(id = "claude-opus-thinking", name = "Claude Opus 4.6 (Thinking)"),
+                MgyModel(id = "single-low", name = "Solo Model (Low)"),
+            ),
+            defaults = mapOf("gemini" to "gemini-4-neon-high"),
+        )
+
+        val indexed = MgyMapping.catalogWithIndex(response)
+        val models = indexed.catalog.models
+        assertEquals(4, models.size)
+
+        val gemini = models[0]
+        assertEquals("group:gemini-4-neon", gemini.modelID)
+        assertEquals("Gemini 4 Neon", gemini.name)
+        assertEquals(listOf("medium", "high", "xhigh"), gemini.variants)
+        assertEquals(setOf("image"), gemini.inputs)
+        assertEquals(1_000_000, gemini.contextLimit)
+
+        val orchestrator = models[1]
+        assertEquals("group:orchestrator-neon", orchestrator.modelID)
+        assertEquals("Orchestrator (Neon)", orchestrator.name)
+        assertEquals(listOf("medium", "high"), orchestrator.variants)
+
+        val claude = models[2]
+        assertEquals("claude-opus-thinking", claude.modelID)
+        assertEquals("Claude Opus 4.6 (Thinking)", claude.name)
+        assertTrue(claude.variants.isEmpty())
+
+        val solo = models[3]
+        assertEquals("single-low", solo.modelID)
+        assertEquals("Solo Model (Low)", solo.name)
+        assertTrue(solo.variants.isEmpty())
+
+        assertEquals(gemini.modelID, indexed.catalog.defaultModel?.modelID)
+        assertEquals("orch-neon-medium", indexed.resolveRawModelID(orchestrator.ref("medium")))
+        assertEquals("orch-neon-high", indexed.resolveRawModelID(orchestrator.ref(null)))
+        assertEquals("gemini-4-neon-xhigh", indexed.resolveRawModelID(gemini.ref("xhigh")))
+        assertEquals(orchestrator.ref("medium"), indexed.toGroupedRef("orch-neon-medium"))
+    }
+
 }

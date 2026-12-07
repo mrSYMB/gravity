@@ -16,8 +16,23 @@ import java.net.URI
 import java.time.Instant
 import java.time.OffsetDateTime
 
+internal data class MgyModelCatalogIndex(
+    val catalog: OpenCodeModelCatalog,
+    private val groupedToRaw: Map<String, Map<String, String>> = emptyMap(),
+    private val groupDefaults: Map<String, String> = emptyMap(),
+    private val rawToGrouped: Map<String, OpenCodeModelRef> = emptyMap(),
+) {
+    fun resolveRawModelID(ref: OpenCodeModelRef): String =
+        groupedToRaw[ref.id]?.get(ref.variant) ?: groupDefaults[ref.id] ?: ref.id
+
+    fun toGroupedRef(rawModelID: String): OpenCodeModelRef? = rawToGrouped[rawModelID]
+}
+
 /** Pure mappings from mgy's client API into the models the OpenCode UI already consumes. */
 internal object MgyMapping {
+
+    private val EFFORT_SUFFIX_REGEX =
+        Regex("""^(.*)\s+\((none|minimal|low|medium|high|xhigh|extra\s+high|max|ultra)\)$""", RegexOption.IGNORE_CASE)
 
     fun export(sessionID: String, summary: MgyTrajectorySummary, messages: List<MgyMessage>): ByteArray =
         buildJsonObject {
@@ -198,12 +213,75 @@ internal object MgyMapping {
         )
     }
 
-    fun catalog(response: MgyModelsResponse): OpenCodeModelCatalog {
-        val models = response.models
+    fun catalog(response: MgyModelsResponse): OpenCodeModelCatalog = catalogWithIndex(response).catalog
+
+    fun catalogWithIndex(response: MgyModelsResponse): MgyModelCatalogIndex {
+        val rawModels = response.models
             .filter { it.id.isNotBlank() }
             .distinctBy { it.id }
-            .map { model ->
-                OpenCodeModel(
+
+        val parsedByModelId = HashMap<String, Pair<String, String>>(rawModels.size)
+        val groupedByBaseName = LinkedHashMap<String, LinkedHashMap<String, MgyModel>>()
+        for (model in rawModels) {
+            val displayName = model.name.ifBlank { model.id }.trim()
+            val match = EFFORT_SUFFIX_REGEX.matchEntire(displayName) ?: continue
+            val baseName = match.groupValues[1].trim()
+            if (baseName.isEmpty()) continue
+            val rawEffort = match.groupValues[2].lowercase().replace(Regex("""\s+"""), " ")
+            val effort = if (rawEffort == "extra high") "xhigh" else rawEffort
+            parsedByModelId[model.id] = baseName to effort
+            val bucket = groupedByBaseName.getOrPut(baseName) { LinkedHashMap() }
+            bucket.putIfAbsent(effort, model)
+        }
+
+        val preferred = response.defaults["gemini"]
+            ?: response.modelPreferences?.favoriteModel1
+            ?: response.desktopActiveModel
+
+        val groupedToRaw = LinkedHashMap<String, Map<String, String>>()
+        val groupDefaults = LinkedHashMap<String, String>()
+        val rawToGrouped = LinkedHashMap<String, OpenCodeModelRef>()
+        val emittedGroups = HashSet<String>()
+        val models = ArrayList<OpenCodeModel>(rawModels.size)
+
+        for (model in rawModels) {
+            val parsed = parsedByModelId[model.id]
+            val bucket = parsed?.let { groupedByBaseName[it.first] }
+            if (parsed != null && bucket != null && bucket.size >= 2) {
+                val baseName = parsed.first
+                if (!emittedGroups.add(baseName)) continue
+                val slug = baseName.lowercase()
+                    .replace(Regex("[^a-z0-9]+"), "-")
+                    .trim('-')
+                    .ifEmpty { baseName.hashCode().toUInt().toString(16) }
+                var groupId = "group:$slug"
+                if (groupedToRaw.containsKey(groupId)) groupId = "$groupId-${groupedToRaw.size}"
+
+                val sortedVariants = ModelVariant.sorted(bucket.keys.toList())
+                val groupModels = bucket.values
+                groupedToRaw[groupId] = bucket.mapValues { (_, entry) -> entry.id }
+                val preferredInGroup = preferred?.let { target ->
+                    groupModels.firstOrNull { it.id == target }?.id
+                }
+                groupDefaults[groupId] = preferredInGroup
+                    ?: bucket["high"]?.id
+                    ?: bucket["medium"]?.id
+                    ?: groupModels.first().id
+                for ((effort, entry) in bucket) {
+                    rawToGrouped[entry.id] = OpenCodeModelRef(groupId, "antigravity", effort)
+                }
+
+                models += OpenCodeModel(
+                    modelID = groupId,
+                    providerID = "antigravity",
+                    name = baseName,
+                    inputs = if (groupModels.any { it.supportsImages }) setOf("image") else emptySet(),
+                    contextLimit = groupModels.mapNotNull { it.maxTokens }.maxOrNull(),
+                    variants = sortedVariants,
+                    canonicalProviderID = groupModels.firstNotNullOfOrNull { it.provider.ifBlank { null } },
+                )
+            } else {
+                models += OpenCodeModel(
                     modelID = model.id,
                     providerID = "antigravity",
                     name = model.name.ifBlank { model.id },
@@ -212,12 +290,16 @@ internal object MgyMapping {
                     canonicalProviderID = model.provider.ifBlank { null },
                 )
             }
-        val preferred = response.defaults["gemini"]
-            ?: response.modelPreferences?.favoriteModel1
-            ?: response.desktopActiveModel
-        return OpenCodeModelCatalog(
-            models = models,
-            defaultModel = models.firstOrNull { it.modelID == preferred } ?: models.firstOrNull(),
+        }
+
+        val preferredGroupedID = preferred?.let { rawToGrouped[it]?.id }
+        val defaultModel = models.firstOrNull { it.modelID == (preferredGroupedID ?: preferred) }
+            ?: models.firstOrNull()
+        return MgyModelCatalogIndex(
+            catalog = OpenCodeModelCatalog(models = models, defaultModel = defaultModel),
+            groupedToRaw = groupedToRaw,
+            groupDefaults = groupDefaults,
+            rawToGrouped = rawToGrouped,
         )
     }
 

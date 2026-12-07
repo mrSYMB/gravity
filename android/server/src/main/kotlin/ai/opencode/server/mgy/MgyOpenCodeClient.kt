@@ -1,6 +1,9 @@
 package ai.opencode.server.mgy
 
 import ai.opencode.core.dependencies.dependency
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
+import ai.opencode.server.ServerSharedKeys
 import ai.opencode.server.live.MarkdownImageCache
 import ai.opencode.server.live.markdownImageCacheKey
 import ai.opencode.server.OpenCodeClient
@@ -28,6 +31,7 @@ internal object MgyOpenCodeClient {
 
     private val apis = ConcurrentHashMap<OpenCodeServer, MgyApi>()
     private val selectedModels = ConcurrentHashMap<String, String>()
+    private val catalogIndexes = ConcurrentHashMap<String, MgyModelCatalogIndex>()
 
     /** Seeds a new stream; each collector owns its subsequent diff baseline. */
     private val latestSnapshots = ConcurrentHashMap<String, Map<String, MgyTrajectorySummary>>()
@@ -46,6 +50,29 @@ internal object MgyOpenCodeClient {
     private fun sessionKey(server: OpenCodeServer, sessionID: String): String =
         "${server.persistenceID}|$sessionID"
 
+    private fun resolveRawModelID(server: OpenCodeServer, ref: OpenCodeModelRef): String =
+        catalogIndexes[server.persistenceID]?.resolveRawModelID(ref) ?: ref.id
+
+    private fun normalizeModelRef(server: OpenCodeServer, ref: OpenCodeModelRef): OpenCodeModelRef =
+        catalogIndexes[server.persistenceID]?.toGroupedRef(ref.id) ?: ref
+
+    private fun savedSessionModel(server: OpenCodeServer, sessionID: String): OpenCodeModelRef? =
+        shared(ServerSharedKeys.mgySessionModels).value[sessionKey(server, sessionID)]
+            ?.let { normalizeModelRef(server, it) }
+
+    private fun savedDefaultModel(server: OpenCodeServer): OpenCodeModelRef? =
+        shared(ServerSharedKeys.mgyDefaultModels).value[server.persistenceID]
+            ?.let { normalizeModelRef(server, it) }
+
+    private fun resolvedSendModel(server: OpenCodeServer, sessionID: String): String? {
+        selectedModels[sessionKey(server, sessionID)]?.let { return it }
+        val ref = savedSessionModel(server, sessionID) ?: savedDefaultModel(server) ?: return null
+        return resolveRawModelID(server, ref)
+    }
+
+    private fun OpenCodeSession.withSavedModel(server: OpenCodeServer): OpenCodeSession =
+        if (model != null) this else copy(model = savedSessionModel(server, id) ?: savedDefaultModel(server))
+
     /** The probe shared by the connection screen and ServerLink's address race. */
     internal suspend fun health(server: OpenCodeServer) {
         val status = api(server).status()
@@ -62,7 +89,7 @@ internal object MgyOpenCodeClient {
             val mgy = api(server)
             val projects = MgyMapping.projects(mgy.projects())
             val trajectories = mgy.trajectories().trajectorySummaries
-            val sessions = MgyMapping.sessions(trajectories, projects)
+            val sessions = MgyMapping.sessions(trajectories, projects).map { it.withSavedModel(server) }
             val roots = sessions.filter { it.parentID == null && !it.isArchived }
             val activeIDs = trajectories.filterValues { MgyMapping.isRunning(it) }.keys
             latestSnapshots[server.persistenceID] = trajectories
@@ -99,12 +126,14 @@ internal object MgyOpenCodeClient {
             MgyMapping.sessions(mgy.trajectories().trajectorySummaries, projects)
                 .filter { it.parentID == null && !it.isArchived && (text.isEmpty() || it.title.contains(text, ignoreCase = true)) }
                 .take(limit)
+                .map { it.withSavedModel(server) }
         },
         sessionPage = { server, request, limit ->
             val mgy = api(server)
             val projects = MgyMapping.projects(mgy.projects())
             val sessions = MgyMapping.sessions(mgy.trajectories().trajectorySummaries, projects)
                 .filter { it.parentID == null && !it.isArchived }
+                .map { it.withSavedModel(server) }
             when (request) {
                 is OpenCodeSessionPageRequest.Search ->
                     OpenCodeSessionPage(
@@ -133,7 +162,7 @@ internal object MgyOpenCodeClient {
             val mgy = api(server)
             val running = runningNow(server, sessionID)
             val strategy = if (!running) null else if (delivery == OpenCodeDelivery.Queue) 2 else DELIVERY_NEXT_INVOCATION
-            mgy.sendMessage(sessionID, prompt, selectedModels[sessionKey(server, sessionID)], messageID, strategy, media, quotes = quotes)
+            mgy.sendMessage(sessionID, prompt, resolvedSendModel(server, sessionID), messageID, strategy, media, quotes = quotes)
         },
         sendDeliveredPrompt = { server, sessionID, text, delivery ->
             val messageID = PromptContext.messageID.current() ?: ai.opencode.server.ServerIDClient.currentMessageID()
@@ -143,7 +172,7 @@ internal object MgyOpenCodeClient {
             val prompt = promptText(text, emptyList(), PromptContext.mentions.current())
             val quotes = PromptContext.quotes.current()
             if (prompt.isBlank() && quotes.isEmpty()) throw OpenCodeClientError("The prompt is empty.")
-            mgy.sendMessage(sessionID, prompt, selectedModels[sessionKey(server, sessionID)], messageID, strategy, quotes = quotes)
+            mgy.sendMessage(sessionID, prompt, resolvedSendModel(server, sessionID), messageID, strategy, quotes = quotes)
             val admitted = kotlinx.coroutines.withTimeoutOrNull(30_000) {
                 while (true) {
                     val update = mgy.messages(sessionID, 30)
@@ -203,6 +232,7 @@ internal object MgyOpenCodeClient {
             val mgy = api(server)
             val summaries = mgy.trajectories().trajectorySummaries
             val sessions = MgyMapping.sessions(summaries, MgyMapping.projects(mgy.projects()))
+                .map { it.withSavedModel(server) }
             val ids = mutableSetOf(root.id)
             var expanded: Boolean
             do {
@@ -213,7 +243,21 @@ internal object MgyOpenCodeClient {
             } while (expanded)
             OpenCodeSessionFamily(sessions.filter { it.id in ids }, summaries.filter { it.key in ids && MgyMapping.isRunning(it.value) }.keys)
         },
-        modelCatalog = { server, _ -> MgyMapping.catalog(api(server).models()) },
+        modelCatalog = { server, _ ->
+            val indexed = MgyMapping.catalogWithIndex(api(server).models())
+            catalogIndexes[server.persistenceID] = indexed
+            val models = indexed.catalog.models
+            val savedModel = savedDefaultModel(server)?.let { models.model(it) }
+            val recentModel = if (savedModel != null) {
+                null
+            } else {
+                shared(SharedKeys.recentModelIDs).value
+                    .asSequence()
+                    .mapNotNull { recentID -> models.firstOrNull { it.id == recentID } }
+                    .firstOrNull()
+            }
+            indexed.catalog.copy(defaultModel = savedModel ?: recentModel ?: indexed.catalog.defaultModel)
+        },
         listDirectory = { server, path ->
             val result = api(server).directories(path)
             OpenCodeDirectoryListing(
@@ -222,7 +266,9 @@ internal object MgyOpenCodeClient {
             )
         },
         switchModel = { server, sessionID, model ->
-            selectedModels[sessionKey(server, sessionID)] = model.id
+            selectedModels[sessionKey(server, sessionID)] = resolveRawModelID(server, model)
+            shared(ServerSharedKeys.mgySessionModels).update { it + (sessionKey(server, sessionID) to model) }
+            shared(ServerSharedKeys.mgyDefaultModels).update { it + (server.persistenceID to model) }
         },
         familyPendingRequests = { server, sessionIDs, _ ->
             val forms = sessionIDs.mapNotNull { sessionID ->
@@ -260,7 +306,7 @@ internal object MgyOpenCodeClient {
                 MgyMapping.sessionDirectory(summary).orEmpty(),
                 projects,
             )
-            MgyMapping.session(sessionID, summary, project)
+            MgyMapping.session(sessionID, summary, project).withSavedModel(server)
         },
         notifyPluginStatus = { _ -> OpenCodeNotifyPluginStatus.Missing },
         runningJobs = { server, sessionID ->
@@ -392,7 +438,7 @@ internal object MgyOpenCodeClient {
         sendCommand = { server, sessionID, name, text, mentions, delivery ->
             val prompt = promptText(text, emptyList(), mentions)
             val strategy = if (!runningNow(server, sessionID)) null else if (delivery == OpenCodeDelivery.Queue) 2 else 1
-            api(server).sendMessage(sessionID, prompt, selectedModels[sessionKey(server, sessionID)],
+            api(server).sendMessage(sessionID, prompt, resolvedSendModel(server, sessionID),
                 ai.opencode.server.ServerIDClient.currentMessageID(), strategy, commandName = name)
         },
         cachedMarkdownImage = { dependency(MarkdownImageCache).image("markdown:$it") },
@@ -566,13 +612,16 @@ internal object MgyOpenCodeClient {
         val mgy = api(server)
         val projects = MgyMapping.projects(mgy.projects())
         val project = projectFor(directory, projects)
-        val model = selectedModels[cacheKey]
+        val model = resolvedSendModel(server, requestedID)
         val cascadeID = mgy.createCascade(
             workspaceUri = directory.takeIf { it.isNotBlank() }?.let(::fileURI),
             projectId = project?.id ?: "outside-of-project",
             model = model,
         )
         if (model != null) selectedModels[sessionKey(server, cascadeID)] = model
+        savedSessionModel(server, requestedID)?.let { pickedRef ->
+            shared(ServerSharedKeys.mgySessionModels).update { it + (sessionKey(server, cascadeID) to pickedRef) }
+        }
         return sessionCopy(
             sessionID = cascadeID,
             directory = directory,

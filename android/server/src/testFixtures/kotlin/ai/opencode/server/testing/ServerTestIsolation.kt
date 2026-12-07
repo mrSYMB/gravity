@@ -22,6 +22,8 @@ class ServerTestIsolation : TestIsolationGuard.Plugin {
             ),
             TestIsolationGuard.sharedProbe("Shared.sessionAgents", ServerSharedKeys.sessionAgents, "{}"),
             TestIsolationGuard.sharedProbe("Shared.knownPrimaryAgents", ServerSharedKeys.knownPrimaryAgents, "[]"),
+            TestIsolationGuard.sharedProbe("Shared.mgyDefaultModels", ServerSharedKeys.mgyDefaultModels, "{}"),
+            TestIsolationGuard.sharedProbe("Shared.mgySessionModels", ServerSharedKeys.mgySessionModels, "{}"),
         )
     }
 }

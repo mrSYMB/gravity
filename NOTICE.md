@@ -14,19 +14,23 @@ Renaming the product does not transfer authorship of its upstream code.
   or obtain written confirmation from the copyright holder.
 - Inter and OpenMono use their bundled OFL licenses; mermaid/other dependency
   notices remain in the Android source and shipped application.
-- The MIT licenses cover code, not trademarks or artwork. Existing Antigravity-derived
-  launcher/file artwork remains a separate attribution/rights question before wider
-  distribution; no trademark rights are claimed here. The product name Gravity and
-  descriptive "based on OpenCode Android / Multigravity" references are not an
-  official endorsement by Google, Anomaly or the Multigravity authors.
+- The MIT licenses cover code, not trademarks or artwork. The launcher, adaptive,
+  splash, welcome and project marks are original Gravity artwork supplied by the
+  project owner on 2026-12-07. The small ribbon in the Working line
+  (`feature/session/src/main/res/drawable/antigravity_mark.xml`) is still
+  Antigravity-derived and should be replaced before public distribution. No
+  trademark rights are claimed here. The product name Gravity and descriptive
+  "based on OpenCode Android / Multigravity" references are not an official
+  endorsement by Google, Anomaly or the Multigravity authors.
 - Connecting to a locally installed Antigravity desktop is also subject to Google's
   Antigravity terms; the upstream MIT licenses do not grant rights to that service.
 
 The prepared bundle is local/private only. Before publishing APK/source to a public
-audience, replace or clear the Antigravity-derived artwork, review the Antigravity
-terms, and refresh the Android snapshot to a licensed commit (or obtain permission).
+audience, replace the remaining Working ribbon and any other Antigravity-derived
+artwork, review the Antigravity terms, and refresh the Android snapshot to a
+licensed commit (or obtain permission).
 
-Primary references (checked 2026-12-06):
+Primary references (checked 2026-12-07):
 https://github.com/GHSaiMo/antigravity-mobile/blob/main/LICENSE
 https://github.com/anomalyco/opencode-android/blob/dev/LICENSE
 https://github.com/anomalyco/opencode-android/commit/895c6ddd77afbf5b189229dc5b8e4ec9e16fdd77

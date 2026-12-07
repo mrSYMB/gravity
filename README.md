@@ -1,5 +1,7 @@
 # Gravity
 
+<p align="center"><img src="docs/gravity-orb.png" width="180" alt="Gravity"></p>
+
 Личный Android-клиент для работы с Antigravity на своих компьютерах.
 На Windows работает шлюз Gravity со значком в трее; телефон подключается через Tailscale.
 

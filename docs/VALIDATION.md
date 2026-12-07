@@ -1,5 +1,17 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.10 (49) — иконки, 7 декабря 2026
+
+- Добавлен комплект оригинальных иконок Gravity: adaptive `mipmap-anydpi-v26`,
+  background/foreground/monochrome во всех пяти плотностях, legacy
+  `ic_launcher`/`ic_launcher_round`, splash, welcome и project marks.
+- APK `0.9.1-gravity.10` / code49 собран `:app:assembleRelease` с прежним
+  сертификатом `2491ebd8…f30edb`; `aapt dump badging` показывает versionCode 49,
+  `apksigner verify` пройден. APK установлен на эмулятор, Welcome-экран
+  открывается; launcher-иконка заменена.
+- Старые `antigravity_foreground/mark/monochrome` удалены. В строке Working
+  остаётся маленький Antigravity-ribbon — заменить до публичного релиза.
+
 ## v0.9.1-gravity.3 — 6 декабря 2026
 
 - Android `0.9.1-gravity.9` / code48 собран `:app:assembleRelease` с приватным

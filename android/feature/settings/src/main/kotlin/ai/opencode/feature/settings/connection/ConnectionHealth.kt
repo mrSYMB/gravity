@@ -10,11 +10,11 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * The Settings connection card's model: one beat per health check, drawn like an EKG, and the
- * status the card shows.
+ * The Settings connection card's model: one beat per health check, and the status the card shows.
+ * The card's trace draws the Gravity sine; the beats still time status changes.
  *
- * The status follows the trace, not the network, so it lags the link by a beat: a measured state
- * lands on its beat's spike, Reconnecting when the first unanswered check would have been answered,
+ * The status follows the checks, not the network, so it lags the link by a beat: a measured state
+ * lands on its beat, Reconnecting when the first unanswered check would have been answered,
  * Unstable when a check goes unanswered. Offline, Sign-in failed and Switching show at once.
  *
  * Times are seconds on the `Clock` dependency's monotonic clock. A plain mutable model owned by

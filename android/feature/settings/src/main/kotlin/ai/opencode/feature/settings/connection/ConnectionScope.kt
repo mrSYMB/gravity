@@ -28,11 +28,12 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The connection card's EKG, an LED dot matrix drawing one beat per health check as a monitor
- * sweep, with an erase gap ahead of the pen and older beats fading. Green while connected, orange
+ * The connection card's signal, an LED dot matrix drawing a traveling Gravity sine over the health
+ * sweep, with an erase gap ahead of the pen and older columns fading. Green while connected, orange
  * while slow or unstable, pearl or ink while reconnecting or switching, and red only while offline.
  *
  * One AGSL [RuntimeShader] rect ([ConnectionScopeShaders]) over the CPU-lit field, ticked at 30
@@ -242,9 +243,8 @@ internal class ConnectionScopeRenderer {
 }
 
 /**
- * The monitor sweep on the dot grid (`prototypes/settings-connection/main.js`'s `sweep`): each
- * column is the trace at its moment, the pen at the newest with an erase gap ahead of it, older
- * beats dimmer, and per-dot afterglow.
+ * The monitor sweep on the dot grid: each column is the Gravity sine at its moment, the pen at the
+ * newest with an erase gap ahead of it, older columns dimmer, and per-dot afterglow.
  */
 internal class ConnectionTraceRaster {
     private var grid: DotScopeGrid? = null
@@ -260,6 +260,12 @@ internal class ConnectionTraceRaster {
     companion object {
         /** Seconds for the phosphor's afterglow. */
         const val afterglow = 0.14
+
+        /** Seconds per sine cycle on the card's trace. */
+        const val wavePeriod = 1.6
+
+        /** The sine's peak as a fraction of the trace amplitude. */
+        const val waveAmplitude = 0.62f
 
         private fun ease(p: Double): Double = 0.5 - 0.5 * cos(PI * min(1.0, max(0.0, p)))
     }
@@ -294,14 +300,8 @@ internal class ConnectionTraceRaster {
         val mid = rows * 0.6f
         val amp = rows * 0.42f
         val sweep = ConnectionHealth.sweep
-        val span = sweep / n
         val gap = max(3, (n * 0.06f).roundToInt()).toDouble()
 
-        val beats = if (still) {
-            ConnectionTrace.stillBeats(health.display, t)
-        } else {
-            health.beats.filter { it.time > t - sweep * 1.1 - ConnectionTrace.beatLength }
-        }
         val showsOffline = health.display.status == ConnectionHealth.Status.offline ||
             health.display.status == ConnectionHealth.Status.signInFailed
         val offline: (Double) -> Boolean = if (still) { _ -> showsOffline } else { x -> health.isOffline(x) }
@@ -321,7 +321,8 @@ internal class ConnectionTraceRaster {
             val behind = (head - i + n) % n.toDouble()
             val tw = t - behind / n * sweep
             val blank = behind > n - gap || (t >= health.clearAt && tw < health.clearAt) || (erase >= 0 && i < erase)
-            ys[i] = mid - amp * (if (blank) 0f else ConnectionTrace.sample(tw, span, beats, offline).toFloat())
+            val wave = if (blank || offline(tw)) 0.0 else sin(tw / wavePeriod * 2.0 * PI) * waveAmplitude
+            ys[i] = mid - amp * wave.toFloat()
             val brightness = if (blank) 0f else (floor + (1 - floor) * exp(-(t - tw) / 2.2)).toFloat()
             val isRed = red(tw)
             main[i] = if (isRed) 0f else brightness

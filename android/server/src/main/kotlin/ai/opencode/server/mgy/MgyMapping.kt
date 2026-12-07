@@ -33,6 +33,26 @@ internal object MgyMapping {
 
     private val EFFORT_SUFFIX_REGEX =
         Regex("""^(.*)\s+\((none|minimal|low|medium|high|xhigh|extra\s+high|max|ultra)\)$""", RegexOption.IGNORE_CASE)
+    private val OPENAI_NAME_REGEX = Regex("""\b(gpt|o1|o3|o4)\b""", RegexOption.IGNORE_CASE)
+
+    private fun canonicalProviderFor(rawProvider: String, name: String): String? {
+        val provider = rawProvider.trim().lowercase()
+        when {
+            "google" in provider || "gemini" in provider -> return "google"
+            "anthropic" in provider || "claude" in provider -> return "anthropic"
+            "openai" in provider -> return "openai"
+            "xai" in provider || "grok" in provider -> return "xai"
+            "deepseek" in provider -> return "deepseek"
+            "mistral" in provider -> return "mistral"
+        }
+        val lowerName = name.lowercase()
+        return when {
+            "gemini" in lowerName -> "google"
+            "claude" in lowerName -> "anthropic"
+            OPENAI_NAME_REGEX.containsMatchIn(lowerName) -> "openai"
+            else -> null
+        }
+    }
 
     fun export(sessionID: String, summary: MgyTrajectorySummary, messages: List<MgyMessage>): ByteArray =
         buildJsonObject {
@@ -278,16 +298,17 @@ internal object MgyMapping {
                     inputs = if (groupModels.any { it.supportsImages }) setOf("image") else emptySet(),
                     contextLimit = groupModels.mapNotNull { it.maxTokens }.maxOrNull(),
                     variants = sortedVariants,
-                    canonicalProviderID = groupModels.firstNotNullOfOrNull { it.provider.ifBlank { null } },
+                    canonicalProviderID = groupModels.firstNotNullOfOrNull { canonicalProviderFor(it.provider, baseName) },
                 )
             } else {
+                val displayName = model.name.ifBlank { model.id }
                 models += OpenCodeModel(
                     modelID = model.id,
                     providerID = "antigravity",
-                    name = model.name.ifBlank { model.id },
+                    name = displayName,
                     inputs = if (model.supportsImages) setOf("image") else emptySet(),
                     contextLimit = model.maxTokens,
-                    canonicalProviderID = model.provider.ifBlank { null },
+                    canonicalProviderID = canonicalProviderFor(model.provider, displayName),
                 )
             }
         }

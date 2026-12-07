@@ -845,16 +845,19 @@ class MgyApiTest {
         assertEquals(listOf("medium", "high", "xhigh"), gemini.variants)
         assertEquals(setOf("image"), gemini.inputs)
         assertEquals(1_000_000, gemini.contextLimit)
+        assertEquals("google", gemini.canonicalProviderID)
 
         val orchestrator = models[1]
         assertEquals("group:orchestrator-neon", orchestrator.modelID)
         assertEquals("Orchestrator (Neon)", orchestrator.name)
         assertEquals(listOf("medium", "high"), orchestrator.variants)
+        assertEquals(null, orchestrator.canonicalProviderID)
 
         val claude = models[2]
         assertEquals("claude-opus-thinking", claude.modelID)
         assertEquals("Claude Opus 4.6 (Thinking)", claude.name)
         assertTrue(claude.variants.isEmpty())
+        assertEquals("anthropic", claude.canonicalProviderID)
 
         val solo = models[3]
         assertEquals("single-low", solo.modelID)

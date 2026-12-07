@@ -21,6 +21,7 @@ fun SessionsSettingsView(store: SettingsStore) {
     val agentSelection by remember { shared(SharedKeys.agentSelection).flow }.collectAsState()
     val defaultAgent by remember { shared(SharedKeys.defaultAgentID).flow }.collectAsState()
     val agents by remember { shared(ServerSharedKeys.knownPrimaryAgents).flow }.collectAsState()
+    val isGravityOnly = agents.singleOrNull()?.id == "antigravity"
     val send = { action: HomeSettingsFeature.Action -> store.send(SettingsFeature.Action.Settings(action)) }
     val composerHeader = stringResource(R.string.settings_sessions_composer_header)
     val newSessionsHeader = stringResource(R.string.settings_sessions_new_sessions_header)
@@ -33,13 +34,15 @@ fun SessionsSettingsView(store: SettingsStore) {
                 checked = returnKeySends,
                 onCheckedChange = { send(HomeSettingsFeature.Action.ReturnKeySendsChanged(it)) },
             )
-            SettingsToggleRow(
-                stringResource(CoreR.string.core_experiment_agent_selection_title),
-                checked = agentSelection,
-                onCheckedChange = { send(HomeSettingsFeature.Action.AgentSelectionChanged(it)) },
-            )
+            if (!isGravityOnly) {
+                SettingsToggleRow(
+                    stringResource(CoreR.string.core_experiment_agent_selection_title),
+                    checked = agentSelection,
+                    onCheckedChange = { send(HomeSettingsFeature.Action.AgentSelectionChanged(it)) },
+                )
+            }
         }
-        if (agentSelection) {
+        if (agentSelection && !isGravityOnly) {
             settingsSection(
                 key = "default-agent",
                 header = newSessionsHeader,

@@ -163,6 +163,22 @@ fun OnePickerProviderMark(
         TemplateAssetImage(asset, modifier.size(size), tint)
         return
     }
+    if (providerID.equals("antigravity", ignoreCase = true)) {
+        val color = if (tint.isSpecified) tint else LocalContentColor.current
+        Canvas(modifier.size(size).clearAndSetSemantics {}) {
+            val dotRadius = this.size.minDimension * 0.085f
+            val xOffsets = floatArrayOf(0.16f, 0.33f, 0.50f, 0.67f, 0.84f)
+            val crestY = floatArrayOf(0.62f, 0.42f, 0.28f, 0.42f, 0.62f)
+            val baseY = this.size.height * 0.72f
+            val baseColor = color.copy(alpha = 0.28f)
+            for (i in xOffsets.indices) {
+                val x = this.size.width * xOffsets[i]
+                drawCircle(color = baseColor, radius = dotRadius, center = Offset(x, baseY))
+                drawCircle(color = color, radius = dotRadius, center = Offset(x, this.size.height * crestY[i]))
+            }
+        }
+        return
+    }
     val initial = remember(providerID) { OnePickerProviderMark.fallbackInitial(providerID) }
     val color = if (tint.isSpecified) tint else LocalContentColor.current
     val measurer = rememberTextMeasurer()

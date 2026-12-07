@@ -319,9 +319,6 @@ private fun SettingsRootPage(store: SettingsStore) {
                     }
                 }
             }
-            settingsSection(key = "whats-new") {
-                SettingsRow(stringResource(R.string.settings_whats_new_title), "sparkles", SettingsTint.Orange, modifier = returnFocus.on(SettingsPage.WhatsNew)) { push(SettingsPage.WhatsNew) }
-            }
             settingsSection(
                 key = "experimental",
                 footer = {

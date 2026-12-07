@@ -1,5 +1,19 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.20 (59) — dot quotas + cleanup, 7 декабря 2026
+
+- Применён `gravity-dot-quotas-and-cleanup.patch` (коммит `85c1631`):
+  дот-матричные quota rings, Antigravity-глиф провайдера, чистка Settings,
+  канонизация провайдеров моделей.
+- `:server:testDebugUnitTest`: 413 тестов, 2 старых падения.
+- `:feature:settings:testDebugUnitTest`: 102 теста, 2 старых падения
+  (`OpenCode` vs `OpenCode Console`, Robolectric native).
+- `:feature:composer:testDebugUnitTest`: 214 тестов, 15 падений — все
+  Robolectric native (`ColorSpace`/`ShadowWrangler`/`RenderNode`), не логика.
+- APK `0.9.1-gravity.20` / code59 собран с прежним сертификатом; SHA-256
+  `FC001F7D…049BF5`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feature/connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.19 (58) — model variants + persistence, 7 декабря 2026
 
 - Применён `gravity-model-variants-and-persist.patch` (коммит `e388ab5`):

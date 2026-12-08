@@ -1,5 +1,19 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.36 (75) — adaptive Brick cards, 9 декабря 2026
+
+- `gravity-brick-compact-multi.patch` уже присутствовал в ветке
+  (`3c93a99`, adaptive dot-matrix Brick cards с inline thumbs и file tray)
+  вместе с API-фиксом `4e4b3c3`; повторно не применялся.
+- `:feature:transcript`: 243 теста, 4 старых падения (1 Robolectric native
+  + 3 устаревшие типографские проверки), 1 skipped; новые
+  `TranscriptBrickParserTests` прошли.
+- `:feature:session`: 872 теста, 5 старых/env-падений.
+- Новых регрессов нет.
+- APK `0.9.1-gravity.36` / code75 собран с прежним сертификатом; SHA-256
+  `E1EF75D5…792726`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feat/gravity-connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.35 (74) — Gravity Studio Phase 2, 8 декабря 2026
 
 - Применён `gravity-studio-phase2.patch` (коммит `7997510`) через

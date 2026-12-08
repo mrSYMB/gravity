@@ -185,10 +185,10 @@ internal fun pendingBricksFromQuotes(
     )
 }
 
-private fun formatPendingByteSize(byteCount: Int): String? = when {
-    byteCount <= 0 -> null
-    byteCount < 1024 -> "$byteCount B"
-    byteCount < 1024 * 1024 -> "${byteCount / 1024} KB"
+private fun formatPendingByteSize(byteCount: Long?): String? = when {
+    byteCount == null || byteCount <= 0L -> null
+    byteCount < 1024L -> "$byteCount B"
+    byteCount < 1024L * 1024L -> "${byteCount / 1024} KB"
     else -> String.format(Locale.US, "%.1f MB", byteCount / (1024.0 * 1024.0))
 }
 

@@ -6,12 +6,15 @@ import ai.opencode.core.ui.OpenCodeTopBar
 import ai.opencode.core.ui.OpenCodeTopBarBackButton
 import ai.opencode.core.ui.rememberOverscrollIfContentScrolls
 import ai.opencode.core.motion.rememberReduceMotion
+import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.ui.AppTheme
 import ai.opencode.core.ui.AppearanceColorScheme
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeRadius
 import ai.opencode.core.ui.OpenCodeTheme
+import ai.opencode.core.ui.QuotaGaugeStyle
+import ai.opencode.core.ui.QuotaGaugeVisual
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.core.ui.ThemeDefinition
 import ai.opencode.core.ui.rememberThemeDefinition
@@ -91,6 +94,8 @@ import kotlin.math.min
 fun AppearanceSettingsView(store: SettingsStore) {
     val appTheme by remember { shared(ThemeSharedKeys.appTheme).flow }.collectAsState()
     val scheme by remember { shared(ThemeSharedKeys.appearanceColorScheme).flow }.collectAsState()
+    val quotaStyleId by remember { shared(SharedKeys.quotaGaugeStyle).flow }.collectAsState()
+    val selectedQuotaStyle = remember(quotaStyleId) { QuotaGaugeStyle.fromId(quotaStyleId) }
     val isDark = scheme.resolveIsDark(isSystemInDarkTheme())
     val send = { action: HomeSettingsFeature.Action -> store.send(SettingsFeature.Action.Settings(action)) }
     // Back from the Theme picker puts TalkBack back on the Theme row.
@@ -144,6 +149,44 @@ fun AppearanceSettingsView(store: SettingsStore) {
                 }
             }
         }
+        settingsSection(key = "quota-style", header = "Quota Indicators") {
+            val styles = QuotaGaugeStyle.entries
+            styles.forEachIndexed { index, option ->
+                if (index > 0) SettingsDivider(inset = true)
+                SettingsRowFrame(
+                    onClick = { send(HomeSettingsFeature.Action.QuotaGaugeStyleChanged(option.id)) },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(Modifier.width(76.dp), contentAlignment = Alignment.CenterStart) {
+                            QuotaGaugeVisual(
+                                style = option,
+                                label = "5h",
+                                progress = 0.78f,
+                                tint = OpenCodeTheme.colors.text,
+                            )
+                        }
+                        Text(
+                            option.label,
+                            style = SettingsText.title,
+                            color = OpenCodeTheme.colors.text,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (option == selectedQuotaStyle) {
+                            OpenCodeIcon(
+                                SFSymbol.Checkmark,
+                                contentDescription = null,
+                                size = 18.dp,
+                                tint = OpenCodeTheme.colors.selection,
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -157,6 +200,8 @@ fun AppearanceSettingsView(store: SettingsStore) {
 fun ThemesSettingsView(store: SettingsStore) {
     val appTheme by remember { shared(ThemeSharedKeys.appTheme).flow }.collectAsState()
     val scheme by remember { shared(ThemeSharedKeys.appearanceColorScheme).flow }.collectAsState()
+    val quotaStyleId by remember { shared(SharedKeys.quotaGaugeStyle).flow }.collectAsState()
+    val selectedQuotaStyle = remember(quotaStyleId) { QuotaGaugeStyle.fromId(quotaStyleId) }
     val isDark = scheme.resolveIsDark(isSystemInDarkTheme())
     val reduceMotion = rememberReduceMotion()
     val colors = OpenCodeTheme.colors

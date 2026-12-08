@@ -53,6 +53,9 @@ object SharedKeys {
     /** Agent Selection: the agent new sessions start with (an agent ID); empty is the server's default. */
     val defaultAgentID = SharedKey.appStorage("default-agent", "")
 
+    /** Settings › Appearance: style of the header 5h/7d quota gauges (`dots24`, `dots18`, `ticks24`, `pill`, `classic`). */
+    val quotaGaugeStyle = SharedKey.appStorage("quota-gauge-style", "dots24")
+
     /** Whether the one-time migration moving saved voice engines to GPT-Live has run on this install. */
     val voiceEngineMigratedToGPTLive = SharedKey.appStorage("voice-engine-migrated-to-gpt-live", false)
 

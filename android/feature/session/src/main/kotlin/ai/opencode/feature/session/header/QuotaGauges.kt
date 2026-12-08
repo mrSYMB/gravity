@@ -2,25 +2,28 @@ package ai.opencode.feature.session.header
 
 import ai.opencode.core.motion.Motion
 import ai.opencode.core.motion.rememberReduceMotion
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
+import ai.opencode.core.ui.QuotaGaugeStyle
+import ai.opencode.core.ui.QuotaGaugeVisual
 import ai.opencode.feature.session.R
 import ai.opencode.server.mgy.MgyQuota
 import ai.opencode.server.mgy.MgyQuotaWindow
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,35 +31,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
+
+private val QuotaPillClip = RoundedCornerShape(999.dp)
 
 /**
- * The account's two quota windows beside the context gauge: the ring is the percentage left, and
- * the label inside names the window. Tapping one explains the exact figure and reset.
+ * The account's two quota windows beside the context gauge: the indicator shows the percentage left,
+ * and the label names the window. Tapping one explains the exact figure and reset.
  */
 @Composable
 fun QuotaGauges(quota: MgyQuota, modifier: Modifier = Modifier) {
     val provider = quota.gemini ?: quota.claude ?: return
-    val colors = OpenCodeTheme.colors
+    val styleId by remember { shared(SharedKeys.quotaGaugeStyle).flow }.collectAsState()
+    val style = remember(styleId) { QuotaGaugeStyle.fromId(styleId) }
     Row(
         modifier,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (style.isPill) 4.dp else 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         provider.fiveHour?.let { window ->
             val percent = window.remainingPercent.coerceIn(0.0, 100.0).roundToInt()
             QuotaGauge(
+                style = style,
                 label = stringResource(R.string.session_quota_five_hour),
                 window = window,
                 description = stringResource(R.string.session_quota_five_hour_description, percent),
@@ -65,6 +66,7 @@ fun QuotaGauges(quota: MgyQuota, modifier: Modifier = Modifier) {
         provider.weekly?.let { window ->
             val percent = window.remainingPercent.coerceIn(0.0, 100.0).roundToInt()
             QuotaGauge(
+                style = style,
                 label = stringResource(R.string.session_quota_weekly),
                 window = window,
                 description = stringResource(R.string.session_quota_weekly_description, percent),
@@ -73,10 +75,8 @@ fun QuotaGauges(quota: MgyQuota, modifier: Modifier = Modifier) {
     }
 }
 
-private const val QUOTA_DOT_COUNT = 12
-
 @Composable
-private fun QuotaGauge(label: String, window: MgyQuotaWindow, description: String) {
+private fun QuotaGauge(style: QuotaGaugeStyle, label: String, window: MgyQuotaWindow, description: String) {
     var menuOpen by remember { mutableStateOf(false) }
     val colors = OpenCodeTheme.colors
     val reduceMotion = rememberReduceMotion()
@@ -93,46 +93,16 @@ private fun QuotaGauge(label: String, window: MgyQuotaWindow, description: Strin
     }
     Box(
         Modifier
-            .size(36.dp)
-            .clip(CircleShape)
+            .clip(if (style.isPill) QuotaPillClip else CircleShape)
             .clickable { menuOpen = true }
             .semantics(mergeDescendants = true) { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.matchParentSize()) {
-            val ringRadius = size.minDimension / 2f - 2.4.dp.toPx()
-            val dotRadius = 1.55.dp.toPx()
-            val cx = size.width / 2f
-            val cy = size.height / 2f
-            val lit = animated * QUOTA_DOT_COUNT
-            val dimColor = colors.text.copy(alpha = 0.16f)
-            for (i in 0 until QUOTA_DOT_COUNT) {
-                val angle = (-Math.PI / 2.0) + (2.0 * Math.PI * i / QUOTA_DOT_COUNT)
-                val dotCenter = Offset(
-                    x = cx + (ringRadius * cos(angle)).toFloat(),
-                    y = cy + (ringRadius * sin(angle)).toFloat(),
-                )
-                val fill = (lit - i).coerceIn(0f, 1f)
-                drawCircle(color = dimColor, radius = dotRadius, center = dotCenter)
-                if (fill > 0f) {
-                    drawCircle(
-                        color = tint.copy(alpha = 0.94f * fill),
-                        radius = dotRadius,
-                        center = dotCenter,
-                    )
-                }
-            }
-        }
-        Text(
-            text = label,
-            color = colors.text,
-            style = OpenCodeTextStyles.caption2.copy(
-                fontFamily = FontFamily.Monospace,
-                fontSize = 9.5.sp,
-                lineHeight = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFeatureSettings = "tnum",
-            ),
+        QuotaGaugeVisual(
+            style = style,
+            label = label,
+            progress = animated,
+            tint = tint,
         )
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(

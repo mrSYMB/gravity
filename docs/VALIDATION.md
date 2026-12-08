@@ -1,5 +1,20 @@
 # Проверка локального релизного комплекта
 
+## Gateway 1.3.3-gravity.2 — Orchestrator config, 8 декабря 2026
+
+- Собран из `gateway/` (`7a699fc`) командой
+  `go build -trimpath -o gravity-1.3.3-gravity.2.exe ./cmd/gateway`;
+  SHA-256 `3C4829EC…000136`, 31 243 264 байт.
+- Установлен в `C:\Users\Hellmire\.local\bin\gravity.exe` вместо
+  `1.3.3-gravity.1`; прежний бинарник сохранён в
+  `~/.gravity/install-backups/manual-20261208-194706`.
+- Штатный `gravity service stop` / `service start`; задача `GravityGateway`
+  Running, `/healthz` отдаёт `1.3.3-gravity.2`.
+- `GET /gateway/orchestrator-config` — 200, конфигурация Orchestrator/Executor
+  возвращается.
+- `gravity.exe` отправлен на `desktop-4r4rg81` через Taildrop, exit 0.
+- APK `0.9.1-gravity.30` (69) остаётся текущей тестовой сборкой Android.
+
 ## Android 0.9.1-gravity.30 (69) — Orchestrator settings, 8 декабря 2026
 
 - Применён `gravity-orchestrator-settings.patch` (коммит `7a699fc`)

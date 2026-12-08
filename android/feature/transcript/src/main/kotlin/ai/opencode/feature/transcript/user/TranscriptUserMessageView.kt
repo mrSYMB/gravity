@@ -111,13 +111,21 @@ private fun UserMessage(
     // Pending and failed messages both read dim: neither has reached the agent.
     val isPending = message.pending != null || failedSend != null
     val dim by animateFloatAsState(if (isPending) 0.6f else 1f, PromotionMotion.animation(reduceMotion, morphs), label = "dim")
+    val parsedBricks = remember(message.displayText) { parseTranscriptBricks(message.displayText) }
+    val claimedIndices = remember(parsedBricks) {
+        parsedBricks?.bricks?.flatMap { it.imageIndices }?.toSet().orEmpty()
+    }
+    val topImages = remember(message.images, claimedIndices) {
+        if (claimedIndices.isEmpty()) message.images else message.images.filterIndexed { i, _ -> i !in claimedIndices }
+    }
+    val bubbleText = parsedBricks?.trailingText ?: message.displayText
     val surfaces = Surface.entries.filter {
         when (it) {
-            Surface.Images -> message.images.isNotEmpty()
+            Surface.Images -> topImages.isNotEmpty()
             Surface.Files -> message.files.isNotEmpty()
             Surface.Quotes -> message.quotes.isNotEmpty()
             Surface.Location -> message.location != null
-            Surface.Bubble -> message.displayText.isNotEmpty()
+            Surface.Bubble -> bubbleText.isNotEmpty()
         }
     }
     // Attachments keep their own round shape; only a bubble's corners join.
@@ -176,8 +184,8 @@ private fun UserMessage(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(UserMessageRun.spacing),
                 ) {
-                    if (message.images.isNotEmpty()) {
-                        UserMessageImages(message.id, message.images, isPending, corners(Surface.Images), onPreviewImage)
+                    if (topImages.isNotEmpty()) {
+                        UserMessageImages(message.id, topImages, isPending, corners(Surface.Images), onPreviewImage)
                     }
                     if (message.files.isNotEmpty()) {
                         TranscriptFileChips(
@@ -197,9 +205,19 @@ private fun UserMessage(
                     message.location?.let {
                         SharedLocationCard(it, isPending, corners(Surface.Location), onOpenLink)
                     }
-                    if (message.displayText.isNotEmpty()) {
+                    if (parsedBricks != null) {
+                        TranscriptBrickCards(
+                            messageID = message.id,
+                            bricks = parsedBricks.bricks,
+                            allImages = message.images,
+                            isPending = isPending,
+                            onPreviewImage = onPreviewImage,
+                            modifier = Modifier.graphicsLayer { alpha = dim },
+                        )
+                    }
+                    if (bubbleText.isNotEmpty()) {
                         TranscriptUserBubble(
-                            text = message.displayText,
+                            text = bubbleText,
                             isPending = isPending,
                             // A steering send lands on its dim bubble too.
                             itemID = message.id,
@@ -215,7 +233,7 @@ private fun UserMessage(
                 }
             }
             // A message of only images or files has no bubble to hold.
-            if (message.displayText.isEmpty() && pendingActions != null) {
+            if (bubbleText.isEmpty() && pendingActions != null) {
                 PendingAttachmentMenu(pendingActions, Modifier.matchParentSize())
             }
         }

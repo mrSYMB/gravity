@@ -384,6 +384,7 @@ fun OnePickerChip(
                                 softWrap = false,
                             )
                         }
+                        else -> Unit
                     }
                 }
             }

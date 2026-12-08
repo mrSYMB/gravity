@@ -1,5 +1,22 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.32 (71) — Bricks polish, 8 декабря 2026
+
+- Применён `gravity-bricks-polish.patch` (коммит `9caaf2c`) через
+  `git am -3`: Brick lifecycle/picker stability, dot-matrix Brick UI
+  и новые unit-тесты.
+- `:core`: 131 тест, 3 старых падения.
+- `:server`: 415 тестов, 2 старых env/branding-падения (6 skipped);
+  новый тест прошёл.
+- `:feature:composer`: 217 тестов, 15 Robolectric native;
+  `BrickAndQuoteReducerTests` прошли.
+- `:feature:session`: 872 теста, 5 старых/env.
+- `:feature:settings`: 103 теста, 2 старых.
+- Новых регрессов нет.
+- APK `0.9.1-gravity.32` / code71 собран с прежним сертификатом; SHA-256
+  `1DA1F164…38231C`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feat/gravity-connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.31 (70) — Bricks & Quotes, 8 декабря 2026
 
 - Применён `gravity-bricks-and-quotes.patch` (коммит `a5fda35`) через

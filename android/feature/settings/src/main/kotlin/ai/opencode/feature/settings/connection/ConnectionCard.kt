@@ -139,6 +139,10 @@ fun rememberConnectionMonitorForKey(key: Any, server: OpenCodeServer, link: Conn
     return monitor
 }
 
+@Composable
+fun rememberConnectionMonitor(store: SettingsStore, server: OpenCodeServer, link: ConnectionHealth.Link): ConnectionMonitor =
+    rememberConnectionMonitorForKey(store, server, link)
+
 /** Runs the monitor's checks while this view is composed, [isActive] is true, and the app is resumed. */
 @Composable
 fun RunConnectionMonitorWhileActive(monitor: ConnectionMonitor, isActive: Boolean = true) {
@@ -148,6 +152,9 @@ fun RunConnectionMonitorWhileActive(monitor: ConnectionMonitor, isActive: Boolea
         if (isLive) monitor.run()
     }
 }
+
+@Composable
+fun RunWhileResumed(monitor: ConnectionMonitor) = RunConnectionMonitorWhileActive(monitor)
 
 /**
  * The health checks as an EKG in an inset box, then the server's name with the status trailing on

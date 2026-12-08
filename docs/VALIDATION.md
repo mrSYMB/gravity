@@ -1,5 +1,21 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.33 (72) — compact Bricks, 8 декабря 2026
+
+- Применён `gravity-bricks-compact.patch` (коммит `95e07cd`) через
+  `git am -3`: фиксированный toolbar редактора Brick, компактная
+  Brick-карточка и лимит медиа в цитате поднят до 10.
+- `:core`: 131 тест, 3 старых падения.
+- `:server`: 415 тестов, 2 старых env/branding-падения (6 skipped).
+- `:feature:composer`: 217 тестов, 15 Robolectric native; обновлённый
+  тест лимита 10 прошёл.
+- `:feature:session`: 872 теста, 5 старых/env.
+- `:feature:settings`: 103 теста, 2 старых.
+- Новых регрессов нет.
+- APK `0.9.1-gravity.33` / code72 собран с прежним сертификатом; SHA-256
+  `992F8E94…A5E6D5`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feat/gravity-connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.32 (71) — Bricks polish, 8 декабря 2026
 
 - Применён `gravity-bricks-polish.patch` (коммит `9caaf2c`) через

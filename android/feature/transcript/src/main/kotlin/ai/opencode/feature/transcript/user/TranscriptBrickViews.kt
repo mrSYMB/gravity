@@ -293,7 +293,7 @@ private fun CompactBrickSection(
                         side = 44.dp,
                         corners = UserSurfaceCorners.round,
                         isPending = isPending,
-                        onPreview = onPreviewImage,
+                        onPreviewImage = onPreviewImage,
                     )
                 }
             }
@@ -348,7 +348,7 @@ private fun CompactBrickSection(
                                 side = thumbSide,
                                 corners = UserSurfaceCorners.round,
                                 isPending = isPending,
-                                onPreview = onPreviewImage,
+                                onPreviewImage = onPreviewImage,
                             )
                         }
                         for (name in brick.fileLabels) {

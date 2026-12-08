@@ -1,5 +1,20 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.21 (60) — quota styles, 8 декабря 2026
+
+- Применён `gravity-quota-style-picker.patch` (коммит `7aef814`):
+  выбираемые стили quota-индикаторов в Appearance (`dots24`, `dots18`,
+  `ticks24`, `pill`, `classic`), общий `QuotaGaugeVisual` в `core/ui`,
+  SharedKey `quotaGaugeStyle`.
+- `:core:testDebugUnitTest`: 131 тест, 3 падения — 1 Robolectric native и
+  2 diagnostics-теста (журнал/приватность), к quota-патчу не относятся.
+- `:feature:settings`: 102 теста, 2 старых падения.
+- `:feature:session`: 872 теста, 5 старых/env-падений.
+- APK `0.9.1-gravity.21` / code60 собран с прежним сертификатом; SHA-256
+  `FB8C7CE3…F623`; `apksigner verify` пройден. Taildrop на Pixel 5 не ушёл:
+  телефон offline/502, APK лежит в `artifacts/Gravity-0.9.1-gravity.21.apk`.
+- Ветка `feature/connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.20 (59) — dot quotas + cleanup, 7 декабря 2026
 
 - Применён `gravity-dot-quotas-and-cleanup.patch` (коммит `85c1631`):

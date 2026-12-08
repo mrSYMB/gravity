@@ -1,5 +1,20 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.27 (66) — curated composer styles, 8 декабря 2026
+
+- Применён `gravity-curated-composer-styles.patch` (коммит `ec0d0a1`)
+  через `git am --3way`: curated 8 стилей composer-чипа (S1–S6 однострочные,
+  C1–C2 двухстрочные).
+- Патч не компилировался: второй `when` в `OnePickerChip` не покрывал
+  `TwoLineAccent`/`TwoLineLedBar`; добавлена ветка `else -> Unit` (`4c4626b`).
+- `:core`: 131 тест, 3 старых падения.
+- `:feature:composer`: 214 тестов, 15 Robolectric native.
+- `:feature:settings`: 102 теста, 2 старых.
+- Новых регрессов нет.
+- APK `0.9.1-gravity.27` / code66 собран с прежним сертификатом; SHA-256
+  `33C8601A…F4180C`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feat/gravity-connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.26 (65) — composer styles + dot mic, 8 декабря 2026
 
 - Применён `gravity-composer-styles-and-mic.patch` (коммит `413c5e9`)

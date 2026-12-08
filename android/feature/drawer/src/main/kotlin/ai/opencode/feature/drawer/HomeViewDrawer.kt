@@ -42,10 +42,8 @@ import ai.opencode.feature.drawer.list.SelectionHeaderSwap
 import ai.opencode.feature.drawer.list.rememberInboxSidebarOn
 import ai.opencode.feature.drawer.list.selectionActions
 import ai.opencode.feature.drawer.motion.DrawerSearchPill
-import ai.opencode.feature.drawer.motion.DrawerSearchPillDefaults
 import ai.opencode.feature.drawer.motion.drawerPanList
 import ai.opencode.feature.drawer.motion.drawerSearchFocusFade
-import ai.opencode.feature.drawer.motion.drawerSearchTitleFade
 import ai.opencode.feature.drawer.motion.rememberDrawerShortcutMotion
 import ai.opencode.feature.drawer.style.DrawerEdgeStyle
 import ai.opencode.feature.drawer.style.DrawerFooterBackdrop
@@ -53,7 +51,7 @@ import ai.opencode.feature.drawer.style.DrawerHeaderBackdrop
 import ai.opencode.feature.drawer.style.DrawerMetrics
 import ai.opencode.feature.drawer.style.DrawerSectionBreak
 import ai.opencode.feature.drawer.style.DrawerTunables
-import ai.opencode.feature.drawer.switcher.ServerFlowTitle
+import ai.opencode.feature.drawer.switcher.DrawerConnectionHero
 import ai.opencode.feature.session.ComposerTunables
 import ai.opencode.feature.settings.whatsnew.WhatsNewFeature
 import ai.opencode.feature.voice.FloatingCallCenter
@@ -349,8 +347,8 @@ fun HomeDrawer(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = DrawerMetrics.rowEdge)
-                    .padding(top = insetTop + DrawerHeaderTop, bottom = DrawerTunables.headerBottom),
-                contentAlignment = Alignment.CenterEnd,
+                    .padding(top = insetTop + 8.dp, bottom = DrawerTunables.headerBottom),
+                contentAlignment = Alignment.CenterStart,
             ) {
                 SelectionHeaderSwap(
                     active = selection.isActive,
@@ -359,19 +357,29 @@ fun HomeDrawer(
                         DrawerSelectionBar(count = shownCount, onClose = selection::clear, actions = main, overflow = overflow)
                     },
                 ) {
-                    val titleModifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = DrawerMetrics.textInset, end = DrawerSearchPillDefaults.size + DrawerTunables.searchGap)
-                        .drawerSearchTitleFade(viewState.search)
-                    ServerFlowTitle(store = store, onManage = viewState::manageServers, modifier = titleModifier)
-                    DrawerSearchPill(
-                        state = viewState.search,
-                        text = search,
-                        onTextChange = { store.send(HomeFeature.Action.SearchChanged(it)) },
-                        reducedMotion = reducedMotion,
-                        onEnd = viewState::endSearch,
-                        keyboardHold = viewState.keyboardHold,
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        AnimatedVisibility(visible = !viewState.search.isSearching) {
+                            DrawerConnectionHero(
+                                store = store,
+                                isDrawerVisible = isDrawerVisible,
+                                onManage = viewState::manageServers,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        DrawerSearchPill(
+                            state = viewState.search,
+                            text = search,
+                            onTextChange = { store.send(HomeFeature.Action.SearchChanged(it)) },
+                            reducedMotion = reducedMotion,
+                            onEnd = viewState::endSearch,
+                            keyboardHold = viewState.keyboardHold,
+                            fullWidthWhenIdle = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }

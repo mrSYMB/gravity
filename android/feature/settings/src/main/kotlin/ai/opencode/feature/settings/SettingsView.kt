@@ -23,10 +23,10 @@ import ai.opencode.core.ui.rememberOverscrollIfContentScrolls
 import ai.opencode.core.ui.AccessibilityFocusRequest
 import ai.opencode.core.ui.accessibilityFocusRequest
 import ai.opencode.core.ui.rememberAccessibilityFocusRequest
-import ai.opencode.feature.settings.connection.ConnectionCard
 import ai.opencode.feature.settings.connection.ServerPage
 import ai.opencode.feature.settings.onboarding.OnboardingPlaygroundView
 import ai.opencode.feature.settings.serverdetails.ServerDetailsPage
+import ai.opencode.server.friendlyName
 import ai.opencode.feature.settings.whatsnew.WhatsNewDetailPage
 import ai.opencode.feature.settings.whatsnew.WhatsNewListPage
 import ai.opencode.feature.settings.whatsnew.WhatsNewSmallerListPage
@@ -273,54 +273,46 @@ fun SettingsPageScaffold(
 /** Settings' root page. */
 @Composable
 private fun SettingsRootPage(store: SettingsStore) {
-    val voiceModeEnabled by remember { shared(SharedKeys.voiceModeEnabled).flow }.collectAsState()
-    val developerMode by remember { shared(SharedKeys.developerMode).flow }.collectAsState()
-    val hideModels by remember { shared(ExperimentalFeature.hideModels.key).flow }.collectAsState()
+    val server by store.observe { it.server }
+    val returnKeySends by remember { shared(SharedKeys.returnKeySends).flow }.collectAsState()
+    val soundEffects by remember { shared(ExperimentalFeature.soundEffects.key).flow }.collectAsState()
+    val soundEffectsOn = ExperimentalFeature.soundEffects.isActive(soundEffects)
     val notificationPermission by store.observe { it.notificationPermission }
     val returnFocus = rememberSettingsReturnFocus(store, page = null)
     val push = { page: SettingsPage ->
         returnFocus.opened(page)
         store.send(SettingsFeature.Action.PagePushed(page))
     }
+    val send = { action: HomeSettingsFeature.Action -> store.send(SettingsFeature.Action.Settings(action)) }
 
     CompositionLocalProvider(LocalSettingsRowIcons provides true) {
         SettingsPageScaffold(title = stringResource(CoreR.string.common_settings), store = store) {
-            item(key = "connection", contentType = "connection") {
-                ConnectionCard(
-                    store,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
-                    onOpen = { returnFocus.opened(SettingsPage.Server) },
-                    focusRequest = returnFocus.request(SettingsPage.Server),
-                )
-            }
-            // Preferences: Appearance, Language, Sessions, Models, Voice and Notifications.
-            settingsSection(key = "preferences") {
-                SettingsRow(stringResource(R.string.settings_appearance_title), "paintpalette.fill", SettingsTint.Purple, modifier = returnFocus.on(SettingsPage.Appearance)) {
-                    push(SettingsPage.Appearance)
+            // Connection: Manage Servers & Server Details (the Connection Hero now lives in the Drawer).
+            settingsSection(key = "connection") {
+                SettingsRow(
+                    stringResource(R.string.settings_servers_header),
+                    "server.rack",
+                    SettingsTint.Blue,
+                    value = server?.friendlyName,
+                    modifier = returnFocus.on(SettingsPage.Server),
+                ) {
+                    push(SettingsPage.Server)
                 }
-                SettingsDivider(inset = true)
-                SettingsRow(stringResource(R.string.settings_language_title), "globe", SettingsTint.Blue, modifier = returnFocus.on(SettingsPage.Language)) {
-                    push(SettingsPage.Language)
-                }
-                SettingsDivider(inset = true)
-                SettingsRow(stringResource(R.string.settings_sessions_title), "bubble.left.fill", SettingsTint.Blue, modifier = returnFocus.on(SettingsPage.Sessions)) { push(SettingsPage.Sessions) }
-                if (ExperimentalFeature.hideModels.isActive(hideModels)) {
+                if (server != null) {
                     SettingsDivider(inset = true)
-                    SettingsRow(stringResource(R.string.settings_models_title), "cpu", SettingsTint.Teal, modifier = returnFocus.on(SettingsPage.Models)) { push(SettingsPage.Models) }
-                }
-                SettingsDivider(inset = true)
-                SettingsRow(stringResource(R.string.settings_voice_title), "waveform", SettingsTint.Indigo, modifier = returnFocus.on(SettingsPage.Voice), badge = if (voiceModeEnabled) stringResource(R.string.settings_value_on) else null) {
-                    push(SettingsPage.Voice)
-                }
-                if (notificationPermission != null) {
-                    SettingsDivider(inset = true)
-                    SettingsRow(stringResource(R.string.settings_notifications_title), "bell.badge.fill", SettingsTint.Red, modifier = returnFocus.on(SettingsPage.Notifications)) {
-                        push(SettingsPage.Notifications)
+                    SettingsRow(
+                        "Server Details",
+                        "cpu",
+                        SettingsTint.Teal,
+                        modifier = returnFocus.on(SettingsPage.ServerDetails),
+                    ) {
+                        push(SettingsPage.ServerDetails)
                     }
                 }
             }
+            // Preferences: Appearance, Language, Notifications, Return Key Sends, Sound Effects.
             settingsSection(
-                key = "experimental",
+                key = "preferences",
                 footer = {
                     SelectionContainer(Modifier.fillMaxWidth()) {
                         Text(
@@ -328,15 +320,43 @@ private fun SettingsRootPage(store: SettingsStore) {
                             style = OpenCodeTextStyles.footnote.copy(fontFeatureSettings = "tnum"),
                             color = OpenCodeTheme.colors.secondaryText,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                         )
                     }
                 },
             ) {
-                ExperimentalSettingsRow(returnFocus.on(SettingsPage.Experimental())) { push(SettingsPage.Experimental()) }
+                SettingsRow(stringResource(R.string.settings_appearance_title), "paintpalette.fill", SettingsTint.Purple, modifier = returnFocus.on(SettingsPage.Appearance)) {
+                    push(SettingsPage.Appearance)
+                }
                 SettingsDivider(inset = true)
-                SettingsRow(stringResource(R.string.settings_developer_title), "hammer.fill", SettingsTint.Teal, modifier = returnFocus.on(SettingsPage.Developer), badge = if (developerMode) stringResource(R.string.settings_value_on) else null) {
-                    push(SettingsPage.Developer)
+                SettingsRow(stringResource(R.string.settings_language_title), "globe", SettingsTint.Blue, modifier = returnFocus.on(SettingsPage.Language)) {
+                    push(SettingsPage.Language)
+                }
+                if (notificationPermission != null) {
+                    SettingsDivider(inset = true)
+                    SettingsRow(stringResource(R.string.settings_notifications_title), "bell.badge.fill", SettingsTint.Red, modifier = returnFocus.on(SettingsPage.Notifications)) {
+                        push(SettingsPage.Notifications)
+                    }
+                }
+                SettingsDivider(inset = true)
+                SettingsToggleRow(
+                    stringResource(R.string.settings_sessions_return_key_sends),
+                    checked = returnKeySends,
+                    onCheckedChange = { send(HomeSettingsFeature.Action.ReturnKeySendsChanged(it)) },
+                    symbol = "return",
+                    tint = SettingsTint.Blue,
+                )
+                SettingsDivider(inset = true)
+                SettingsToggleRow(
+                    stringResource(CoreR.string.core_experiment_sound_effects_title),
+                    checked = soundEffectsOn,
+                    onCheckedChange = { send(HomeSettingsFeature.Action.ExperimentalFeatureChanged(ExperimentalFeature.soundEffects, it)) },
+                    symbol = "speaker.wave.2.fill",
+                    tint = SettingsTint.Indigo,
+                )
+                if (soundEffectsOn) {
+                    SettingsDivider(inset = false)
+                    SoundEffectsSettingsRows(send)
                 }
             }
         }

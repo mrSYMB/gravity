@@ -24,6 +24,9 @@ import kotlinx.serialization.Serializable
 enum class AppTheme(val rawValue: String, private val brandTitle: String?) {
     @SerialName("system") System("system", null),
     @SerialName("oc-2") OpenCode("oc-2", "Gravity"),
+    @SerialName("nothing-oled") NothingOLED("nothing-oled", "Nothing OLED"),
+    @SerialName("phosphor-amber") PhosphorAmber("phosphor-amber", "Phosphor Amber"),
+    @SerialName("cyber-cyan") CyberCyan("cyber-cyan", "Cyber Cyan"),
     @SerialName("tokyonight") TokyoNight("tokyonight", "Tokyo Night"),
     @SerialName("catppuccin") Catppuccin("catppuccin", "Catppuccin"),
     @SerialName("dracula") Dracula("dracula", "Dracula"),
@@ -327,6 +330,9 @@ object ThemePalette {
     fun definition(theme: AppTheme): ThemeDefinition = when (theme) {
         AppTheme.System -> system
         AppTheme.OpenCode -> BrandPalette.opencode
+        AppTheme.NothingOLED -> BrandPalette.nothingOled
+        AppTheme.PhosphorAmber -> BrandPalette.phosphorAmber
+        AppTheme.CyberCyan -> BrandPalette.cyberCyan
         AppTheme.TokyoNight -> tokyonight
         AppTheme.Catppuccin -> catppuccin
         AppTheme.Dracula -> dracula

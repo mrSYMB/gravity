@@ -80,7 +80,7 @@ object OnePickerTunables {
     const val SHOWS_ALL_MODELS = true
 
     /** "Provider logo on chip". */
-    const val CHIP_SHOWS_LOGO = false
+    const val CHIP_SHOWS_LOGO = true
 
     /** "Arc glyph on chip". */
     const val CHIP_SHOWS_ARC = false

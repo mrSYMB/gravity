@@ -19,7 +19,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,6 +45,32 @@ enum class QuotaGaugeStyle(val id: String, val label: String, val isPill: Boolea
 
 private val QuotaPillShape = RoundedCornerShape(999.dp)
 
+private fun quotaLedColor(
+    u: Float,
+    useGravitySpectrum: Boolean,
+    fallbackTint: Color,
+    isDark: Boolean,
+): Color {
+    if (!useGravitySpectrum) return fallbackTint
+    val warm = if (isDark) Color(0xFFF5A97F) else Color(0xFFD97706)
+    val mid = if (isDark) Color(0xFFF4EDE4) else Color(0xFF334155)
+    val cool = if (isDark) Color(0xFF7DD3FC) else Color(0xFF0284C7)
+    val t = u.coerceIn(0f, 1f)
+    return if (t < 0.5f) lerp(warm, mid, t * 2f) else lerp(mid, cool, (t - 0.5f) * 2f)
+}
+
+private fun DrawScope.drawQuotaLedDot(
+    center: Offset,
+    radius: Float,
+    color: Color,
+    brightness: Float,
+) {
+    val b = brightness.coerceIn(0f, 1f)
+    if (b <= 0.01f) return
+    drawCircle(color = color.copy(alpha = 0.22f * b), radius = radius * 1.9f, center = center)
+    drawCircle(color = color.copy(alpha = 0.96f * b), radius = radius, center = center)
+}
+
 /** Renders one quota indicator in the selected [QuotaGaugeStyle] (`progress` in 0f..1f). */
 @Composable
 fun QuotaGaugeVisual(
@@ -53,15 +82,16 @@ fun QuotaGaugeVisual(
 ) {
     val clamped = progress.coerceIn(0f, 1f)
     val colors = OpenCodeTheme.colors
+    val useSpectrum = (tint == colors.text || tint == colors.accent || tint == colors.selection)
     if (style.isPill) {
         Row(
             modifier = modifier
-                .defaultMinSize(minHeight = 26.dp)
+                .defaultMinSize(minHeight = 28.dp)
                 .clip(QuotaPillShape)
-                .background(colors.text.copy(alpha = 0.06f))
-                .border(1.dp, colors.text.copy(alpha = 0.10f), QuotaPillShape)
-                .padding(horizontal = 7.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                .background(colors.groupedCard)
+                .border(1.dp, colors.border, QuotaPillShape)
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -69,32 +99,35 @@ fun QuotaGaugeVisual(
                 color = colors.text,
                 style = OpenCodeTextStyles.caption2.copy(
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    lineHeight = 11.sp,
+                    fontSize = 10.5.sp,
+                    lineHeight = 10.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     fontFeatureSettings = "tnum",
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
             )
-            Canvas(Modifier.size(width = 27.dp, height = 8.dp)) {
-                val cols = 6
-                val rows = 2
+            Canvas(Modifier.size(width = 30.dp, height = 11.dp)) {
+                val cols = 7
+                val rows = 3
                 val total = cols * rows
-                val dotRadius = 1.4.dp.toPx()
-                val stepX = (size.width - dotRadius * 2f) / (cols - 1)
-                val stepY = size.height - dotRadius * 2f
+                val dotRadius = 1.25.dp.toPx()
+                val glowPad = dotRadius * 1.3f
+                val stepX = (size.width - glowPad * 2f) / (cols - 1)
+                val stepY = (size.height - glowPad * 2f) / (rows - 1)
                 val lit = clamped * total
-                val dimColor = colors.text.copy(alpha = 0.16f)
+                val dimColor = colors.text.copy(alpha = 0.14f)
                 for (col in 0 until cols) {
+                    val colColor = quotaLedColor(col / (cols - 1f), useSpectrum, tint, colors.isDark)
                     for (row in 0 until rows) {
                         val idx = col * rows + row
                         val center = Offset(
-                            x = dotRadius + col * stepX,
-                            y = dotRadius + row * stepY,
+                            x = glowPad + col * stepX,
+                            y = glowPad + row * stepY,
                         )
-                        drawCircle(color = dimColor, radius = dotRadius, center = center)
+                        drawCircle(color = dimColor, radius = dotRadius * 0.85f, center = center)
                         val fill = (lit - idx).coerceIn(0f, 1f)
                         if (fill > 0f) {
-                            drawCircle(color = tint.copy(alpha = 0.94f * fill), radius = dotRadius, center = center)
+                            drawQuotaLedDot(center, dotRadius, colColor, fill)
                         }
                     }
                 }
@@ -105,16 +138,16 @@ fun QuotaGaugeVisual(
 
     Box(modifier.size(36.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
-            val dimColor = colors.text.copy(alpha = 0.16f)
+            val dimColor = colors.text.copy(alpha = 0.14f)
             when (style) {
-                QuotaGaugeStyle.Dots24 -> drawDotRing(clamped, 24, 1.02.dp.toPx(), 2.2.dp.toPx(), dimColor, tint)
-                QuotaGaugeStyle.Dots18 -> drawDotRing(clamped, 18, 1.24.dp.toPx(), 2.3.dp.toPx(), dimColor, tint)
+                QuotaGaugeStyle.Dots24 -> drawDotRing(clamped, 24, 1.02.dp.toPx(), 2.4.dp.toPx(), dimColor, tint, useSpectrum, colors.isDark)
+                QuotaGaugeStyle.Dots18 -> drawDotRing(clamped, 18, 1.24.dp.toPx(), 2.5.dp.toPx(), dimColor, tint, useSpectrum, colors.isDark)
                 QuotaGaugeStyle.Ticks24 -> {
                     val count = 24
                     val cx = size.width / 2f
                     val cy = size.height / 2f
-                    val rInner = size.minDimension / 2f - 4.2.dp.toPx()
-                    val rOuter = size.minDimension / 2f - 1.5.dp.toPx()
+                    val rInner = size.minDimension / 2f - 4.4.dp.toPx()
+                    val rOuter = size.minDimension / 2f - 1.6.dp.toPx()
                     val strokeW = 1.25.dp.toPx()
                     val lit = clamped * count
                     for (i in 0 until count) {
@@ -126,7 +159,9 @@ fun QuotaGaugeVisual(
                         drawLine(color = dimColor, start = start, end = end, strokeWidth = strokeW, cap = StrokeCap.Round)
                         val fill = (lit - i).coerceIn(0f, 1f)
                         if (fill > 0f) {
-                            drawLine(color = tint.copy(alpha = 0.94f * fill), start = start, end = end, strokeWidth = strokeW, cap = StrokeCap.Round)
+                            val tickColor = quotaLedColor(i / (count - 1f), useSpectrum, tint, colors.isDark)
+                            drawLine(color = tickColor.copy(alpha = 0.24f * fill), start = start, end = end, strokeWidth = strokeW * 2.2f, cap = StrokeCap.Round)
+                            drawLine(color = tickColor.copy(alpha = 0.96f * fill), start = start, end = end, strokeWidth = strokeW, cap = StrokeCap.Round)
                         }
                     }
                 }
@@ -134,9 +169,10 @@ fun QuotaGaugeVisual(
                     val stroke = 2.2.dp.toPx()
                     val inset = stroke / 2f
                     val diameter = size.minDimension - stroke
+                    val arcTint = quotaLedColor(0.85f, useSpectrum, tint, colors.isDark)
                     drawCircle(color = dimColor, radius = diameter / 2f, style = Stroke(stroke))
                     drawArc(
-                        color = tint,
+                        color = arcTint,
                         startAngle = -90f,
                         sweepAngle = 360f * clamped,
                         useCenter = false,
@@ -144,6 +180,15 @@ fun QuotaGaugeVisual(
                         size = Size(diameter, diameter),
                         style = Stroke(stroke, cap = StrokeCap.Round),
                     )
+                    if (clamped > 0.01f) {
+                        val tipAngle = (-Math.PI / 2.0) + (2.0 * Math.PI * clamped)
+                        val r = diameter / 2f
+                        val tip = Offset(
+                            x = size.width / 2f + (r * cos(tipAngle)).toFloat(),
+                            y = size.height / 2f + (r * sin(tipAngle)).toFloat(),
+                        )
+                        drawQuotaLedDot(tip, 1.8.dp.toPx(), arcTint, 1f)
+                    }
                 }
                 QuotaGaugeStyle.Pill -> Unit
             }
@@ -154,21 +199,24 @@ fun QuotaGaugeVisual(
             style = OpenCodeTextStyles.caption2.copy(
                 fontFamily = FontFamily.Monospace,
                 fontSize = 9.5.sp,
-                lineHeight = 10.sp,
+                lineHeight = 9.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 fontFeatureSettings = "tnum",
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
             ),
         )
     }
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDotRing(
+private fun DrawScope.drawDotRing(
     progress: Float,
     count: Int,
     dotRadius: Float,
     insetPx: Float,
     dimColor: Color,
     tint: Color,
+    useSpectrum: Boolean,
+    isDark: Boolean,
 ) {
     val ringRadius = size.minDimension / 2f - insetPx
     val cx = size.width / 2f
@@ -180,10 +228,11 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDotRing(
             x = cx + (ringRadius * cos(angle)).toFloat(),
             y = cy + (ringRadius * sin(angle)).toFloat(),
         )
-        drawCircle(color = dimColor, radius = dotRadius, center = dotCenter)
+        drawCircle(color = dimColor, radius = dotRadius * 0.85f, center = dotCenter)
         val fill = (lit - i).coerceIn(0f, 1f)
         if (fill > 0f) {
-            drawCircle(color = tint.copy(alpha = 0.94f * fill), radius = dotRadius, center = dotCenter)
+            val dotColor = quotaLedColor(i / (count - 1f), useSpectrum, tint, isDark)
+            drawQuotaLedDot(dotCenter, dotRadius, dotColor, fill)
         }
     }
 }

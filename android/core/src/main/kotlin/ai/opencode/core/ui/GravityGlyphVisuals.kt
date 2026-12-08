@@ -1,11 +1,5 @@
 package ai.opencode.core.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,8 +8,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,7 +33,6 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.pow
-import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -122,21 +120,26 @@ fun GravityWorkingGlyphVisual(
     animate: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    val safeSpeed = speed.coerceIn(0.4f, 2.2f)
-    val durationMs = (2_200f / safeSpeed).roundToInt().coerceIn(600, 6_500)
-    val phaseState = if (animate) {
-        rememberInfiniteTransition(label = "gravityWorking-${style.id}-$durationMs").animateFloat(
-            initialValue = 0f,
-            targetValue = (2.0 * PI).toFloat(),
-            animationSpec = infiniteRepeatable(tween(durationMs, easing = LinearEasing), RepeatMode.Restart),
-            label = "workingPhase",
-        )
-    } else {
-        remember { mutableStateOf(0.9f) }
+    val safeSpeed = speed.coerceIn(0.4f, 2.5f)
+    val currentSpeed by rememberUpdatedState(safeSpeed)
+    var phase by remember { mutableFloatStateOf(0.9f) }
+    LaunchedEffect(animate) {
+        if (!animate) {
+            phase = 0.9f
+            return@LaunchedEffect
+        }
+        var lastNanos = withFrameNanos { it }
+        val twoPi = (2.0 * PI).toFloat()
+        while (true) {
+            withFrameNanos { now ->
+                val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
+                lastNanos = now
+                phase = (phase + dt * currentSpeed * (twoPi / 2.2f)) % twoPi
+            }
+        }
     }
 
     Canvas(modifier.clearAndSetSemantics {}) {
-        val phase = phaseState.value
         when (style) {
             WorkingGlyphStyle.FeatheredWave -> {
                 val cols = 11
@@ -239,22 +242,26 @@ fun GravityShellGlyphVisual(
     animate: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    val safeSpeed = speed.coerceIn(0.4f, 2.2f)
-    val durationMs = (2_100f / safeSpeed).roundToInt().coerceIn(550, 6_000)
-    val phaseState = if (active && animate) {
-        rememberInfiniteTransition(label = "gravityShell-${style.id}-$durationMs").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(durationMs, easing = LinearEasing), RepeatMode.Restart),
-            label = "shellPhase",
-        )
-    } else {
-        remember { mutableStateOf(0f) }
+    val safeSpeed = speed.coerceIn(0.4f, 2.5f)
+    val currentSpeed by rememberUpdatedState(safeSpeed)
+    var progress by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(active, animate) {
+        if (!active || !animate) {
+            progress = 0f
+            return@LaunchedEffect
+        }
+        var lastNanos = withFrameNanos { it }
+        while (true) {
+            withFrameNanos { now ->
+                val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
+                lastNanos = now
+                progress = (progress + dt * currentSpeed / 2.1f) % 1f
+            }
+        }
     }
     val colors = OpenCodeTheme.colors
 
     Canvas(modifier.clearAndSetSemantics {}) {
-        val progress = phaseState.value
         val dimColor = colors.text.copy(alpha = if (active) 0.13f else 0.08f)
 
         when (style) {

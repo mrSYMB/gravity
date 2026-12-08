@@ -600,8 +600,8 @@ fun ComposerControlLabel(
         modifier
             .offset(x = visualOffsetX.dp)
             .size(diameter.dp)
-            // The desktop's submit button: a rounded square, not a circle.
-            .clip(RoundedCornerShape(8.dp))
+            // Gravity rounded-capsule control shape harmonizing with 9x9 dot icons.
+            .clip(RoundedCornerShape(12.dp))
             .background(background),
         contentAlignment = Alignment.Center,
     ) {

@@ -81,13 +81,14 @@ private val previewEntries: List<TranscriptEntry>
     TranscriptEntry.Single(
         OpenCodeTranscriptItem.AssistantMarkdown(
             id = "msg_preview_assistant",
-            text = localized(R.string.drawer_appearance_preview_assistant_text) + "\n\n" + """
-                |```swift
-                |struct SessionSummary: Equatable {
-                |  var title: String
-                |  var isRunning: Bool
-                |  var detail = "A deliberately long line to inspect horizontal scrolling on a narrow phone display"
-                |}
+            text = localized(R.string.drawer_appearance_preview_assistant_text).replace("SessionView.swift", "GravitySession.kt") + "\n\n" + """
+                |```kotlin
+                |data class GravitySession(
+                |  val host: String,
+                |  val transport: String,
+                |  val pingMs: Int,
+                |  val status: String = "Connected via Tailscale · Gravity Dot Engine"
+                |)
                 |```
             """.trimMargin(),
         ),

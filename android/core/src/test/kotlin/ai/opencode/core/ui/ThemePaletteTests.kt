@@ -20,7 +20,7 @@ class ThemePaletteTests {
     @Test
     fun allCuratedThemesResolveLightAndDarkPalettes() {
         assertEquals(
-            listOf("system", "oc-2", "tokyonight", "catppuccin", "dracula", "rosepine", "github"),
+            listOf("system", "oc-2", "nothing-oled", "phosphor-amber", "cyber-cyan", "tokyonight", "catppuccin", "dracula", "rosepine", "github"),
             AppTheme.entries.map { it.rawValue },
         )
 

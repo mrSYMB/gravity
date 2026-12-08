@@ -131,6 +131,7 @@ fun DrawerSearchPill(
     keyboardHold: DrawerKeyboardHold? = null,
     size: Dp = DrawerSearchPillDefaults.size,
     textInset: Dp = DrawerSearchPillDefaults.textInset,
+    fullWidthWhenIdle: Boolean = false,
 ) {
     val haptics = remember { dependency(HapticsClient) }
     val focusRequester = remember { FocusRequester() }
@@ -220,10 +221,11 @@ fun DrawerSearchPill(
                 SearchCapsule(
                     isSearching = searching,
                     size = size,
-                    leadingPadding = if (searching) textInset else restPadding,
-                    trailingPadding = if (searching) 8.dp else restPadding,
+                    leadingPadding = if (searching || fullWidthWhenIdle) textInset else restPadding,
+                    trailingPadding = if (searching) 8.dp else if (fullWidthWhenIdle) textInset else restPadding,
+                    fullWidthWhenIdle = fullWidthWhenIdle,
                     onTap = begin,
-                    modifier = if (searching) Modifier.weight(1f) else Modifier,
+                    modifier = if (searching || fullWidthWhenIdle) Modifier.weight(1f) else Modifier,
                     field = field,
                 )
                 if (searching) {
@@ -239,13 +241,15 @@ fun DrawerSearchPill(
                 SearchCapsule(
                     isSearching = isSearching,
                     size = size,
-                    leadingPadding = if (isSearching) textInset else restPadding,
-                    trailingPadding = if (isSearching) 8.dp else restPadding,
+                    leadingPadding = if (isSearching || fullWidthWhenIdle) textInset else restPadding,
+                    trailingPadding = if (isSearching) 8.dp else if (fullWidthWhenIdle) textInset else restPadding,
+                    fullWidthWhenIdle = fullWidthWhenIdle,
                     onTap = begin,
                     modifier = Modifier.animatedWidth {
                         val p = open.value
                         val openWidth = (full - size - DrawerSearchPillDefaults.cancelGap).value
-                        size.value + (openWidth - size.value) * p
+                        val closedWidth = if (fullWidthWhenIdle) full.value else size.value
+                        closedWidth + (openWidth - closedWidth) * p
                     },
                     field = field,
                 )
@@ -280,6 +284,7 @@ private fun SearchCapsule(
     size: Dp,
     leadingPadding: Dp,
     trailingPadding: Dp,
+    fullWidthWhenIdle: Boolean,
     onTap: () -> Unit,
     modifier: Modifier,
     field: @Composable (Modifier) -> Unit,
@@ -311,7 +316,7 @@ private fun SearchCapsule(
         Row(Modifier.clipToBounds(), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
-                    .padding(start = leading.dp, end = trailing.dp)
+                    .padding(start = leading.dp, end = if (fullWidthWhenIdle && !isSearching) 10.dp else trailing.dp)
                     .size(DrawerSearchPillDefaults.glyphWidth, size)
                     .clearAndSetSemantics {},
                 contentAlignment = Alignment.Center,
@@ -322,14 +327,24 @@ private fun SearchCapsule(
                     tint = if (isSearching) OpenCodeTheme.colors.secondaryText else OpenCodeTheme.colors.text,
                 )
             }
-            // The field fades on the morph spring.
-            AnimatedVisibility(
-                isSearching,
-                enter = fadeIn(DrawerSearchPillDefaults.morph(opening = true)),
-                exit = fadeOut(DrawerSearchPillDefaults.morph(opening = false)),
-                modifier = Modifier.weight(1f),
-            ) {
-                field(Modifier.fillMaxWidth())
+            if (isSearching) {
+                // The field fades on the morph spring.
+                AnimatedVisibility(
+                    isSearching,
+                    enter = fadeIn(DrawerSearchPillDefaults.morph(opening = true)),
+                    exit = fadeOut(DrawerSearchPillDefaults.morph(opening = false)),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    field(Modifier.fillMaxWidth())
+                }
+            } else if (fullWidthWhenIdle) {
+                Text(
+                    stringResource(CoreR.string.common_search),
+                    style = OpenCodeTextStyles.body,
+                    color = OpenCodeTheme.colors.tertiaryText,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f).padding(end = trailing.dp),
+                )
             }
         }
     }

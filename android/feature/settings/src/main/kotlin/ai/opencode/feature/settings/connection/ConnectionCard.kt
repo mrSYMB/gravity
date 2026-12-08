@@ -115,7 +115,7 @@ private object ConnectionCardMetrics {
 }
 
 @Composable
-private fun statusDotColor(status: ConnectionHealth.Status, isDark: Boolean): Color = when (status) {
+fun statusDotColor(status: ConnectionHealth.Status, isDark: Boolean): Color = when (status) {
     ConnectionHealth.Status.connected -> if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
     ConnectionHealth.Status.slow, ConnectionHealth.Status.unstable -> if (isDark) Color(0xFFF59E0B) else Color(0xFFD97706)
     ConnectionHealth.Status.reconnecting, ConnectionHealth.Status.switching -> if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
@@ -127,24 +127,23 @@ private fun statusDotColor(status: ConnectionHealth.Status, isDark: Boolean): Co
 private fun isAccessibilitySize(): Boolean = LocalDensity.current.fontScale > 1.5f
 
 /**
- * One monitor per Settings store, shared by the card and the server page pushed from it. Weakly
- * keyed: it goes with the store.
+ * One monitor per host key (Settings store, Home store, etc.), weakly keyed so it goes with the store.
  */
-private val monitors = WeakHashMap<SettingsStore, ConnectionMonitor>()
+private val monitors = WeakHashMap<Any, ConnectionMonitor>()
 
 @Composable
-private fun rememberConnectionMonitor(store: SettingsStore, server: OpenCodeServer, link: ConnectionHealth.Link): ConnectionMonitor {
-    val monitor = remember(store) { monitors.getOrPut(store) { ConnectionMonitor(server, link) } }
+fun rememberConnectionMonitorForKey(key: Any, server: OpenCodeServer, link: ConnectionHealth.Link): ConnectionMonitor {
+    val monitor = remember(key) { monitors.getOrPut(key) { ConnectionMonitor(server, link) } }
     // Home's connection or server changed.
     LaunchedEffect(monitor, server, link) { monitor.update(server, link) }
     return monitor
 }
 
-/** Runs the monitor's checks while this view is composed and the app is resumed. */
+/** Runs the monitor's checks while this view is composed, [isActive] is true, and the app is resumed. */
 @Composable
-private fun RunWhileResumed(monitor: ConnectionMonitor) {
+fun RunConnectionMonitorWhileActive(monitor: ConnectionMonitor, isActive: Boolean = true) {
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val isLive = lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+    val isLive = isActive && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
     LaunchedEffect(monitor, isLive) {
         if (isLive) monitor.run()
     }
@@ -171,8 +170,8 @@ fun ConnectionCard(
     val credentialsRejected by store.observe { it.credentialsRejected }
     val current = server ?: return
     val link = ConnectionMonitor.link(status, switchingTo, credentialsRejected)
-    val monitor = rememberConnectionMonitor(store, current, link)
-    RunWhileResumed(monitor)
+    val monitor = rememberConnectionMonitorForKey(store, current, link)
+    RunConnectionMonitorWhileActive(monitor)
     ConnectionCardContent(
         monitor = monitor,
         onOpen = {
@@ -276,10 +275,11 @@ private fun ConnectionCardContent(
 }
 
 @Composable
-private fun HeroStatusPillContent(
+fun HeroStatusPillContent(
     monitor: ConnectionMonitor,
     presentation: ConnectionStatusPresentation,
-    stacked: Boolean,
+    stacked: Boolean = false,
+    showsChevron: Boolean = false,
 ) {
     val colors = OpenCodeTheme.colors
     val dotColor = statusDotColor(presentation.status, colors.isDark)
@@ -297,6 +297,9 @@ private fun HeroStatusPillContent(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (showsChevron) {
+                    OpenCodeIcon(SFSymbol.ChevronDown, contentDescription = null, size = 14.dp, tint = colors.secondaryText)
+                }
             }
             Text(monitor.route.title, style = caption, color = colors.tertiaryText, maxLines = 1)
             ConnectionStatusLabel(presentation, ConnectionStatusPresentation.Style.current)
@@ -321,6 +324,9 @@ private fun HeroStatusPillContent(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
+                if (showsChevron) {
+                    OpenCodeIcon(SFSymbol.ChevronDown, contentDescription = null, size = 14.dp, tint = colors.secondaryText)
+                }
                 Text("·", style = caption, color = colors.tertiaryText)
                 Text(monitor.route.title, style = caption, color = colors.tertiaryText, maxLines = 1)
             }

@@ -648,7 +648,7 @@ private fun ImitationTranscriptPreview(theme: AppTheme, isDark: Boolean) {
             }
         }
         Spacer(Modifier.height(14.dp))
-        val fileName = "SessionView.swift"
+        val fileName = "GravitySession.kt"
         val reply = stringResource(R.string.settings_themes_preview_reply, fileName)
         val fileNameStart = reply.indexOf(fileName)
         Text(
@@ -677,25 +677,23 @@ private fun ImitationTranscriptPreview(theme: AppTheme, isDark: Boolean) {
         ) {
             Text(
                 buildAnnotatedString {
-                    withStyle(SpanStyle(color = v.syntaxKeyword.color)) { append("struct ") }
-                    withStyle(SpanStyle(color = v.syntaxType.color)) { append("SessionSummary") }
-                    append(": ")
-                    withStyle(SpanStyle(color = v.syntaxType.color)) { append("Equatable") }
-                    append(" {\n  ")
-                    withStyle(SpanStyle(color = v.syntaxKeyword.color)) { append("var ") }
-                    append("title: ")
+                    withStyle(SpanStyle(color = v.syntaxKeyword.color)) { append("data class ") }
+                    withStyle(SpanStyle(color = v.syntaxType.color)) { append("GravitySession") }
+                    append("(\n  ")
+                    withStyle(SpanStyle(color = v.syntaxKeyword.color)) { append("val ") }
+                    append("host: ")
                     withStyle(SpanStyle(color = v.syntaxType.color)) { append("String") }
-                    append("\n  ")
-                    withStyle(SpanStyle(color = v.syntaxKeyword.color)) { append("var ") }
-                    append("isRunning: ")
-                    withStyle(SpanStyle(color = v.syntaxType.color)) { append("Bool") }
-                    append("\n  ")
-                    withStyle(SpanStyle(color = v.syntaxKeyword.color)) { append("var ") }
-                    append("detail = ")
+                    append(",\n  ")
+                    withStyle(SpanStyle(color = v.syntaxKeyword.color)) { append("val ") }
+                    append("pingMs: ")
+                    withStyle(SpanStyle(color = v.syntaxType.color)) { append("Int") }
+                    append(",\n  ")
+                    withStyle(SpanStyle(color = v.syntaxKeyword.color)) { append("val ") }
+                    append("status = ")
                     withStyle(SpanStyle(color = v.syntaxString.color)) {
-                        append("\"A deliberately long line to inspect horizontal scrolling on a narrow phone display\"")
+                        append("\"Connected via Tailscale · Gravity Dot Engine\"")
                     }
-                    append("\n}")
+                    append("\n)")
                 },
                 style = SettingsText.summary.copy(fontFamily = mono),
                 color = v.text.color,

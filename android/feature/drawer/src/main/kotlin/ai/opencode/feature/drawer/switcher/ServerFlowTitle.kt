@@ -17,12 +17,22 @@ import ai.opencode.feature.drawer.R
 import ai.opencode.feature.drawer.ServerMenuStatus
 import ai.opencode.feature.drawer.ServerReachability
 import ai.opencode.feature.drawer.style.DrawerTunables
+import ai.opencode.feature.settings.ConnectionStatus
+import ai.opencode.feature.settings.R as SettingsR
+import ai.opencode.feature.settings.connection.ConnectionMonitor
+import ai.opencode.feature.settings.connection.ConnectionStatusPresentation
+import ai.opencode.feature.settings.connection.GravityConnectionWaveView
+import ai.opencode.feature.settings.connection.HeroStatusPillContent
+import ai.opencode.feature.settings.connection.RunConnectionMonitorWhileActive
+import ai.opencode.feature.settings.connection.rememberConnectionMonitorForKey
 import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.ServerSharedKeys
 import ai.opencode.server.friendlyName
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -35,12 +45,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -50,6 +63,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -220,6 +234,175 @@ fun ServerFlowTitle(
         switchingTo = switchingTo,
         reachability = reachability,
     )
+}
+
+private fun HomeConnectionFeature.State.ConnectionStatus.toSettingsStatus(): ConnectionStatus = when (this) {
+    HomeConnectionFeature.State.ConnectionStatus.connected -> ConnectionStatus.connected
+    HomeConnectionFeature.State.ConnectionStatus.reconnecting -> ConnectionStatus.reconnecting
+    HomeConnectionFeature.State.ConnectionStatus.disconnected -> ConnectionStatus.disconnected
+}
+
+private val DrawerHeroWaveHeight = 96.dp
+private val DrawerHeroPillShape = RoundedCornerShape(999.dp)
+
+/**
+ * Gravity's Connection Hero + integrated server switcher at the top of the drawer.
+ * Displays the live waveform across all connection states above a tap-to-switch status pill.
+ */
+@Composable
+fun DrawerConnectionHero(
+    store: StoreOf<HomeFeature.State, HomeFeature.Action>,
+    isDrawerVisible: Boolean,
+    onManage: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val current by store.observe { it.server }
+    val status by store.observe { it.connection.displayedStatus }
+    val switchingTo by store.observe { it.switchingTo }
+    val credentialsRejected by store.observe { it.credentialsRejected }
+    val reachability by store.observe { it.serverReachability }
+    val saved by remember { shared(ServerSharedKeys.savedServers).flow }.collectAsState()
+    val servers = drawerTitleServers(current, saved)
+    val shown = switchingTo ?: current
+    val presentation = DrawerTitle.Presentation(
+        serverCount = servers.size,
+        status = if (switchingTo == null) status else HomeConnectionFeature.State.ConnectionStatus.connected,
+        credentialsRejected = credentialsRejected,
+    )
+    val selectedText = stringResource(R.string.drawer_row_selected)
+    val link = ConnectionMonitor.link(status.toSettingsStatus(), switchingTo, credentialsRejected)
+    val monitor = rememberConnectionMonitorForKey(store, current, link)
+    RunConnectionMonitorWhileActive(monitor, isActive = isDrawerVisible)
+    val heroPresentation = ConnectionStatusPresentation(monitor.display)
+    val colors = OpenCodeTheme.colors
+    val accessibilityValue = if (switchingTo == null) {
+        stringResource(
+            SettingsR.string.settings_connection_card_value_description,
+            heroPresentation.spokenWord,
+            monitor.server.host,
+            monitor.route.title,
+        )
+    } else {
+        stringResource(R.string.drawer_server_connecting_state)
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        GravityConnectionWaveView(
+            monitor = monitor,
+            isHidden = !isDrawerVisible,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(DrawerHeroWaveHeight),
+        )
+        Box(Modifier.fillMaxWidth()) {
+            var expanded by rememberSaveable { mutableStateOf(false) }
+            val interaction = remember { MutableInteractionSource() }
+            val pillModifier = Modifier
+                .fillMaxWidth()
+                .clip(DrawerHeroPillShape)
+                .background(colors.groupedCard)
+                .border(1.dp, colors.border, DrawerHeroPillShape)
+                .then(
+                    if (presentation.hasMenu) {
+                        Modifier
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = ripple(),
+                                role = Role.DropdownList,
+                                onClickLabel = presentation.accessibilityHint,
+                            ) { expanded = true }
+                            .clearAndSetSemantics {
+                                contentDescription = shown.friendlyName
+                                stateDescription = accessibilityValue
+                                heading()
+                                testTag = DrawerTitle.TAG
+                            }
+                    } else {
+                        Modifier
+                            .clearAndSetSemantics {
+                                contentDescription = shown.friendlyName
+                                stateDescription = accessibilityValue
+                                heading()
+                            }
+                            .testTag(DrawerTitle.TAG)
+                    },
+                )
+                .padding(horizontal = 14.dp, vertical = 9.dp)
+
+            Box(modifier = pillModifier) {
+                HeroStatusPillContent(
+                    monitor = monitor,
+                    presentation = heroPresentation,
+                    stacked = false,
+                    showsChevron = presentation.hasMenu,
+                )
+            }
+
+            if (presentation.hasMenu) {
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    if (presentation.listsServers) {
+                        for (server in servers) {
+                            val isShown = server.persistenceID == shown.persistenceID
+                            val serverStatus = ServerMenuStatus.of(server, current, status, credentialsRejected, switchingTo, reachability)
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text(server.friendlyName, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                                        if (serverStatus != null) {
+                                            Text(serverStatus.title, style = OpenCodeTextStyles.footnote, color = colors.secondaryText)
+                                        }
+                                    }
+                                },
+                                leadingIcon = {
+                                    if (isShown) OpenCodeIcon(SFSymbol.Checkmark, contentDescription = null) else Spacer(Modifier.size(24.dp))
+                                },
+                                trailingIcon = serverStatus?.let { { OpenCodeIcon(it.systemImage, contentDescription = null) } },
+                                onClick = {
+                                    expanded = false
+                                    if (!isShown) store.send(HomeFeature.Action.Delegate(HomeFeature.DelegateAction.ServerSwitchTapped(server)))
+                                },
+                                modifier = Modifier.semantics { if (isShown) stateDescription = selectedText },
+                            )
+                        }
+                        HorizontalDivider()
+                    }
+                    if (presentation.offersTryAgain) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(CoreR.string.common_try_again)) },
+                            leadingIcon = { OpenCodeIcon(SFSymbol.ArrowClockwise, contentDescription = null) },
+                            onClick = {
+                                expanded = false
+                                store.send(HomeFeature.Action.RetryConnectionTapped)
+                            },
+                        )
+                    }
+                    if (presentation.offersEdit) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.drawer_server_pair_again)) },
+                            leadingIcon = { OpenCodeIcon(SFSymbol.Key, contentDescription = null) },
+                            onClick = {
+                                expanded = false
+                                store.send(HomeFeature.Action.Delegate(HomeFeature.DelegateAction.PairServerRequested))
+                            },
+                        )
+                    }
+                    if (presentation.offersTryAgain || presentation.offersEdit) HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.drawer_server_manage)) },
+                        leadingIcon = { OpenCodeIcon(SFSymbol.Gearshape, contentDescription = null) },
+                        onClick = {
+                            expanded = false
+                            onManage()
+                        },
+                    )
+                }
+            }
+        }
+    }
 }
 
 private val chevronSize = 18.dp

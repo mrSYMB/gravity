@@ -1,5 +1,20 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.29 (68) — Studio Phase 1 polish, 8 декабря 2026
+
+- Применён `gravity-studio-phase1-polish.patch` (коммит `83865ec`)
+  через `git am --3way` без конфликтов: LED speed-слайдеры, единая ширина
+  composer, Gravity-only темы в Vibes и скрытие Location.
+- `:core`: 131 тест, 3 старых падения.
+- `:feature:composer`: 214 тестов, 15 Robolectric native.
+- `:feature:drawer`: 551 тест, 10 старых (native/image + ServerLink).
+- `:feature:session`: 872 теста, 5 старых/env.
+- `:feature:settings`: 102 теста, 2 старых.
+- Новых регрессов нет.
+- APK `0.9.1-gravity.29` / code68 собран с прежним сертификатом; SHA-256
+  `A38B48E1…68325B`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feat/gravity-connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.28 (67) — Gravity Studio Phase 1, 8 декабря 2026
 
 - Применён `gravity-studio-phase1.patch` (коммит `febc443`) через

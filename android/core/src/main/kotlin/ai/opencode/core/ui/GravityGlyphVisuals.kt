@@ -29,9 +29,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.PlatformTextStyle
@@ -79,6 +81,8 @@ enum class DrawerIconStyle(val id: String, val label: String) {
     MicroDotRing("d3", "Micro Dot-Ring"),
     HairlineGlass("d4", "Hairline Glass"),
     DotIdenticon("d5", "3x3 Identicon"),
+    MatrixPill("d6", "Matrix Pill"),
+    LedBadge("d7", "LED Badge"),
     ;
 
     companion object {
@@ -776,6 +780,63 @@ fun GravityDrawerIconVisual(
                                 radius = if (on) r else r * 0.70f,
                                 center = Offset(ox + col * step, oy + row * step),
                             )
+                        }
+                    }
+                }
+
+                DrawerIconStyle.MatrixPill -> {
+                    val corner = CornerRadius(size.minDimension * 0.24f)
+                    drawRoundRect(
+                        color = tint.copy(alpha = if (muted) 0.06f else 0.12f),
+                        cornerRadius = corner,
+                    )
+                    drawRoundRect(
+                        color = tint.copy(alpha = if (muted) 0.24f else 0.50f),
+                        cornerRadius = corner,
+                        style = Stroke(width = 1.dp.toPx()),
+                    )
+                    val bitmap = monoBitmap5x5(letter)
+                    val step = size.minDimension / 7.8f
+                    val ox = (size.width - 4f * step) / 2f
+                    val oy = (size.height - 4f * step) / 2f
+                    val dotR = step * 0.30f
+                    for (row in 0 until 5) {
+                        val rowMask = bitmap[row]
+                        for (col in 0 until 5) {
+                            if (((rowMask shr (4 - col)) and 1) == 1) {
+                                drawCircle(
+                                    color = tint.copy(alpha = alpha),
+                                    radius = dotR,
+                                    center = Offset(ox + col * step, oy + row * step),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                DrawerIconStyle.LedBadge -> {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    drawCircle(
+                        color = tint.copy(alpha = if (muted) 0.45f else 0.88f),
+                        radius = size.minDimension * 0.47f,
+                        center = center,
+                    )
+                    val bitmap = monoBitmap5x5(letter)
+                    val step = size.minDimension / 8.0f
+                    val ox = (size.width - 4f * step) / 2f
+                    val oy = (size.height - 4f * step) / 2f
+                    val dotR = step * 0.28f
+                    val ink = colors.canvas.copy(alpha = if (muted) 0.72f else 0.92f)
+                    for (row in 0 until 5) {
+                        val rowMask = bitmap[row]
+                        for (col in 0 until 5) {
+                            if (((rowMask shr (4 - col)) and 1) == 1) {
+                                drawCircle(
+                                    color = ink,
+                                    radius = dotR,
+                                    center = Offset(ox + col * step, oy + row * step),
+                                )
+                            }
                         }
                     }
                 }

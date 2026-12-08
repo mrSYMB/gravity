@@ -461,7 +461,7 @@ private fun VibesPresetStrip(
         Surface(
             onClick = { onApply(GravityVibes.randomVibe(excludingTheme = currentTheme, excludingLed = currentLedPalette)) },
             shape = cardShape,
-            color = colors.surfaceStrong.copy(alpha = 0.65f),
+            color = colors.groupedCard.copy(alpha = 0.65f),
             border = androidx.compose.foundation.BorderStroke(1.dp, colors.border),
         ) {
             Column(

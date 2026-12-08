@@ -1,5 +1,18 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.26 (65) — composer styles + dot mic, 8 декабря 2026
+
+- Применён `gravity-composer-styles-and-mic.patch` (коммит `413c5e9`)
+  через `git am --3way`: 8 стилей composer-чипа и slim dot mic.
+- `:core`: 131 тест, 3 старых падения.
+- `:feature:composer`: 214 тестов, 15 Robolectric native.
+- `:feature:session`: 872 теста, 5 старых/env-падений.
+- `:feature:settings`: 102 теста, 2 старых.
+- Новых регрессов нет.
+- APK `0.9.1-gravity.26` / code65 собран с прежним сертификатом; SHA-256
+  `1BF5C134…6A5EA7`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feat/gravity-connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.25 (64) — Gravity 2.0 full polish, 8 декабря 2026
 
 - `8621c7a` — хеш из ветки Antigravity; в локальном репозитории его нет.

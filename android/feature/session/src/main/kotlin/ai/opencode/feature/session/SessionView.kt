@@ -727,15 +727,15 @@ private fun SessionAttachmentDropdown(
     MenuReturnsTalkBackFocus(expanded, menu.plusButton)
     OpenCodeButtonMenu(expanded, onDismiss, Modifier.testTag("attachment-menu")) {
         MenuTakesTalkBackFocus(hostView, expanded, firstRow)
-        MenuItem(
-            "Brick",
-            SFSymbol.RectangleStack,
-            Modifier.testTag("attachment-menu-brick").accessibilityFocusTarget(firstRow),
-        ) { onCreateBrick() }
-        for (item in items) {
-            val rowModifier = Modifier.testTag("attachment-menu-${item.name.lowercase()}")
+        for ((index, item) in items.withIndex()) {
+            var rowModifier = Modifier.testTag("attachment-menu-${item.name.lowercase()}")
+            if (index == 0) rowModifier = rowModifier.accessibilityFocusTarget(firstRow)
             MenuItem(item.title, item.systemImage, rowModifier) { onChoose(item) }
         }
+        val brickModifier = Modifier
+            .testTag("attachment-menu-brick")
+            .let { if (items.isEmpty()) it.accessibilityFocusTarget(firstRow) else it }
+        MenuItem("Brick", SFSymbol.RectangleStack, brickModifier) { onCreateBrick() }
     }
 }
 

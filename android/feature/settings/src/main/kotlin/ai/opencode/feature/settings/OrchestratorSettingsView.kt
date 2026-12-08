@@ -239,12 +239,8 @@ fun OrchestratorSettingsView(store: SettingsStore) {
             return@SettingsPageScaffold
         }
 
-        val orchestratorFamilies = remember(currentConfig.orchestratorModels) {
-            groupOrchestratorModels(currentConfig.orchestratorModels)
-        }
-        val executorFamilies = remember(currentConfig.executorModels) {
-            groupOrchestratorModels(currentConfig.executorModels)
-        }
+        val orchestratorFamilies = groupOrchestratorModels(currentConfig.orchestratorModels)
+        val executorFamilies = groupOrchestratorModels(currentConfig.executorModels)
 
         val activeOrchFamily = orchestratorFamilies.firstOrNull { fam ->
             fam.variants.any { it.model.id.equals(currentConfig.orchestratorModel, ignoreCase = true) }

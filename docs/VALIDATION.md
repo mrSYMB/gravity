@@ -1,5 +1,24 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.30 (69) — Orchestrator settings, 8 декабря 2026
+
+- Применён `gravity-orchestrator-settings.patch` (коммит `7a699fc`)
+  через `git am --3way`: Orchestrator/Executor модели и reasoning на
+  gateway и Android, эндпоинт `/gateway/orchestrator-config`.
+- Патч вызывал `remember` внутри ленивого `SettingsPageScaffold`;
+  группировка моделей вынесена в обычные вычисления (`c9639e8`).
+- Gateway: `go test ./internal/proxy/...` — ok (28 с).
+- `:core`: 131 тест, 3 старых падения.
+- `:server`: 413 тестов, 2 старых env/branding-падения (6 skipped).
+- `:feature:settings`: 103 теста, 2 старых; новый
+  `OrchestratorSettingsTests` прошёл.
+- Новых регрессов нет.
+- APK `0.9.1-gravity.30` / code69 собран с прежним сертификатом; SHA-256
+  `908286B7…7050A1`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Для работы `/gateway/orchestrator-config` нужен пересобранный и
+  перезапущенный Gravity Gateway на ПК.
+- Ветка `feat/gravity-connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.29 (68) — Studio Phase 1 polish, 8 декабря 2026
 
 - Применён `gravity-studio-phase1-polish.patch` (коммит `83865ec`)

@@ -1,5 +1,16 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.34 (73) — Brick menu order, 8 декабря 2026
+
+- Применён `gravity-brick-menu-order.patch` (коммит `5c211f3`) через
+  `git am -3`: Brick перенесён в конец composer-меню, focus target
+  переехал на первый обычный пункт.
+- `:feature:session`: 872 теста, 5 старых/env-падений.
+- Новых регрессов нет.
+- APK `0.9.1-gravity.34` / code73 собран с прежним сертификатом; SHA-256
+  `46EEB708…072DC9`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feat/gravity-connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.33 (72) — compact Bricks, 8 декабря 2026
 
 - Применён `gravity-bricks-compact.patch` (коммит `95e07cd`) через

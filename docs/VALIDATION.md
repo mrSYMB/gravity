@@ -1,5 +1,23 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.28 (67) — Gravity Studio Phase 1, 8 декабря 2026
+
+- Применён `gravity-studio-phase1.patch` (коммит `febc443`) через
+  `git am --3way`: LED-палитры, 1-tap Vibes + Shuffle, стили Send,
+  размещение квот и общий LED-спектр для глифов.
+- Патч рассчитан на более новую базу: добавлены drawer-стили
+  `MatrixPill`/`LedBadge` с отрисовкой в `GravityGlyphVisuals` (`6485e0b`);
+  `colors.surfaceStrong` заменён на существующий `groupedCard`.
+- `:core`: 131 тест, 3 старых падения.
+- `:feature:composer`: 214 тестов, 15 Robolectric native.
+- `:feature:drawer`: 551 тест, 10 старых (native/image + ServerLink).
+- `:feature:session`: 872 теста, 5 старых/env.
+- `:feature:settings`: 102 теста, 2 старых.
+- Новых регрессов нет.
+- APK `0.9.1-gravity.28` / code67 собран с прежним сертификатом; SHA-256
+  `86C32A08…F0B179`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feat/gravity-connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.27 (66) — curated composer styles, 8 декабря 2026
 
 - Применён `gravity-curated-composer-styles.patch` (коммит `ec0d0a1`)

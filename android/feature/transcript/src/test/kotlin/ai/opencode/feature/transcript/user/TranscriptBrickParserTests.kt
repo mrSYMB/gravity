@@ -87,7 +87,7 @@ class TranscriptBrickParserTests {
             [Brick 2]
             Тестовый блок без медиа
 
-            📎 附件 (已上传到本机，可直接读取):
+            📎 附件（已上传到本机，可直接读取）：
             - C:/Users/Vladislav/.gemini/antigravity/brain/196aa4eb/uploaded_media_2_1796766120183.pdf (pdf, 2.3 MB)
         """.trimIndent()
         val parsed = parseTranscriptBricks(raw)
@@ -111,7 +111,7 @@ class TranscriptBrickParserTests {
 
             Проверь PDF и оба фото
 
-            📎 附件 (已上传到本机，可直接读取):
+            📎 附件（已上传到本机，可直接读取）：
             - C:/tmp/report.pdf (pdf, 2.3 MB)
         """.trimIndent()
         val parsed = parseTranscriptBricks(raw)
@@ -121,5 +121,28 @@ class TranscriptBrickParserTests {
         assertEquals(listOf("report (final).pdf"), parsed.bricks[0].fileLabels)
         assertEquals(listOf("2.3 MB"), parsed.bricks[0].fileSizes)
         assertEquals("Проверь PDF и оба фото", parsed.trailingText)
+    }
+
+    @Test
+    fun `strips full-width gateway footer for markdown file and extracts 32 KB size`() {
+        val raw = """
+            [Brick 1 — Image #1 (1000112971.jpg)]
+            Test1
+
+            [Brick 2 — File #2 (ROADMAP_The_Beast_Presence_2026-10-31.md)]
+            Test
+
+            📎 附件（已上传到本机，可直接读取）：
+            - C:/Users/Vladislav/.gemini/antigravity/brain/196aa4eb/uploaded_media_1_1796767387907.md (md, 32 KB)
+        """.trimIndent()
+        val parsed = parseTranscriptBricks(raw)
+        assertNotNull(parsed)
+        requireNotNull(parsed)
+        assertEquals(2, parsed.bricks.size)
+        assertEquals("Test1", parsed.bricks[0].body)
+        assertEquals(listOf("ROADMAP_The_Beast_Presence_2026-10-31.md"), parsed.bricks[1].fileLabels)
+        assertEquals(listOf("32 KB"), parsed.bricks[1].fileSizes)
+        assertEquals("Test", parsed.bricks[1].body)
+        assertEquals("", parsed.trailingText)
     }
 }

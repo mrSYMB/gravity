@@ -10,6 +10,7 @@ import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.feature.media.TranscriptImagePreview
 import ai.opencode.server.model.OpenCodeImageAttachment
+import ai.opencode.server.model.OpenCodeQuote
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -64,7 +65,7 @@ private val BRICK_HEADER_REGEX = Regex("""(?m)^\[Brick\s+(\d+)(?:\s+[—-]\s+(.+
 private val BRICK_IMAGE_REGEX = Regex("""Image\s+#(\d+)(?:\s*\([^)]*\))?""")
 private val BRICK_FILE_REGEX = Regex("""File\s+#(\d+)(?:\s*\((.+?)\)(?=\s*(?:,\s*(?:Image|File)\s+#|$)))?""")
 private val GATEWAY_ATTACHMENT_FOOTER_REGEX =
-    Regex("""(?ms)(?:\r?\n)*📎\s*附件[^\r\n]*:(?:\r?\n-\s*[^\r\n]+)+\s*$""")
+    Regex("""(?ms)(?:\r?\n)*📎\s*(?:附件|Attachments|添付ファイル)[^\r\n]*[:：](?:\r?\n-\s*[^\r\n]+)+\s*$""")
 private val GATEWAY_ATTACHMENT_SIZE_REGEX =
     Regex("""(?m)^-\s*.+?\((?:[^,)]+,\s*)?(\d+(?:\.\d+)?\s*(?:B|KB|MB|GB))\)\s*$""")
 private val BLANK_LINE_REGEX = Regex("""\r?\n\r?\n""")
@@ -135,6 +136,60 @@ internal fun parseTranscriptBricks(text: String): ParsedBrickMessage? {
     }
 
     return ParsedBrickMessage(bricks = bricks, trailingText = trailingText)
+}
+
+internal data class PendingBrickBundle(
+    val parsed: ParsedBrickMessage,
+    val images: List<OpenCodeImageAttachment>,
+)
+
+internal fun pendingBricksFromQuotes(
+    messageID: String,
+    quotes: List<OpenCodeQuote>,
+    trailingText: String,
+): PendingBrickBundle? {
+    val brickQuotes = quotes.filter { it.isBrick }
+    if (brickQuotes.isEmpty()) return null
+    val allImages = ArrayList<OpenCodeImageAttachment>()
+    val bricks = brickQuotes.mapIndexed { idx, quote ->
+        val imageIndices = ArrayList<Int>()
+        val fileLabels = ArrayList<String>()
+        val fileSizes = ArrayList<String?>()
+        quote.attachments.forEachIndexed { attIdx, att ->
+            if (att.isImage) {
+                imageIndices += allImages.size
+                allImages += OpenCodeImageAttachment(
+                    id = "$messageID-pending-brick-${idx + 1}-img-$attIdx",
+                    data = att.data,
+                    mediaHash = att.mediaHash,
+                    name = att.name,
+                    mime = att.mime,
+                    byteCount = att.byteCount,
+                )
+            } else {
+                fileLabels += att.name?.takeIf { it.isNotBlank() } ?: "File"
+                fileSizes += formatPendingByteSize(att.byteCount)
+            }
+        }
+        ParsedTranscriptBrick(
+            number = idx + 1,
+            imageIndices = imageIndices,
+            fileLabels = fileLabels,
+            fileSizes = fileSizes,
+            body = quote.comment?.trim().orEmpty(),
+        )
+    }
+    return PendingBrickBundle(
+        parsed = ParsedBrickMessage(bricks = bricks, trailingText = trailingText.trim()),
+        images = allImages,
+    )
+}
+
+private fun formatPendingByteSize(byteCount: Int): String? = when {
+    byteCount <= 0 -> null
+    byteCount < 1024 -> "$byteCount B"
+    byteCount < 1024 * 1024 -> "${byteCount / 1024} KB"
+    else -> String.format(Locale.US, "%.1f MB", byteCount / (1024.0 * 1024.0))
 }
 
 internal fun brickSummaryBadge(imageCount: Int, fileCount: Int): String = when {

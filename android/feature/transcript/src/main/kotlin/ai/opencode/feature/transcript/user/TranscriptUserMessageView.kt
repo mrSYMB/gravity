@@ -112,20 +112,28 @@ private fun UserMessage(
     val isPending = message.pending != null || failedSend != null
     val dim by animateFloatAsState(if (isPending) 0.6f else 1f, PromotionMotion.animation(reduceMotion, morphs), label = "dim")
     val parsedBricks = remember(message.displayText) { parseTranscriptBricks(message.displayText) }
+    val pendingBricks = remember(message.id, message.quotes, message.displayText, parsedBricks) {
+        if (parsedBricks == null) pendingBricksFromQuotes(message.id, message.quotes, message.displayText) else null
+    }
+    val effectiveBricks = parsedBricks ?: pendingBricks?.parsed
+    val effectiveBrickImages = if (parsedBricks != null) message.images else pendingBricks?.images.orEmpty()
+    val displayQuotes = remember(message.quotes, pendingBricks) {
+        if (pendingBricks != null) message.quotes.filterNot { it.isBrick } else message.quotes
+    }
     val claimedIndices = remember(parsedBricks) {
         parsedBricks?.bricks?.flatMap { it.imageIndices + it.fileIndices }?.toSet().orEmpty()
     }
     val topImages = remember(message.images, claimedIndices) {
         if (claimedIndices.isEmpty()) message.images else message.images.filterIndexed { i, _ -> i !in claimedIndices }
     }
-    val bubbleText = if (parsedBricks != null) "" else message.displayText
+    val bubbleText = if (effectiveBricks != null) "" else message.displayText
     val surfaces = Surface.entries.filter {
         when (it) {
             Surface.Images -> topImages.isNotEmpty()
             Surface.Files -> message.files.isNotEmpty()
-            Surface.Quotes -> message.quotes.isNotEmpty()
+            Surface.Quotes -> displayQuotes.isNotEmpty()
             Surface.Location -> message.location != null
-            Surface.Bubble -> bubbleText.isNotEmpty() || parsedBricks != null
+            Surface.Bubble -> bubbleText.isNotEmpty() || effectiveBricks != null
         }
     }
     // Attachments keep their own round shape; only a bubble's corners join.
@@ -195,9 +203,9 @@ private fun UserMessage(
                             modifier = Modifier.graphicsLayer { alpha = dim },
                         )
                     }
-                    if (message.quotes.isNotEmpty()) {
+                    if (displayQuotes.isNotEmpty()) {
                         TranscriptQuoteCards(
-                            message.quotes,
+                            displayQuotes,
                             trailingCorners = corners(Surface.Quotes),
                             modifier = Modifier.graphicsLayer { alpha = dim },
                         )
@@ -205,11 +213,11 @@ private fun UserMessage(
                     message.location?.let {
                         SharedLocationCard(it, isPending, corners(Surface.Location), onOpenLink)
                     }
-                    if (parsedBricks != null) {
+                    if (effectiveBricks != null) {
                         TranscriptBrickBubble(
                             messageID = message.id,
-                            parsed = parsedBricks,
-                            allImages = message.images,
+                            parsed = effectiveBricks,
+                            allImages = effectiveBrickImages,
                             isPending = isPending,
                             onPreviewImage = onPreviewImage,
                             modifier = Modifier.graphicsLayer { alpha = dim },
@@ -232,7 +240,7 @@ private fun UserMessage(
                 }
             }
             // A message of only images or files has no bubble to hold.
-            if (bubbleText.isEmpty() && parsedBricks == null && pendingActions != null) {
+            if (bubbleText.isEmpty() && effectiveBricks == null && pendingActions != null) {
                 PendingAttachmentMenu(pendingActions, Modifier.matchParentSize())
             }
         }

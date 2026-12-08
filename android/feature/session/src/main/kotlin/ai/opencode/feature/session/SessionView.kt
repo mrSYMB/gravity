@@ -677,7 +677,20 @@ private fun SessionAttachmentMenu(
     SideEffect {
         host.isAttachmentMenuOpen = isOpen
         host.onPlusTapped = ::toggle
-        host.attachmentDropdown = { SessionAttachmentDropdown(store, menu, onChoose = ::choose, onDismiss = ::dismiss) }
+        host.attachmentDropdown = {
+            SessionAttachmentDropdown(
+                store = store,
+                menu = menu,
+                onChoose = ::choose,
+                onCreateBrick = {
+                    menu.closeAttachmentMenu()
+                    val id = java.util.UUID.randomUUID().toString()
+                    store.send(Action.brickCreated(id))
+                    host.commentingQuoteID = id
+                },
+                onDismiss = ::dismiss,
+            )
+        }
         host.closeAttachmentMenu = { menu.closeAttachmentMenu() }
     }
     // Not focusable, the menu gets neither Back nor a hardware Escape: both close it here.
@@ -694,6 +707,7 @@ private fun SessionAttachmentDropdown(
     store: StoreOf<State, Action>,
     menu: SessionAttachmentMenuState,
     onChoose: (AttachmentMenuItem) -> Unit,
+    onCreateBrick: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val expanded = menu.plusMenuIsOpen
@@ -713,9 +727,13 @@ private fun SessionAttachmentDropdown(
     MenuReturnsTalkBackFocus(expanded, menu.plusButton)
     OpenCodeButtonMenu(expanded, onDismiss, Modifier.testTag("attachment-menu")) {
         MenuTakesTalkBackFocus(hostView, expanded, firstRow)
-        for ((index, item) in items.withIndex()) {
-            var rowModifier = Modifier.testTag("attachment-menu-${item.name.lowercase()}")
-            if (index == 0) rowModifier = rowModifier.accessibilityFocusTarget(firstRow)
+        MenuItem(
+            "Brick",
+            SFSymbol.RectangleStack,
+            Modifier.testTag("attachment-menu-brick").accessibilityFocusTarget(firstRow),
+        ) { onCreateBrick() }
+        for (item in items) {
+            val rowModifier = Modifier.testTag("attachment-menu-${item.name.lowercase()}")
             MenuItem(item.title, item.systemImage, rowModifier) { onChoose(item) }
         }
     }

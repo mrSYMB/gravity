@@ -866,6 +866,11 @@ class SessionFeature : Reducer<SessionFeature.State, SessionFeature.Action> {
             val locationRemoved: Action get() = ComposerAttachments(ComposerAttachmentsFeature.Action.LocationRemoved)
             fun quoteRemoved(id: String): Action = ComposerAttachments(ComposerAttachmentsFeature.Action.QuoteRemoved(id))
             fun quoteCommented(id: String, comment: String): Action = ComposerAttachments(ComposerAttachmentsFeature.Action.QuoteCommented(id, comment))
+            fun brickCreated(id: String): Action = ComposerAttachments(ComposerAttachmentsFeature.Action.BrickCreated(id))
+            fun quoteAttachmentAdded(id: String, attachment: OpenCodeOutgoingAttachment): Action =
+                ComposerAttachments(ComposerAttachmentsFeature.Action.QuoteAttachmentAdded(id, attachment))
+            fun quoteAttachmentRemoved(id: String, attachmentID: String): Action =
+                ComposerAttachments(ComposerAttachmentsFeature.Action.QuoteAttachmentRemoved(id, attachmentID))
             val locationErrorDismissed: Action get() = ComposerAttachments(ComposerAttachmentsFeature.Action.LocationErrorDismissed)
             val locationSettingsTapped: Action get() = ComposerAttachments(ComposerAttachmentsFeature.Action.LocationSettingsTapped)
             val queuedUploadsStarted: Action get() = ComposerAttachments(ComposerAttachmentsFeature.Action.QueuedUploadsStarted)

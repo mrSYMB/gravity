@@ -82,6 +82,42 @@ class MgyApiTest {
     }
 
     @Test
+    fun sendsBricksAndQuoteMediaInExactOrder() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"status":"ok"}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(url = gateway.url("/").toString(), username = "mgy", password = "token")
+            val img1 = ai.opencode.server.model.OpenCodeOutgoingAttachment(
+                id = "a1",
+                data = byteArrayOf(1, 2, 3),
+                mime = "image/jpeg",
+                name = "screen1.jpg",
+            )
+            val doc2 = ai.opencode.server.model.OpenCodeOutgoingAttachment(
+                id = "a2",
+                data = byteArrayOf(4, 5, 6),
+                mime = "text/plain",
+                name = "notes.txt",
+            )
+            MgyApi(server).sendMessage(
+                cascadeId = "cascade-1",
+                text = "Main summary",
+                quotes = listOf(
+                    OpenCodeQuote(text = "", comment = "First screen issue", isBrick = true, attachments = listOf(img1)),
+                    OpenCodeQuote(text = "old line", comment = "Check log", attachments = listOf(doc2)),
+                ),
+            )
+            val body = gateway.takeRequest().body.readUtf8()
+            assertTrue(body, body.contains("""[Brick 1 — Image #1 (screen1.jpg)]\nFirst screen issue"""))
+            assertTrue(body, body.contains("""[Attached to quote: File #2 (notes.txt)]\nCheck log"""))
+            assertTrue(body, body.contains(""""media":[{"inlineData":"AQID","mimeType":"image/jpeg"},{"inlineData":"BAUG","mimeType":"text/plain"}]"""))
+        } finally {
+            gateway.shutdown()
+        }
+    }
+
+    @Test
     fun transcriptKeepsNativeQuotes() {
         val update = MgyStreamUpdate(
             messages = listOf(

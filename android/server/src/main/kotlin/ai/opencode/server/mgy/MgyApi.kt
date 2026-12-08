@@ -367,32 +367,61 @@ internal class MgyApi(private val server: OpenCodeServer) {
     ) {
         val payload = buildString {
             append("{\"cascadeId\":").append(jsonString(cascadeId))
+            val allMedia = ArrayList<OpenCodeOutgoingAttachment>()
+            fun registerBlockMedia(blockAttachments: List<OpenCodeOutgoingAttachment>): List<String> =
+                blockAttachments.map { att ->
+                    allMedia += att
+                    val idx = allMedia.size
+                    val kind = if (att.isImage) "Image" else "File"
+                    val name = att.name?.trim()?.takeIf { it.isNotEmpty() }
+                    if (name != null) "$kind #$idx ($name)" else "$kind #$idx"
+                }
+
             val items = buildList {
                 if (commandName != null) add(buildJsonObject {
                     put("item", buildJsonObject {
                         put("slashCommand", buildJsonObject { put("info", buildJsonObject { put("name", commandName) }) })
                     })
                 })
+                var brickIndex = 0
                 for (quote in quotes) {
-                    add(buildJsonObject {
-                        put("item", buildJsonObject {
-                            put("textBlock", buildJsonObject {
-                                put("content", quote.text)
-                                put("label", "Quote")
+                    val mediaLabels = registerBlockMedia(quote.attachments)
+                    val trimmedComment = quote.comment?.trim()?.takeIf { it.isNotEmpty() }
+                    if (quote.isBrick) {
+                        brickIndex += 1
+                        val header = if (mediaLabels.isNotEmpty()) {
+                            "[Brick $brickIndex — ${mediaLabels.joinToString(", ")}]"
+                        } else {
+                            "[Brick $brickIndex]"
+                        }
+                        val blockText = if (trimmedComment != null) "$header\n$trimmedComment\n\n" else "$header\n\n"
+                        add(buildJsonObject { put("text", blockText) })
+                    } else {
+                        add(buildJsonObject {
+                            put("item", buildJsonObject {
+                                put("textBlock", buildJsonObject {
+                                    put("content", quote.text)
+                                    put("label", "Quote")
+                                })
                             })
                         })
-                    })
-                    quote.comment?.trim()?.takeIf { it.isNotEmpty() }?.let { comment ->
-                        add(buildJsonObject { put("text", "$comment\n\n") })
+                        if (mediaLabels.isNotEmpty() && trimmedComment != null) {
+                            add(buildJsonObject { put("text", "[Attached to quote: ${mediaLabels.joinToString(", ")}]\n$trimmedComment\n\n") })
+                        } else if (mediaLabels.isNotEmpty()) {
+                            add(buildJsonObject { put("text", "[Attached to quote: ${mediaLabels.joinToString(", ")}]\n\n") })
+                        } else if (trimmedComment != null) {
+                            add(buildJsonObject { put("text", "$trimmedComment\n\n") })
+                        }
                     }
                 }
                 if (text.isNotEmpty()) add(buildJsonObject { put("text", if (commandName == null) text else " $text") })
             }
+            allMedia.addAll(attachments)
             append(",\"items\":").append(JsonArray(items))
             if (model != null) append(",\"model\":").append(jsonString(model))
             if (deliveryStrategy != null) append(",\"deliveryStrategy\":").append(deliveryStrategy)
-            if (attachments.isNotEmpty()) {
-                val media = JsonArray(attachments.map { attachment ->
+            if (allMedia.isNotEmpty()) {
+                val media = JsonArray(allMedia.map { attachment ->
                     if (attachment.data.isEmpty()) throw OpenCodeClientError("The attachment has no local content. Attach the file again.")
                     buildJsonObject {
                         put("inlineData", Base64.getEncoder().encodeToString(attachment.data))

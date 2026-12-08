@@ -51,6 +51,9 @@ internal fun SessionFeature.reduceAttachments(state: State, action: Action): Red
         ComposerAttachmentsFeature.Action.LocationRemoved,
         is ComposerAttachmentsFeature.Action.QuoteRemoved,
         is ComposerAttachmentsFeature.Action.QuoteCommented,
+        is ComposerAttachmentsFeature.Action.BrickCreated,
+        is ComposerAttachmentsFeature.Action.QuoteAttachmentAdded,
+        is ComposerAttachmentsFeature.Action.QuoteAttachmentRemoved,
         ComposerAttachmentsFeature.Action.LocationErrorDismissed,
         ComposerAttachmentsFeature.Action.LocationSettingsTapped,
         -> Reduced(state)

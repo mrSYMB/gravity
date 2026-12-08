@@ -83,6 +83,9 @@ class ComposerAttachmentsFeature : Reducer<ComposerAttachmentsFeature.State, Com
         data object LocationErrorDismissed : Action
         data class QuoteRemoved(val id: String) : Action
         data class QuoteCommented(val id: String, val comment: String) : Action
+        data class BrickCreated(val id: String) : Action
+        data class QuoteAttachmentAdded(val id: String, val attachment: OpenCodeOutgoingAttachment) : Action
+        data class QuoteAttachmentRemoved(val id: String, val attachmentID: String) : Action
         data object LocationSettingsTapped : Action
         /** Starts uploads for shared files absorbed into the composer. */
         data object QueuedUploadsStarted : Action
@@ -147,6 +150,40 @@ class ComposerAttachmentsFeature : Reducer<ComposerAttachmentsFeature.State, Com
             is Action.QuoteCommented -> {
                 val comment = action.comment.trim().ifEmpty { null }
                 Reduced(state.copy(pendingQuotes = state.pendingQuotes.map { if (it.id == action.id) it.copy(comment = comment) else it }))
+            }
+            is Action.BrickCreated -> {
+                Reduced(
+                    state.copy(
+                        pendingQuotes = state.pendingQuotes + ComposerQuote(id = action.id, text = "", isBrick = true),
+                    ),
+                )
+            }
+            is Action.QuoteAttachmentAdded -> {
+                val updated = state.pendingQuotes.map { quote ->
+                    if (quote.id != action.id) {
+                        quote
+                    } else {
+                        val existing = quote.attachments
+                        if (existing.size >= 4 || existing.any { it.id == action.attachment.id }) {
+                            quote
+                        } else {
+                            quote.copy(attachments = existing + action.attachment)
+                        }
+                    }
+                }
+                haptics.play(Haptic.lightTap)
+                Reduced(state.copy(pendingQuotes = updated))
+            }
+            is Action.QuoteAttachmentRemoved -> {
+                val updated = state.pendingQuotes.map { quote ->
+                    if (quote.id == action.id) {
+                        quote.copy(attachments = quote.attachments.filterNot { it.id == action.attachmentID })
+                    } else {
+                        quote
+                    }
+                }
+                haptics.play(Haptic.lightTap)
+                Reduced(state.copy(pendingQuotes = updated))
             }
 
             Action.LocationSettingsTapped -> {

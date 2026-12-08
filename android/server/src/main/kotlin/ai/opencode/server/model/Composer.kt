@@ -31,7 +31,13 @@ data class OpenCodeFileReference(val name: String, val mime: String, val path: S
  * `{"type":"quote"}` entry in `metadata.comments`.
  */
 @Serializable
-data class OpenCodeQuote(val text: String, val comment: String? = null)
+data class OpenCodeQuote(
+    val text: String,
+    val comment: String? = null,
+    val isBrick: Boolean = false,
+    @kotlinx.serialization.Transient
+    val attachments: List<OpenCodeOutgoingAttachment> = emptyList(),
+)
 
 /**
  * How desktop folds path attachments into a prompt: the model reads a reference line per
@@ -47,6 +53,7 @@ object OpenCodePromptPresentation {
     }
 
     fun quoteBlock(quote: OpenCodeQuote): String {
+        if (quote.isBrick) return quote.comment?.trimmedWhitespace().orEmpty()
         val lines = quote.text.split("\n").joinToString("\n") { "> $it" }
         val block = "The user quoted the following from earlier in the conversation:\n$lines"
         val comment = quote.comment?.trimmedWhitespace()?.nonEmpty ?: return block

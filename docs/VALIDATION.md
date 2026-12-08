@@ -1,5 +1,20 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.38 (77) — Brick footer/pending fix, 9 декабря 2026
+
+- Применён `gravity-brick-footer-and-pending-fix.patch` (коммит `e971b41`)
+  через `git am -3`: full-width colon в gateway footer и прямой рендер
+  pending Bricks.
+- Патч ожидал `byteCount: Int`; в нашей базе размер — `Long?`, helper
+  расширен без сужения (`72a2791`).
+- `:feature:transcript`: 246 тестов, 4 старых падения (1 Robolectric native
+  + 3 устаревшие типографские проверки), 1 skipped.
+- `:feature:session`: 872 теста, 5 старых/env-падений.
+- Новых регрессов нет.
+- APK `0.9.1-gravity.38` / code77 собран с прежним сертификатом; SHA-256
+  `5BB80CD7…D4DA63`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feat/gravity-connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.37 (76) — Brick PDF/footer fix, 9 декабря 2026
 
 - Применён `gravity-brick-pdf-footer-fix.patch` (коммит `1c5119f`) через

@@ -51,6 +51,7 @@ internal data class ParsedTranscriptBrick(
     val imageIndices: List<Int>,
     val fileIndices: List<Int> = emptyList(),
     val fileLabels: List<String>,
+    val fileSizes: List<String?> = emptyList(),
     val body: String,
 )
 
@@ -61,16 +62,26 @@ internal data class ParsedBrickMessage(
 
 private val BRICK_HEADER_REGEX = Regex("""(?m)^\[Brick\s+(\d+)(?:\s+[—-]\s+(.+?))?\][ \t]*""")
 private val BRICK_IMAGE_REGEX = Regex("""Image\s+#(\d+)(?:\s*\([^)]*\))?""")
-private val BRICK_FILE_REGEX = Regex("""File\s+#(\d+)(?:\s*\(([^)]+)\))?""")
+private val BRICK_FILE_REGEX = Regex("""File\s+#(\d+)(?:\s*\((.+?)\)(?=\s*(?:,\s*(?:Image|File)\s+#|$)))?""")
+private val GATEWAY_ATTACHMENT_FOOTER_REGEX =
+    Regex("""(?ms)(?:\r?\n)*📎\s*附件[^\r\n]*:(?:\r?\n-\s*[^\r\n]+)+\s*$""")
+private val GATEWAY_ATTACHMENT_SIZE_REGEX =
+    Regex("""(?m)^-\s*.+?\((?:[^,)]+,\s*)?(\d+(?:\.\d+)?\s*(?:B|KB|MB|GB))\)\s*$""")
 private val BLANK_LINE_REGEX = Regex("""\r?\n\r?\n""")
 
 internal fun parseTranscriptBricks(text: String): ParsedBrickMessage? {
     if (!text.contains("[Brick ")) return null
-    val matches = BRICK_HEADER_REGEX.findAll(text).toList()
+    val footerMatch = GATEWAY_ATTACHMENT_FOOTER_REGEX.find(text)
+    val extractedSizes = footerMatch?.let { m ->
+        GATEWAY_ATTACHMENT_SIZE_REGEX.findAll(m.value).map { it.groupValues[1].trim() }.toList()
+    }.orEmpty()
+    val cleanText = if (footerMatch != null) text.substring(0, footerMatch.range.first) else text
+    val matches = BRICK_HEADER_REGEX.findAll(cleanText).toList()
     if (matches.isEmpty()) return null
 
     val bricks = ArrayList<ParsedTranscriptBrick>(matches.size)
     var trailingText = ""
+    var sizeCursor = 0
 
     for (i in matches.indices) {
         val m = matches[i]
@@ -88,10 +99,11 @@ internal fun parseTranscriptBricks(text: String): ParsedBrickMessage? {
         val fileLabels = fileMatches
             .map { it.groupValues[2].trim().ifEmpty { "File" } }
             .toList()
+        val fileSizes = fileLabels.map { extractedSizes.getOrNull(sizeCursor++) }
 
         val contentStart = m.range.last + 1
-        val contentEnd = if (i + 1 < matches.size) matches[i + 1].range.first else text.length
-        val rawSlice = if (contentStart <= contentEnd) text.substring(contentStart, contentEnd) else ""
+        val contentEnd = if (i + 1 < matches.size) matches[i + 1].range.first else cleanText.length
+        val rawSlice = if (contentStart <= contentEnd) cleanText.substring(contentStart, contentEnd) else ""
 
         val body: String
         if (i + 1 < matches.size) {
@@ -117,6 +129,7 @@ internal fun parseTranscriptBricks(text: String): ParsedBrickMessage? {
             imageIndices = imageIndices,
             fileIndices = fileIndices,
             fileLabels = fileLabels,
+            fileSizes = fileSizes,
             body = body,
         )
     }
@@ -351,7 +364,8 @@ private fun CompactBrickSection(
                                 onPreviewImage = onPreviewImage,
                             )
                         }
-                        for (name in brick.fileLabels) {
+                        brick.fileLabels.forEachIndexed { fileIndex, name ->
+                            val sizeLabel = brick.fileSizes.getOrNull(fileIndex)
                             val pillShape = RoundedCornerShape(8.dp)
                             Row(
                                 modifier = Modifier
@@ -370,7 +384,16 @@ private fun CompactBrickSection(
                                     color = colors.text.copy(alpha = 0.9f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
                                 )
+                                if (!sizeLabel.isNullOrBlank()) {
+                                    Text(
+                                        text = sizeLabel,
+                                        style = OpenCodeTextStyles.caption2.copy(fontFamily = FontFamily.Monospace),
+                                        color = colors.secondaryText,
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                     }

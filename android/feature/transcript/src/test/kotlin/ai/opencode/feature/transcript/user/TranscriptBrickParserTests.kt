@@ -77,4 +77,49 @@ class TranscriptBrickParserTests {
         assertEquals("3 IMG · 2 FILE", brickSummaryBadge(3, 2))
         assertEquals("TEXT", brickSummaryBadge(0, 0))
     }
+
+    @Test
+    fun `strips gateway attachment footer extracts file size and preserves nested parens`() {
+        val raw = """
+            [Brick 1 — Image #1 (1000112553.jpg), Image #2 (1000110731.jpg), File #3 (Bloodborne project - The Beast Presence at Dark Souls 3 Nexus - Mods and Community (1).pdf)]
+            Проверка блока.
+
+            [Brick 2]
+            Тестовый блок без медиа
+
+            📎 附件 (已上传到本机，可直接读取):
+            - C:/Users/Vladislav/.gemini/antigravity/brain/196aa4eb/uploaded_media_2_1796766120183.pdf (pdf, 2.3 MB)
+        """.trimIndent()
+        val parsed = parseTranscriptBricks(raw)
+        assertNotNull(parsed)
+        requireNotNull(parsed)
+        assertEquals(2, parsed.bricks.size)
+        assertEquals(
+            listOf("Bloodborne project - The Beast Presence at Dark Souls 3 Nexus - Mods and Community (1).pdf"),
+            parsed.bricks[0].fileLabels,
+        )
+        assertEquals(listOf("2.3 MB"), parsed.bricks[0].fileSizes)
+        assertEquals("Тестовый блок без медиа", parsed.bricks[1].body)
+        assertEquals("", parsed.trailingText)
+    }
+
+    @Test
+    fun `preserves user trailing text while stripping gateway attachment footer`() {
+        val raw = """
+            [Brick 1 — File #1 (report (final).pdf)]
+            Описание
+
+            Проверь PDF и оба фото
+
+            📎 附件 (已上传到本机，可直接读取):
+            - C:/tmp/report.pdf (pdf, 2.3 MB)
+        """.trimIndent()
+        val parsed = parseTranscriptBricks(raw)
+        assertNotNull(parsed)
+        requireNotNull(parsed)
+        assertEquals(1, parsed.bricks.size)
+        assertEquals(listOf("report (final).pdf"), parsed.bricks[0].fileLabels)
+        assertEquals(listOf("2.3 MB"), parsed.bricks[0].fileSizes)
+        assertEquals("Проверь PDF и оба фото", parsed.trailingText)
+    }
 }

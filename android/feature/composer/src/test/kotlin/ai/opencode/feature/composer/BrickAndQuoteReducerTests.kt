@@ -42,17 +42,14 @@ class BrickAndQuoteReducerTests {
     }
 
     @Test
-    fun `brick keeps comment when attachments are added or removed and caps at 4`() = runTest {
+    fun `brick keeps comment when attachments are added or removed and caps at 10`() = runTest {
         val store = TestStore(
             ComposerAttachmentsFeature.State(),
             ComposerAttachmentsFeature(),
             this,
         )
-        val a1 = fakeImage("a1", "1.jpg")
-        val a2 = fakeImage("a2", "2.jpg")
-        val a3 = fakeImage("a3", "3.jpg")
-        val a4 = fakeImage("a4", "4.jpg")
-        val a5 = fakeImage("a5", "5.jpg")
+        val items = (1..10).map { fakeImage("a$it", "$it.jpg") }
+        val extra = fakeImage("a11", "11.jpg")
 
         store.send(ComposerAttachmentsFeature.Action.BrickCreated("brick-1")) {
             it.copy(pendingQuotes = listOf(ComposerQuote(id = "brick-1", text = "", isBrick = true)))
@@ -64,45 +61,41 @@ class BrickAndQuoteReducerTests {
                 ),
             )
         }
-        store.send(ComposerAttachmentsFeature.Action.QuoteAttachmentAdded("brick-1", a1)) {
-            it.copy(
-                pendingQuotes = listOf(
-                    ComposerQuote(id = "brick-1", text = "", comment = "Describe screenshot", isBrick = true, attachments = listOf(a1)),
-                ),
-            )
+        val expected = mutableListOf<OpenCodeOutgoingAttachment>()
+        for (att in items) {
+            expected += att
+            val snapshot = expected.toList()
+            store.send(ComposerAttachmentsFeature.Action.QuoteAttachmentAdded("brick-1", att)) {
+                it.copy(
+                    pendingQuotes = listOf(
+                        ComposerQuote(
+                            id = "brick-1",
+                            text = "",
+                            comment = "Describe screenshot",
+                            isBrick = true,
+                            attachments = snapshot,
+                        ),
+                    ),
+                )
+            }
         }
-        store.send(ComposerAttachmentsFeature.Action.QuoteAttachmentAdded("brick-1", a2)) {
-            it.copy(
-                pendingQuotes = listOf(
-                    ComposerQuote(id = "brick-1", text = "", comment = "Describe screenshot", isBrick = true, attachments = listOf(a1, a2)),
-                ),
-            )
-        }
-        store.send(ComposerAttachmentsFeature.Action.QuoteAttachmentAdded("brick-1", a3)) {
-            it.copy(
-                pendingQuotes = listOf(
-                    ComposerQuote(id = "brick-1", text = "", comment = "Describe screenshot", isBrick = true, attachments = listOf(a1, a2, a3)),
-                ),
-            )
-        }
-        store.send(ComposerAttachmentsFeature.Action.QuoteAttachmentAdded("brick-1", a4)) {
-            it.copy(
-                pendingQuotes = listOf(
-                    ComposerQuote(id = "brick-1", text = "", comment = "Describe screenshot", isBrick = true, attachments = listOf(a1, a2, a3, a4)),
-                ),
-            )
-        }
-        // 5th attachment is ignored cleanly without dropping text or existing media.
-        store.send(ComposerAttachmentsFeature.Action.QuoteAttachmentAdded("brick-1", a5))
+        // 11th attachment is ignored cleanly without dropping text or existing media.
+        store.send(ComposerAttachmentsFeature.Action.QuoteAttachmentAdded("brick-1", extra))
         store.send(ComposerAttachmentsFeature.Action.QuoteAttachmentRemoved("brick-1", "a2")) {
             it.copy(
                 pendingQuotes = listOf(
-                    ComposerQuote(id = "brick-1", text = "", comment = "Describe screenshot", isBrick = true, attachments = listOf(a1, a3, a4)),
+                    ComposerQuote(
+                        id = "brick-1",
+                        text = "",
+                        comment = "Describe screenshot",
+                        isBrick = true,
+                        attachments = items.filterNot { att -> att.id == "a2" },
+                    ),
                 ),
             )
         }
         assertEquals("Describe screenshot", store.state.pendingQuotes.single().comment)
-        assertEquals(listOf("a1", "a3", "a4"), store.state.pendingQuotes.single().attachments.map { it.id })
+        assertEquals(9, store.state.pendingQuotes.single().attachments.size)
         store.finish()
     }
 

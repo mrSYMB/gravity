@@ -159,62 +159,44 @@ internal fun ComposerQuoteCard(
         val numberText = remember(brickNumber) {
             String.format(Locale.US, "BRICK %02d", brickNumber.coerceAtLeast(1))
         }
-        val preview = quote.comment?.trim()?.takeIf { it.isNotEmpty() } ?: "Add text, voice, or media"
+        val preview = quote.comment?.trim()?.takeIf { it.isNotEmpty() } ?: "Empty block"
         val firstAttachment = quote.attachments.firstOrNull()
         val borderColor = if (isEditing) accent.copy(alpha = 0.72f) else colors.border
-        Column(
+        Row(
             modifier = Modifier
-                .widthIn(min = 148.dp, max = 230.dp)
+                .widthIn(min = 108.dp, max = 188.dp)
+                .heightIn(min = 38.dp)
                 .clip(RoundedCornerShape(radius))
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                 .border(1.dp, borderColor, RoundedCornerShape(radius))
                 .clickable(role = Role.Button, onClick = onOpen)
-                .padding(start = 10.dp, end = 26.dp, top = 7.dp, bottom = 7.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+                .padding(start = 8.dp, end = 24.dp, top = 5.dp, bottom = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
+            if (firstAttachment != null) {
+                MiniAttachmentThumb(firstAttachment, extraCount = quote.attachments.size - 1)
+            } else {
                 BrickDotGlyph(ledPalette = ledPalette, isDark = isDark)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     numberText,
                     style = OpenCodeTextStyles.caption2.copy(
+                        fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
                         fontFeatureSettings = "tnum",
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.7.sp,
+                        letterSpacing = 0.6.sp,
                     ),
-                    color = if (isEditing) accent else colors.text,
+                    color = if (isEditing) accent else colors.secondaryText,
                     maxLines = 1,
                 )
-                if (quote.attachments.isNotEmpty()) {
-                    Text(
-                        "${quote.attachments.size}",
-                        style = OpenCodeTextStyles.caption2.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = accent,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(accent.copy(alpha = 0.14f))
-                            .padding(horizontal = 5.dp, vertical = 1.dp),
-                    )
-                }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                if (firstAttachment != null) {
-                    MiniAttachmentThumb(firstAttachment, extraCount = quote.attachments.size - 1)
-                }
                 Text(
                     preview,
                     style = OpenCodeTextStyles.caption1,
-                    color = if (quote.comment.isNullOrBlank()) colors.tertiaryText else colors.secondaryText,
-                    maxLines = 2,
+                    color = if (quote.comment.isNullOrBlank()) colors.tertiaryText else colors.text,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -294,7 +276,7 @@ private fun MiniAttachmentThumb(
     val colors = OpenCodeTheme.colors
     Box(
         modifier = Modifier
-            .size(28.dp)
+            .size(24.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(OpenCodeTheme.colors.canvas)
             .border(1.dp, colors.border, RoundedCornerShape(6.dp)),
@@ -504,7 +486,7 @@ private fun QuoteCommentPanel(
             }
         }
 
-        val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(4)) { uris ->
+        val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
             if (uris.isEmpty()) return@rememberLauncherForActivityResult
             val targetId = latestQuote.id
             scope.launch {
@@ -630,10 +612,9 @@ private fun QuoteCommentPanel(
             ) {
                 Column(
                     Modifier
-                        .heightIn(max = 480.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(start = PanelPadding, top = PanelPadding, end = PanelPadding, bottom = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .heightIn(max = 360.dp)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     if (current.isBrick) {
                         val headerText = remember(brickNumber) {
@@ -642,7 +623,7 @@ private fun QuoteCommentPanel(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
                         ) {
                             BrickDotGlyph(ledPalette = ledPalette, isDark = isDark)
                             Text(
@@ -656,49 +637,58 @@ private fun QuoteCommentPanel(
                                 color = colors.text,
                             )
                             Spacer(Modifier.weight(1f))
-                            Text(
-                                "${current.attachments.size} / 4 MEDIA",
-                                style = OpenCodeTextStyles.caption2.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontFeatureSettings = "tnum",
-                                ),
-                                color = if (current.attachments.isNotEmpty()) accent else colors.tertiaryText,
-                            )
+                            if (current.attachments.isNotEmpty()) {
+                                Text(
+                                    "${current.attachments.size} MEDIA",
+                                    style = OpenCodeTextStyles.caption2.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                    color = accent,
+                                )
+                            }
                         }
                     } else {
-                        QuotePreview(current.text, Modifier, maxLines = 4)
+                        QuotePreview(current.text, Modifier, maxLines = 3)
                     }
 
-                    DottedHairline(colors.text.copy(alpha = 0.14f))
+                    DottedHairline(colors.text.copy(alpha = 0.12f))
 
-                    if (current.attachments.isNotEmpty() || loadingMediaCount > 0) {
-                        BlockAttachmentStrip(
-                            attachments = current.attachments,
-                            loadingCount = loadingMediaCount,
-                            accentColor = accent,
-                            onRemove = { attID -> onRemoveAttachment(current.id, attID) },
+                    Column(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (current.attachments.isNotEmpty() || loadingMediaCount > 0) {
+                            BlockAttachmentStrip(
+                                attachments = current.attachments,
+                                loadingCount = loadingMediaCount,
+                                accentColor = accent,
+                                onRemove = { attID -> onRemoveAttachment(current.id, attID) },
+                            )
+                        }
+
+                        CommentField(
+                            field = field,
+                            placeholder = if (current.isBrick) "Describe this block or attach voice/media…" else stringResource(R.string.session_quote_comment_placeholder),
+                            onSave = ::finishAndSave,
                         )
-                    }
 
-                    CommentField(
-                        field = field,
-                        placeholder = if (current.isBrick) "Describe this block or attach voice/media…" else stringResource(R.string.session_quote_comment_placeholder),
-                        onSave = ::finishAndSave,
-                    )
-
-                    if (blockError != null) {
-                        Text(
-                            blockError.orEmpty(),
-                            style = OpenCodeTextStyles.caption1,
-                            color = colors.danger,
-                        )
+                        if (blockError != null) {
+                            Text(
+                                blockError.orEmpty(),
+                                style = OpenCodeTextStyles.caption1,
+                                color = colors.danger,
+                            )
+                        }
                     }
 
                     DottedHairline(colors.text.copy(alpha = 0.10f))
 
                     BlockActionToolbar(
                         isRecording = recordingPress != null,
-                        canAddMoreMedia = current.attachments.size < 4,
+                        canAddMoreMedia = current.attachments.size < 10,
                         accentColor = accent,
                         saveLabel = when {
                             current.comment?.isNotBlank() == true -> stringResource(CoreR.string.common_save)
@@ -738,10 +728,10 @@ private fun BlockAttachmentStrip(
     val colors = OpenCodeTheme.colors
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         for (att in attachments) {
-            Box(Modifier.size(56.dp)) {
+            Box(Modifier.size(44.dp)) {
                 if (att.isImage && att.data.isNotEmpty()) {
                     val bitmap = remember(att.id, att.data.size) {
                         BitmapFactory.decodeByteArray(att.data, 0, att.data.size)?.asImageBitmap()
@@ -795,14 +785,14 @@ private fun BlockAttachmentStrip(
         repeat(loadingCount.coerceAtMost(4)) {
             Box(
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(44.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                     .border(1.dp, accentColor.copy(alpha = 0.4f), RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                     strokeWidth = 2.dp,
                     color = accentColor,
                 )
@@ -929,8 +919,8 @@ private fun CommentField(
     val colors = OpenCodeTheme.colors
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    Row(Modifier.heightIn(min = OpenCodeMinTapTarget), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f).padding(vertical = 4.dp)) {
+    Row(Modifier.heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).padding(vertical = 2.dp)) {
             if (field.text.isEmpty()) {
                 Text(placeholder, style = OpenCodeTextStyles.subheadline, color = colors.tertiaryText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics {})
             }
@@ -938,7 +928,7 @@ private fun CommentField(
                 state = field,
                 textStyle = OpenCodeTextStyles.subheadline.copy(color = colors.text),
                 cursorBrush = SolidColor(colors.accent),
-                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 5),
+                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 3),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 onKeyboardAction = { onSave() },
                 modifier = Modifier

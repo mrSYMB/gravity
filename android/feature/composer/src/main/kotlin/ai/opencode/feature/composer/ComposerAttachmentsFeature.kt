@@ -164,7 +164,7 @@ class ComposerAttachmentsFeature : Reducer<ComposerAttachmentsFeature.State, Com
                         quote
                     } else {
                         val existing = quote.attachments
-                        if (existing.size >= 4 || existing.any { it.id == action.attachment.id }) {
+                        if (existing.size >= 10 || existing.any { it.id == action.attachment.id }) {
                             quote
                         } else {
                             quote.copy(attachments = existing + action.attachment)

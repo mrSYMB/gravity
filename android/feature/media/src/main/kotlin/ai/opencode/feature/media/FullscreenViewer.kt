@@ -954,13 +954,17 @@ private fun ViewerActions(
     val page = state.selectedPage ?: return
     val content = (file?.phase as? AgentFileViewerModel.Phase.Ready)?.content
     val markdown = content is AgentFileViewerModel.Content.Markdown && LocalAgentFileMarkdown.current != null
-    if (markdown) {
+    val html = content is AgentFileViewerModel.Content.Html
+    if (markdown || html) {
         IconButton(onClick = { send(Action.SourceTapped) }, modifier = Modifier.testTag("agent-file-source-toggle")) {
             OpenCodeIcon(if (page.showsSource) "doc.richtext" else "chevron.left.forwardslash.chevron.right",
                 contentDescription = if (page.showsSource) stringResource(R.string.media_file_show_preview_description) else stringResource(R.string.media_file_show_source_description))
         }
     }
-    if (content is AgentFileViewerModel.Content.Text || (content is AgentFileViewerModel.Content.Markdown && (!markdown || page.showsSource))) {
+    if (content is AgentFileViewerModel.Content.Text ||
+        (content is AgentFileViewerModel.Content.Markdown && (!markdown || page.showsSource)) ||
+        (html && page.showsSource)
+    ) {
         IconButton(onClick = { send(Action.WrapTapped) }) {
             OpenCodeIcon(if (wrapsLines) "arrow.left.and.right.text.vertical" else "text.word.spacing",
                 contentDescription = if (wrapsLines) stringResource(R.string.media_file_unwrap_lines_description) else stringResource(R.string.media_file_wrap_lines_description))

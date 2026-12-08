@@ -85,6 +85,9 @@ class AgentFileViewerModel(
          * `:feature:transcript` (above media), which renders [source] through the viewer's slot.
          */
         class Markdown(val source: String, val document: AgentTextDocument) : Content
+
+        /** Rendered in a sandboxed WebView preview with the source a toggle away. */
+        class Html(val source: String, val document: AgentTextDocument, val isSvg: Boolean = false) : Content
     }
 
     sealed interface Phase {
@@ -346,9 +349,14 @@ class AgentFileViewerModel(
                 phase = Phase.Ready(content ?: quickLook(file), file)
             }
             AgentFileReference.Kind.Image -> {
-                // Formats Android can't decode (SVG, say) still open as a document.
+                // Formats Android can't decode (SVG, say) still open interactively when text-based.
                 val image = loadImage(file)
-                phase = Phase.Ready(image?.let(Content::Image) ?: quickLook(file), file)
+                val fallback = if (image == null && AttachmentFileType.fileExtension(reference.name) == "svg" && reference.line == null) {
+                    loadTextContent(file, reference.name, null, isMarkdown = false) ?: quickLook(file)
+                } else {
+                    quickLook(file)
+                }
+                phase = Phase.Ready(image?.let(Content::Image) ?: fallback, file)
             }
             AgentFileReference.Kind.Pdf, AgentFileReference.Kind.Document -> phase = Phase.Ready(quickLook(file), file)
         }
@@ -436,8 +444,13 @@ class AgentFileViewerModel(
             withContext(Dispatchers.Default) {
                 val source = AgentFileLoader.readText(file) ?: return@withContext null
                 val document = AgentTextDocument.of(source, fileName, focusLine)
-                val renderMarkdown = isMarkdown && !document.usesLazyTextView
-                if (renderMarkdown) Content.Markdown(source, document) else Content.Text(document)
+                val ext = AttachmentFileType.fileExtension(fileName)
+                val isHtml = (ext == "html" || ext == "htm" || ext == "svg") && focusLine == null
+                when {
+                    isHtml && !document.usesLazyTextView -> Content.Html(source, document, isSvg = ext == "svg")
+                    isMarkdown && !document.usesLazyTextView -> Content.Markdown(source, document)
+                    else -> Content.Text(document)
+                }
             }
 
         /** NSString `deletingLastPathComponent`. */

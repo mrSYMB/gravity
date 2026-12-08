@@ -15,6 +15,10 @@ import ai.opencode.core.ui.appFormattingLocale
 import ai.opencode.core.ui.rememberAppAppearance
 import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.model.AgentFileReference
+import android.annotation.SuppressLint
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -78,6 +82,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.ContentFrame
@@ -142,6 +147,20 @@ internal fun AgentFilePage(
                 }
             }
             is AgentFileViewerModel.Content.Text -> AgentCodeView(content.document, wrapsLines)
+            is AgentFileViewerModel.Content.Html -> {
+                if (showsSource) {
+                    AgentCodeView(content.document, wrapsLines)
+                } else {
+                    AgentHtmlPreviewView(
+                        source = content.source,
+                        isSvg = content.isSvg,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .navigationBarsPadding()
+                            .testTag("agent-file-html"),
+                    )
+                }
+            }
             is AgentFileViewerModel.Content.Markdown -> {
                 if (showsSource || markdown == null) {
                     AgentCodeView(content.document, wrapsLines)
@@ -168,6 +187,61 @@ internal fun AgentFilePage(
             }
         }
     }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun AgentHtmlPreviewView(
+    source: String,
+    isSvg: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val payload = remember(source, isSvg) {
+        if (!isSvg) source else """
+            <!DOCTYPE html>
+            <html>
+            <head>
+            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+            <style>
+              html, body { margin: 0; padding: 16px; min-height: 100%; background: #0b0b0c; display: grid; place-items: center; }
+              svg { max-width: 100%; height: auto; }
+            </style>
+            </head>
+            <body>$source</body>
+            </html>
+        """.trimIndent()
+    }
+    AndroidView(
+        modifier = modifier,
+        factory = { context ->
+            WebView(context).apply {
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                settings.apply {
+                    javaScriptEnabled = true
+                    domStorageEnabled = true
+                    builtInZoomControls = true
+                    displayZoomControls = false
+                    useWideViewPort = true
+                    loadWithOverviewMode = true
+                    allowFileAccess = false
+                    allowContentAccess = false
+                }
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
+                }
+            }
+        },
+        update = { webView ->
+            if (webView.tag != payload) {
+                webView.tag = payload
+                webView.loadDataWithBaseURL("https://gravity.local/", payload, "text/html", "UTF-8", null)
+            }
+        },
+        onRelease = { webView ->
+            webView.stopLoading()
+            webView.destroy()
+        },
+    )
 }
 
 @Composable

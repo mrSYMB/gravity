@@ -29,8 +29,14 @@ import ai.opencode.server.model.OpenCodeTranscriptItem
 import ai.opencode.server.model.TranscriptNoticeKind
 import ai.opencode.server.model.nonEmpty
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -398,15 +404,86 @@ private fun InlineRowLabel(row: InlineToolRow, modifier: Modifier = Modifier, on
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(Modifier.height(with(LocalDensity.current) { style.lineHeight.toDp() }), contentAlignment = Alignment.Center) {
-            OpenCodeIcon(
-                toolGlyph(row),
-                contentDescription = null,
-                size = 16.dp,
-                tint = if (row.isFailed) colors.danger else colors.tertiaryText,
-            )
+            if (row.detailIsCommand) {
+                GravityShellToolGlyph(
+                    isRunning = row.isRunning,
+                    isFailed = row.isFailed,
+                    modifier = Modifier.size(width = 20.dp, height = 16.dp),
+                )
+            } else {
+                OpenCodeIcon(
+                    toolGlyph(row),
+                    contentDescription = null,
+                    size = 16.dp,
+                    tint = if (row.isFailed) colors.danger else colors.tertiaryText,
+                )
+            }
         }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             InlineRowText(row, style, onDetailFits)
+        }
+    }
+}
+
+private val ShellWarmGlyph = Color(0xFFFFC68A)
+private val ShellCreamGlyph = Color(0xFFF5F0E8)
+private val ShellCyanGlyph = Color(0xFF7DD6F5)
+
+/** 7x5 dot-matrix `>_` glyph for Shell tool cards in the Gravity spectrum. */
+@Composable
+private fun GravityShellToolGlyph(
+    isRunning: Boolean,
+    isFailed: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colors = OpenCodeTheme.colors
+    val reduceMotion = rememberReduceMotion()
+    val pulseState = if (isRunning && !reduceMotion) {
+        rememberInfiniteTransition(label = "shellToolGlyph").animateFloat(
+            initialValue = 0.38f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(tween(650, easing = LinearEasing), RepeatMode.Reverse),
+            label = "shellCursorPulse",
+        )
+    } else {
+        remember { mutableStateOf(if (isRunning) 1f else 0.72f) }
+    }
+    val dimAlpha = if (isRunning) 0.14f else 0.08f
+    val promptAlpha = if (isRunning) 0.96f else 0.76f
+    Canvas(modifier.clearAndSetSemantics {}) {
+        val cols = 7
+        val rows = 5
+        val pitchX = size.width / cols
+        val pitchY = size.height / rows
+        val radius = minOf(pitchX, pitchY) * 0.33f
+        val originX = (size.width - (cols - 1) * pitchX) / 2f
+        val originY = (size.height - (rows - 1) * pitchY) / 2f
+        val dimColor = colors.text.copy(alpha = dimAlpha)
+        val cursorAlpha = pulseState.value
+
+        for (r in 0 until rows) {
+            for (c in 0 until cols) {
+                val center = Offset(originX + c * pitchX, originY + r * pitchY)
+                drawCircle(color = dimColor, radius = radius * 0.88f, center = center)
+                val isChevron = (c == 0 && (r == 0 || r == 4)) ||
+                    (c == 1 && (r == 1 || r == 3)) ||
+                    (c == 2 && r == 2)
+                val isCursor = r == 4 && (c == 4 || c == 5)
+                if (isChevron || isCursor) {
+                    val tint = when {
+                        isFailed -> colors.danger
+                        isCursor -> ShellCyanGlyph
+                        c == 0 -> ShellWarmGlyph
+                        c == 1 -> ShellCreamGlyph
+                        else -> ShellCyanGlyph
+                    }
+                    val alpha = if (isCursor) cursorAlpha else promptAlpha
+                    if (isRunning && !isFailed) {
+                        drawCircle(color = tint.copy(alpha = 0.25f * alpha), radius = radius * 1.9f, center = center)
+                    }
+                    drawCircle(color = tint.copy(alpha = alpha), radius = radius, center = center)
+                }
+            }
         }
     }
 }

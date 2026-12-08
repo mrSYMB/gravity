@@ -1,5 +1,7 @@
 package ai.opencode.core.ui
 
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,6 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,17 +52,11 @@ private val QuotaPillShape = RoundedCornerShape(999.dp)
 
 private fun quotaLedColor(
     u: Float,
-    useGravitySpectrum: Boolean,
+    useSpectrum: Boolean,
     fallbackTint: Color,
+    palette: GravityLedPalette,
     isDark: Boolean,
-): Color {
-    if (!useGravitySpectrum) return fallbackTint
-    val warm = if (isDark) Color(0xFFF5A97F) else Color(0xFFD97706)
-    val mid = if (isDark) Color(0xFFF4EDE4) else Color(0xFF334155)
-    val cool = if (isDark) Color(0xFF7DD3FC) else Color(0xFF0284C7)
-    val t = u.coerceIn(0f, 1f)
-    return if (t < 0.5f) lerp(warm, mid, t * 2f) else lerp(mid, cool, (t - 0.5f) * 2f)
-}
+): Color = if (useSpectrum) palette.spectrum(u, isDark) else fallbackTint
 
 private fun DrawScope.drawQuotaLedDot(
     center: Offset,
@@ -82,6 +81,8 @@ fun QuotaGaugeVisual(
 ) {
     val clamped = progress.coerceIn(0f, 1f)
     val colors = OpenCodeTheme.colors
+    val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
+    val palette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
     val useSpectrum = (tint == colors.text || tint == colors.accent || tint == colors.selection)
     if (style.isPill) {
         Row(
@@ -117,7 +118,7 @@ fun QuotaGaugeVisual(
                 val lit = clamped * total
                 val dimColor = colors.text.copy(alpha = 0.14f)
                 for (col in 0 until cols) {
-                    val colColor = quotaLedColor(col / (cols - 1f), useSpectrum, tint, colors.isDark)
+                    val colColor = quotaLedColor(col / (cols - 1f), useSpectrum, tint, palette, colors.isDark)
                     for (row in 0 until rows) {
                         val idx = col * rows + row
                         val center = Offset(
@@ -140,8 +141,8 @@ fun QuotaGaugeVisual(
         Canvas(Modifier.matchParentSize()) {
             val dimColor = colors.text.copy(alpha = 0.14f)
             when (style) {
-                QuotaGaugeStyle.Dots24 -> drawDotRing(clamped, 24, 1.02.dp.toPx(), 2.4.dp.toPx(), dimColor, tint, useSpectrum, colors.isDark)
-                QuotaGaugeStyle.Dots18 -> drawDotRing(clamped, 18, 1.24.dp.toPx(), 2.5.dp.toPx(), dimColor, tint, useSpectrum, colors.isDark)
+                QuotaGaugeStyle.Dots24 -> drawDotRing(clamped, 24, 1.02.dp.toPx(), 2.4.dp.toPx(), dimColor, tint, useSpectrum, palette, colors.isDark)
+                QuotaGaugeStyle.Dots18 -> drawDotRing(clamped, 18, 1.24.dp.toPx(), 2.5.dp.toPx(), dimColor, tint, useSpectrum, palette, colors.isDark)
                 QuotaGaugeStyle.Ticks24 -> {
                     val count = 24
                     val cx = size.width / 2f
@@ -159,7 +160,7 @@ fun QuotaGaugeVisual(
                         drawLine(color = dimColor, start = start, end = end, strokeWidth = strokeW, cap = StrokeCap.Round)
                         val fill = (lit - i).coerceIn(0f, 1f)
                         if (fill > 0f) {
-                            val tickColor = quotaLedColor(i / (count - 1f), useSpectrum, tint, colors.isDark)
+                            val tickColor = quotaLedColor(i / (count - 1f), useSpectrum, tint, palette, colors.isDark)
                             drawLine(color = tickColor.copy(alpha = 0.24f * fill), start = start, end = end, strokeWidth = strokeW * 2.2f, cap = StrokeCap.Round)
                             drawLine(color = tickColor.copy(alpha = 0.96f * fill), start = start, end = end, strokeWidth = strokeW, cap = StrokeCap.Round)
                         }
@@ -169,7 +170,7 @@ fun QuotaGaugeVisual(
                     val stroke = 2.2.dp.toPx()
                     val inset = stroke / 2f
                     val diameter = size.minDimension - stroke
-                    val arcTint = quotaLedColor(0.85f, useSpectrum, tint, colors.isDark)
+                    val arcTint = quotaLedColor(0.85f, useSpectrum, tint, palette, colors.isDark)
                     drawCircle(color = dimColor, radius = diameter / 2f, style = Stroke(stroke))
                     drawArc(
                         color = arcTint,
@@ -216,6 +217,7 @@ private fun DrawScope.drawDotRing(
     dimColor: Color,
     tint: Color,
     useSpectrum: Boolean,
+    palette: GravityLedPalette,
     isDark: Boolean,
 ) {
     val ringRadius = size.minDimension / 2f - insetPx
@@ -231,7 +233,7 @@ private fun DrawScope.drawDotRing(
         drawCircle(color = dimColor, radius = dotRadius * 0.85f, center = dotCenter)
         val fill = (lit - i).coerceIn(0f, 1f)
         if (fill > 0f) {
-            val dotColor = quotaLedColor(i / (count - 1f), useSpectrum, tint, isDark)
+            val dotColor = quotaLedColor(i / (count - 1f), useSpectrum, tint, palette, isDark)
             drawQuotaLedDot(dotCenter, dotRadius, dotColor, fill)
         }
     }

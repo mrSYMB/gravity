@@ -17,6 +17,7 @@ import ai.opencode.core.ui.OpenCodeIconButton
 import ai.opencode.core.ui.OpenCodeIconButtonStyle
 import ai.opencode.core.ui.OpenCodeIconSize
 import ai.opencode.core.ui.OpenCodeTheme
+import ai.opencode.core.ui.QuotaPlacement
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.core.ui.accessibilityFocusRequest
 import ai.opencode.core.ui.accessibilityFocusTarget
@@ -235,7 +236,10 @@ internal fun SessionHeaderControls(
                 FloatingControl(SFSymbol.ArrowUturnBackward, stringResource(R.string.session_back_to_main_description)) { store.send(Action.FamilyPicked(rootID)) }
             }
             if (onCatchUpOpen == null) {
-                listContext.quota?.let { QuotaGauges(it, Modifier.padding(end = 4.dp)) }
+                val quotaPlacementId by remember { shared(SharedKeys.quotaPlacement).flow }.collectAsState()
+                if (QuotaPlacement.fromId(quotaPlacementId) == QuotaPlacement.Header) {
+                    listContext.quota?.let { QuotaGauges(it, Modifier.padding(end = 4.dp)) }
+                }
             }
             when {
                 // It fades into the slot a draft kept for it.

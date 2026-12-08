@@ -7,12 +7,16 @@ import ai.opencode.core.strings.localized
 import ai.opencode.core.motion.MotionPhase
 import ai.opencode.core.motion.motionBlurReveal
 import ai.opencode.core.motion.rememberReduceMotion
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
+import ai.opencode.core.ui.GravityLedPalette
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeShape
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.RollingNumber
 import ai.opencode.core.ui.SFSymbol
+import ai.opencode.core.ui.SendButtonStyle
 import ai.opencode.core.ui.openCodeTapTarget
 import ai.opencode.feature.composer.ComposerTextInputTunables
 import androidx.compose.animation.AnimatedContent
@@ -39,6 +43,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.indication
@@ -57,6 +62,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
@@ -65,6 +71,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,7 +81,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.HorizontalAlignmentLine
@@ -589,6 +598,8 @@ fun ComposerControlLabel(
     visualOffsetX: Float = 0f,
     glyphRise: Float = 0f,
     faceDiameter: Float = ComposerTunables.buttonDiameter,
+    shape: Shape = RoundedCornerShape(12.dp),
+    borderColor: Color? = null,
 ) {
     val reduceMotion = rememberReduceMotion()
     val fontScale = LocalDensity.current.fontScale
@@ -600,9 +611,9 @@ fun ComposerControlLabel(
         modifier
             .offset(x = visualOffsetX.dp)
             .size(diameter.dp)
-            // Gravity rounded-capsule control shape harmonizing with 9x9 dot icons.
-            .clip(RoundedCornerShape(12.dp))
-            .background(background),
+            .clip(shape)
+            .background(background)
+            .then(if (borderColor != null) Modifier.border(1.5.dp, borderColor, shape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         AnimatedContent(
@@ -666,13 +677,45 @@ fun ComposerTrailingLabel(
     val reduceMotion = rememberReduceMotion()
     val colors = OpenCodeTheme.colors
     val isMic = control == ComposerTrailingControl.Mic
+    val isFilledAction = !isMic && control != ComposerTrailingControl.Call
+    val sendStyleId by remember { shared(SharedKeys.sendButtonStyle).flow }.collectAsState()
+    val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
+    val sendStyle = remember(sendStyleId) { SendButtonStyle.fromId(sendStyleId) }
+    val ledPalette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
     val dimmedSend = control == ComposerTrailingControl.Send(enabled = false)
     val blend = Motion.swap.animation<Color>(MotionPhase.Enter, reduceMotion)
-    val foreground by animateColorAsState(control.foreground(), blend, label = "trailingForeground")
+
+    val targetForeground = if (isFilledAction) {
+        when (sendStyle) {
+            SendButtonStyle.Outline -> colors.text.copy(alpha = if (dimmedSend) 0.35f else 0.92f)
+            SendButtonStyle.Accent -> {
+                val accent = ledPalette.accent(colors.isDark)
+                if (dimmedSend) colors.secondaryText else if (accent.luminance() > 0.45f) Color(0xFF111111) else Color.White
+            }
+            else -> control.foreground()
+        }
+    } else {
+        control.foreground()
+    }
+    val targetBackground = if (isFilledAction) {
+        when (sendStyle) {
+            SendButtonStyle.Outline -> Color.Transparent
+            SendButtonStyle.Accent -> ledPalette.accent(colors.isDark).copy(alpha = if (dimmedSend) 0.22f else 1f)
+            else -> if (dimmedSend) colors.text.copy(alpha = 0.18f) else control.background()
+        }
+    } else {
+        if (dimmedSend) colors.text.copy(alpha = 0.18f) else control.background()
+    }
+    val borderColor = if (isFilledAction && sendStyle == SendButtonStyle.Outline) {
+        colors.text.copy(alpha = if (dimmedSend) 0.22f else 0.70f)
+    } else {
+        null
+    }
+    val buttonShape = if (isFilledAction && sendStyle == SendButtonStyle.Circle) CircleShape else RoundedCornerShape(12.dp)
+
+    val foreground by animateColorAsState(targetForeground, blend, label = "trailingForeground")
     val background by animateColorAsState(
-        // Desktop keeps its Send face visible when the composer is empty; dim it instead of
-        // dropping the disc.
-        if (dimmedSend) colors.text.copy(alpha = 0.18f) else control.background(),
+        targetBackground,
         blend,
         label = "trailingBackground",
     )
@@ -701,14 +744,16 @@ fun ComposerTrailingLabel(
             scaleY = press.value
         },
         glyphSize = when (control) {
-            ComposerTrailingControl.Stop -> 24.dp
-            ComposerTrailingControl.Mic -> 22.dp
+            ComposerTrailingControl.Stop -> 22.dp
+            ComposerTrailingControl.Mic -> 19.dp
             else -> 20.dp
         },
         visualOffsetX = visualOffsetX,
         // The mic's stand and base weigh its mass low: lifted, its optical centre sits on the end-cap's centre.
         glyphRise = if (isMic) ComposerTunables.micInkRise else 0f,
         faceDiameter = diameter,
+        shape = buttonShape,
+        borderColor = borderColor,
     )
 }
 

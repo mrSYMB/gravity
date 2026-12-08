@@ -8,6 +8,7 @@ import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.ui.ComposerChipStyle
 import ai.opencode.core.ui.GravityLedEffortStrip
+import ai.opencode.core.ui.GravityLedPalette
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
@@ -117,7 +118,9 @@ fun OnePickerChip(
         2
     }
     val colors = OpenCodeTheme.colors
-    val accentColor = if (colors.isDark) Color(0xFFFAB283) else Color(0xFFD97706)
+    val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
+    val ledPalette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
+    val accentColor = ledPalette.accent(colors.isDark)
     val pillShape = RoundedCornerShape(999.dp)
 
     val baseChipModifier = modifier
@@ -369,7 +372,7 @@ fun OnePickerChip(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(Modifier.size(5.5.dp).clip(CircleShape).background(effortStatusDotColor(ledCount, colors.isDark)))
+                            Box(Modifier.size(5.5.dp).clip(CircleShape).background(effortStatusDotColor(ledCount, colors.isDark, ledPalette)))
                             Text(
                                 word,
                                 style = OpenCodeTextStyles.caption2.copy(

@@ -1,6 +1,9 @@
 package ai.opencode.feature.settings.connection
 
 import ai.opencode.core.motion.rememberReduceMotion
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
+import ai.opencode.core.ui.GravityLedPalette
 import ai.opencode.core.ui.OpenCodeTheme
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
@@ -9,6 +12,7 @@ import android.graphics.Shader
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +54,8 @@ fun GravityConnectionWaveView(
     val isPaused = isHidden || !lifecycle.isAtLeast(Lifecycle.State.RESUMED)
     val isDark = OpenCodeTheme.colors.isDark
     val highContrast = OpenCodeTheme.colors.highContrast
+    val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
+    val ledPalette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
     val renderer = remember { GravityConnectionWaveRenderer() }
     var frameNanos by remember { mutableLongStateOf(0L) }
 
@@ -76,6 +82,7 @@ fun GravityConnectionWaveView(
         renderer.isDark = isDark
         renderer.isStill = reduceMotion
         renderer.highContrast = highContrast
+        renderer.ledPalette = ledPalette
         renderer.draw(this, status)
     }
 }
@@ -89,6 +96,7 @@ private class GravityConnectionWaveRenderer {
     var isDark = true
     var isStill = false
     var highContrast = false
+    var ledPalette = GravityLedPalette.Gravity
 
     private val shader = RuntimeShader(GRAVITY_CONNECTION_HERO_SHADER)
     private val brush = ShaderBrush(shader)
@@ -181,6 +189,11 @@ private class GravityConnectionWaveRenderer {
         bitmap.setPixels(pixels, 0, grid.columns, 0, 0, grid.columns, grid.rows)
         shader.setInputShader("field", fieldShader)
 
+        val stops = ledPalette.waveStops(isDark)
+        shader.setFloatUniform("pal0", stops[0].red, stops[0].green, stops[0].blue)
+        shader.setFloatUniform("pal1", stops[1].red, stops[1].green, stops[1].blue)
+        shader.setFloatUniform("pal2", stops[2].red, stops[2].green, stops[2].blue)
+        shader.setFloatUniform("pal3", stops[3].red, stops[3].green, stops[3].blue)
         shader.setFloatUniform("grid", grid.pitch, grid.columns.toFloat(), grid.rows.toFloat(), grid.scale)
         shader.setFloatUniform("origin", grid.originX, grid.originY, grid.width, grid.height)
         shader.setFloatUniform("weights", wPrism, wAmber, wWhite, wRed)
@@ -316,21 +329,21 @@ uniform float4 grid;    // pitch (px), cols, rows, scale (px/dp)
 uniform float4 origin;  // originX (px), originY (px), width (dp), height (dp)
 uniform float4 weights; // wPrism, wAmber, wWhite, wRed
 uniform float4 flags;   // isDark, highContrast, fieldScale, isStill
+uniform float3 pal0;
+uniform float3 pal1;
+uniform float3 pal2;
+uniform float3 pal3;
 
 float smooth01(float e0, float e1, float x) {
   float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
   return t * t * (3.0 - 2.0 * t);
 }
 
-float3 prismColor(float t, bool dark) {
+float3 prismColor(float t) {
   float u = clamp(t, 0.0, 1.0);
-  float3 c0 = dark ? float3(0.94, 0.44, 0.36) : float3(0.84, 0.24, 0.18);
-  float3 c1 = dark ? float3(0.98, 0.76, 0.30) : float3(0.86, 0.52, 0.06);
-  float3 c2 = dark ? float3(0.24, 0.84, 0.86) : float3(0.04, 0.56, 0.62);
-  float3 c3 = dark ? float3(0.44, 0.68, 1.00) : float3(0.14, 0.44, 0.90);
-  if (u < 0.34) return mix(c0, c1, smooth01(0.0, 0.34, u));
-  if (u < 0.68) return mix(c1, c2, smooth01(0.34, 0.68, u));
-  return mix(c2, c3, smooth01(0.68, 1.0, u));
+  if (u < 0.34) return mix(pal0, pal1, smooth01(0.0, 0.34, u));
+  if (u < 0.68) return mix(pal1, pal2, smooth01(0.34, 0.68, u));
+  return mix(pal2, pal3, smooth01(0.68, 1.0, u));
 }
 
 half4 main(float2 position) {
@@ -373,7 +386,7 @@ half4 main(float2 position) {
   if (alpha <= 0.004) return half4(0.0);
 
   float tH = clamp((0.46 - ny) / 1.06, 0.0, 1.0);
-  float3 cPrism = prismColor(tH, dark);
+  float3 cPrism = prismColor(tH);
   float3 cAmber = dark ? float3(0.96, 0.66, 0.20) : float3(0.80, 0.44, 0.02);
   float3 cWhite = dark ? float3(0.82, 0.88, 0.96) : float3(0.24, 0.30, 0.42);
   float3 cRed   = dark ? float3(0.92, 0.30, 0.27) : float3(0.82, 0.16, 0.12);

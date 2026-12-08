@@ -225,6 +225,9 @@ object TestIsolationGuard {
         sharedProbe("Shared.composerChipStyle", SharedKeys.composerChipStyle, "s1"),
         sharedProbe("Shared.workingWaveSpeed", SharedKeys.workingWaveSpeed, "1.0"),
         sharedProbe("Shared.shellWaveSpeed", SharedKeys.shellWaveSpeed, "1.0"),
+        sharedProbe("Shared.ledPalette", SharedKeys.ledPalette, "gravity"),
+        sharedProbe("Shared.sendButtonStyle", SharedKeys.sendButtonStyle, "squircle"),
+        sharedProbe("Shared.quotaPlacement", SharedKeys.quotaPlacement, "header"),
     )
 }
 

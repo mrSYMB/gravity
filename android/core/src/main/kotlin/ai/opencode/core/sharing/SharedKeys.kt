@@ -74,6 +74,15 @@ object SharedKeys {
     /** Settings › Appearance: speed multiplier (`0.4f..2.2f`) for the Shell dot animation. */
     val shellWaveSpeed = SharedKey.appStorage("shell-wave-speed", 1.0f)
 
+    /** Settings › Appearance: unified LED spectrum palette (`gravity`, `nothing-red`, `mono`, `amber`, `matrix`, `cyan`). */
+    val ledPalette = SharedKey.appStorage("gravity-led-palette", "gravity")
+
+    /** Settings › Appearance: style of the composer primary Send / Stop button (`squircle`, `circle`, `outline`, `accent`). */
+    val sendButtonStyle = SharedKey.appStorage("gravity-send-button-style", "squircle")
+
+    /** Settings › Appearance: where the 5h/7d quota gauges are shown (`header`, `drawer`, `hidden`). */
+    val quotaPlacement = SharedKey.appStorage("gravity-quota-placement", "header")
+
     /** Whether the one-time migration moving saved voice engines to GPT-Live has run on this install. */
     val voiceEngineMigratedToGPTLive = SharedKey.appStorage("voice-engine-migrated-to-gpt-live", false)
 

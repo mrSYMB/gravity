@@ -14,6 +14,8 @@ import ai.opencode.core.haptics.Haptic
 import ai.opencode.core.haptics.HapticsClient
 import ai.opencode.core.experiments.key
 import ai.opencode.core.motion.rememberReduceMotion
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
 import ai.opencode.core.store.StoreOf
 import ai.opencode.core.store.observe
 import ai.opencode.core.ui.OpenCodeIcon
@@ -23,6 +25,7 @@ import ai.opencode.core.ui.OpenCodeNotice
 import ai.opencode.core.ui.OpenCodeNoticePresence
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
+import ai.opencode.core.ui.QuotaPlacement
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.core.ui.openCodeTapTarget
 import ai.opencode.core.ui.rememberHighContrast
@@ -53,6 +56,7 @@ import ai.opencode.feature.drawer.style.DrawerSectionBreak
 import ai.opencode.feature.drawer.style.DrawerTunables
 import ai.opencode.feature.drawer.switcher.DrawerConnectionHero
 import ai.opencode.feature.session.ComposerTunables
+import ai.opencode.feature.session.header.QuotaGauges
 import ai.opencode.feature.settings.whatsnew.WhatsNewFeature
 import ai.opencode.feature.voice.FloatingCallCenter
 import ai.opencode.feature.voice.floatingCallDrawerButton
@@ -89,6 +93,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -361,13 +366,24 @@ fun HomeDrawer(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
+                        val quotaPlacementId by remember { shared(SharedKeys.quotaPlacement).flow }.collectAsState()
+                        val drawerQuota by store.observe { it.connection.quota }
                         AnimatedVisibility(visible = !viewState.search.isSearching) {
-                            DrawerConnectionHero(
-                                store = store,
-                                isDrawerVisible = isDrawerVisible,
-                                onManage = viewState::manageServers,
+                            Column(
                                 modifier = Modifier.fillMaxWidth(),
-                            )
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                DrawerConnectionHero(
+                                    store = store,
+                                    isDrawerVisible = isDrawerVisible,
+                                    onManage = viewState::manageServers,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                if (QuotaPlacement.fromId(quotaPlacementId) == QuotaPlacement.Drawer) {
+                                    drawerQuota?.let { QuotaGauges(it) }
+                                }
+                            }
                         }
                         DrawerSearchPill(
                             state = viewState.search,

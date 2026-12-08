@@ -21,6 +21,7 @@ import ai.opencode.core.store.Reduced
 import ai.opencode.core.store.Reducer
 import ai.opencode.core.ui.AppTheme
 import ai.opencode.core.ui.AppearanceColorScheme
+import ai.opencode.core.ui.GravityVibePreset
 import ai.opencode.core.ui.ThemeSharedKeys
 import ai.opencode.feature.voice.CallVoice
 import ai.opencode.feature.voice.ServerVoiceClient
@@ -94,6 +95,14 @@ class HomeSettingsFeature : Reducer<HomeSettingsFeature.State, HomeSettingsFeatu
         data class DrawerIconStyleChanged(val styleId: String) : Action
         /** Settings › Appearance: selected Composer model & reasoning chip style ID. */
         data class ComposerChipStyleChanged(val styleId: String) : Action
+        /** Settings › Appearance: selected Gravity LED spectrum palette ID. */
+        data class LedPaletteChanged(val paletteId: String) : Action
+        /** Settings › Appearance: selected Send / Stop button style ID. */
+        data class SendButtonStyleChanged(val styleId: String) : Action
+        /** Settings › Appearance: selected quota indicator placement (`header`, `drawer`, `hidden`). */
+        data class QuotaPlacementChanged(val placementId: String) : Action
+        /** Settings › Appearance: applies an entire Gravity Studio 1-tap vibe preset. */
+        data class VibePresetApplied(val preset: GravityVibePreset) : Action
         /** Settings › Appearance: Working animation speed multiplier (`0.4f..2.2f`). */
         data class WorkingWaveSpeedChanged(val speed: Float) : Action
         /** Settings › Appearance: Shell animation speed multiplier (`0.4f..2.2f`). */
@@ -236,6 +245,25 @@ class HomeSettingsFeature : Reducer<HomeSettingsFeature.State, HomeSettingsFeatu
                 if (setShared(SharedKeys.drawerIconStyle, action.styleId)) haptics.play(Haptic.selection)
             is Action.ComposerChipStyleChanged ->
                 if (setShared(SharedKeys.composerChipStyle, action.styleId)) haptics.play(Haptic.selection)
+            is Action.LedPaletteChanged ->
+                if (setShared(SharedKeys.ledPalette, action.paletteId)) haptics.play(Haptic.selection)
+            is Action.SendButtonStyleChanged ->
+                if (setShared(SharedKeys.sendButtonStyle, action.styleId)) haptics.play(Haptic.selection)
+            is Action.QuotaPlacementChanged ->
+                if (setShared(SharedKeys.quotaPlacement, action.placementId)) haptics.play(Haptic.selection)
+            is Action.VibePresetApplied -> {
+                val p = action.preset
+                setShared(ThemeSharedKeys.appTheme, p.theme)
+                setShared(SharedKeys.ledPalette, p.ledPalette.id)
+                setShared(SharedKeys.quotaGaugeStyle, p.quotaStyle.id)
+                setShared(SharedKeys.quotaPlacement, p.quotaPlacement.id)
+                setShared(SharedKeys.workingGlyphStyle, p.workingStyle.id)
+                setShared(SharedKeys.shellGlyphStyle, p.shellStyle.id)
+                setShared(SharedKeys.drawerIconStyle, p.drawerStyle.id)
+                setShared(SharedKeys.composerChipStyle, p.composerChipStyle.id)
+                setShared(SharedKeys.sendButtonStyle, p.sendButtonStyle.id)
+                haptics.play(Haptic.selection)
+            }
             is Action.WorkingWaveSpeedChanged ->
                 setShared(SharedKeys.workingWaveSpeed, action.speed.coerceIn(0.4f, 2.2f))
             is Action.ShellWaveSpeedChanged ->

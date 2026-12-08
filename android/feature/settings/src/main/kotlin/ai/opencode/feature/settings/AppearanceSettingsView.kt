@@ -14,7 +14,10 @@ import ai.opencode.core.ui.ComposerChipStyle
 import ai.opencode.core.ui.DrawerIconStyle
 import ai.opencode.core.ui.GravityComposerChipPreview
 import ai.opencode.core.ui.GravityDrawerIconVisual
+import ai.opencode.core.ui.GravityLedPalette
 import ai.opencode.core.ui.GravityShellGlyphVisual
+import ai.opencode.core.ui.GravityVibePreset
+import ai.opencode.core.ui.GravityVibes
 import ai.opencode.core.ui.GravityWorkingGlyphVisual
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeRadius
@@ -22,6 +25,8 @@ import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.QuotaGaugeStyle
 import ai.opencode.core.ui.QuotaGaugeVisual
+import ai.opencode.core.ui.QuotaPlacement
+import ai.opencode.core.ui.SendButtonStyle
 import ai.opencode.core.ui.ShellGlyphStyle
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.core.ui.ThemeDefinition
@@ -67,6 +72,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -121,6 +127,12 @@ fun AppearanceSettingsView(store: SettingsStore) {
     val selectedDrawerStyle = remember(drawerStyleId) { DrawerIconStyle.fromId(drawerStyleId) }
     val composerChipStyleId by remember { shared(SharedKeys.composerChipStyle).flow }.collectAsState()
     val selectedComposerChipStyle = remember(composerChipStyleId) { ComposerChipStyle.fromId(composerChipStyleId) }
+    val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
+    val selectedLedPalette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
+    val sendStyleId by remember { shared(SharedKeys.sendButtonStyle).flow }.collectAsState()
+    val selectedSendButtonStyle = remember(sendStyleId) { SendButtonStyle.fromId(sendStyleId) }
+    val quotaPlacementId by remember { shared(SharedKeys.quotaPlacement).flow }.collectAsState()
+    val selectedQuotaPlacement = remember(quotaPlacementId) { QuotaPlacement.fromId(quotaPlacementId) }
     val isDark = scheme.resolveIsDark(isSystemInDarkTheme())
     val send = { action: HomeSettingsFeature.Action -> store.send(SettingsFeature.Action.Settings(action)) }
     // Back from the Theme picker puts TalkBack back on the Theme row.
@@ -128,6 +140,21 @@ fun AppearanceSettingsView(store: SettingsStore) {
     val modeHeader = stringResource(R.string.settings_appearance_mode_header)
 
     SettingsPageScaffold(title = stringResource(R.string.settings_appearance_title), store = store) {
+        settingsSection(key = "gravity-vibes", header = "Gravity Studio · Vibes") {
+            VibesPresetStrip(
+                isDark = isDark,
+                currentTheme = appTheme,
+                currentLedPalette = selectedLedPalette,
+                currentQuotaStyle = selectedQuotaStyle,
+                currentQuotaPlacement = selectedQuotaPlacement,
+                currentWorkingStyle = selectedWorkingStyle,
+                currentShellStyle = selectedShellStyle,
+                currentDrawerStyle = selectedDrawerStyle,
+                currentChipStyle = selectedComposerChipStyle,
+                currentSendStyle = selectedSendButtonStyle,
+                onApply = { preset -> send(HomeSettingsFeature.Action.VibePresetApplied(preset)) },
+            )
+        }
         settingsSection(key = "mode", header = modeHeader) {
             SettingsSegmentedControl(
                 options = AppearanceColorScheme.entries,
@@ -207,6 +234,53 @@ fun AppearanceSettingsView(store: SettingsStore) {
                                 size = 18.dp,
                                 tint = OpenCodeTheme.colors.selection,
                             )
+                        }
+                    }
+                }
+            }
+            SettingsDivider(inset = true)
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Placement", style = SettingsText.title, color = OpenCodeTheme.colors.text)
+                SettingsSegmentedControl(
+                    options = QuotaPlacement.entries,
+                    selected = selectedQuotaPlacement,
+                    title = { it.label },
+                    onSelect = { send(HomeSettingsFeature.Action.QuotaPlacementChanged(it.id)) },
+                )
+            }
+        }
+        settingsSection(key = "led-palette", header = "LED Spectrum") {
+            val palettes = GravityLedPalette.entries
+            palettes.forEachIndexed { index, option ->
+                if (index > 0) SettingsDivider(inset = true)
+                SettingsRowFrame(
+                    onClick = { send(HomeSettingsFeature.Action.LedPaletteChanged(option.id)) },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(
+                            Modifier.width(64.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            for (i in 0 until 5) {
+                                Box(
+                                    Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(option.spectrum(i / 4f, isDark)),
+                                )
+                            }
+                        }
+                        Text(option.label, style = SettingsText.title, color = OpenCodeTheme.colors.text, modifier = Modifier.weight(1f))
+                        if (option == selectedLedPalette) {
+                            OpenCodeIcon(SFSymbol.Checkmark, contentDescription = null, size = 18.dp, tint = OpenCodeTheme.colors.selection)
                         }
                     }
                 }
@@ -336,6 +410,135 @@ fun AppearanceSettingsView(store: SettingsStore) {
                 }
             }
         }
+        settingsSection(key = "send-button-style", header = "Send Button") {
+            val styles = SendButtonStyle.entries
+            styles.forEachIndexed { index, option ->
+                if (index > 0) SettingsDivider(inset = true)
+                SettingsRowFrame(
+                    onClick = { send(HomeSettingsFeature.Action.SendButtonStyleChanged(option.id)) },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        SendButtonStylePreview(style = option, ledPalette = selectedLedPalette, isDark = isDark)
+                        Text(option.label, style = SettingsText.title, color = OpenCodeTheme.colors.text, modifier = Modifier.weight(1f))
+                        if (option == selectedSendButtonStyle) {
+                            OpenCodeIcon(SFSymbol.Checkmark, contentDescription = null, size = 18.dp, tint = OpenCodeTheme.colors.selection)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VibesPresetStrip(
+    isDark: Boolean,
+    currentTheme: AppTheme,
+    currentLedPalette: GravityLedPalette,
+    currentQuotaStyle: QuotaGaugeStyle,
+    currentQuotaPlacement: QuotaPlacement,
+    currentWorkingStyle: WorkingGlyphStyle,
+    currentShellStyle: ShellGlyphStyle,
+    currentDrawerStyle: DrawerIconStyle,
+    currentChipStyle: ComposerChipStyle,
+    currentSendStyle: SendButtonStyle,
+    onApply: (GravityVibePreset) -> Unit,
+) {
+    val colors = OpenCodeTheme.colors
+    val cardShape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Surface(
+            onClick = { onApply(GravityVibes.randomVibe(excludingTheme = currentTheme, excludingLed = currentLedPalette)) },
+            shape = cardShape,
+            color = colors.surfaceStrong.copy(alpha = 0.65f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, colors.border),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                OpenCodeIcon(SFSymbol.ArrowTriangle2Circlepath, contentDescription = null, size = 16.dp, tint = currentLedPalette.accent(isDark))
+                Text("Shuffle", style = OpenCodeTextStyles.subheadline.copy(fontWeight = FontWeight.SemiBold), color = colors.text)
+                Text("Mix vibe", style = OpenCodeTextStyles.caption2, color = colors.secondaryText)
+            }
+        }
+        GravityVibes.all.forEach { preset ->
+            val selected = currentTheme == preset.theme &&
+                currentLedPalette == preset.ledPalette &&
+                currentQuotaStyle == preset.quotaStyle &&
+                currentQuotaPlacement == preset.quotaPlacement &&
+                currentWorkingStyle == preset.workingStyle &&
+                currentShellStyle == preset.shellStyle &&
+                currentDrawerStyle == preset.drawerStyle &&
+                currentChipStyle == preset.composerChipStyle &&
+                currentSendStyle == preset.sendButtonStyle
+            Surface(
+                onClick = { onApply(preset) },
+                shape = cardShape,
+                color = if (selected) colors.text.copy(alpha = 0.09f) else colors.canvas,
+                border = androidx.compose.foundation.BorderStroke(
+                    width = if (selected) 1.5.dp else 1.dp,
+                    color = if (selected) preset.ledPalette.accent(isDark) else colors.border,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        for (i in 0..2) {
+                            Box(Modifier.size(7.dp).clip(CircleShape).background(preset.ledPalette.spectrum(i / 2f, isDark)))
+                        }
+                    }
+                    Text(preset.title, style = OpenCodeTextStyles.subheadline.copy(fontWeight = FontWeight.SemiBold), color = colors.text, maxLines = 1)
+                    Text(preset.subtitle, style = OpenCodeTextStyles.caption2, color = colors.secondaryText, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SendButtonStylePreview(
+    style: SendButtonStyle,
+    ledPalette: GravityLedPalette,
+    isDark: Boolean,
+) {
+    val colors = OpenCodeTheme.colors
+    val shape = if (style == SendButtonStyle.Circle) CircleShape else RoundedCornerShape(10.dp)
+    val accent = ledPalette.accent(isDark)
+    val bg = when (style) {
+        SendButtonStyle.Outline -> Color.Transparent
+        SendButtonStyle.Accent -> accent
+        else -> colors.sendButtonBackground
+    }
+    val fg = when (style) {
+        SendButtonStyle.Outline -> colors.text
+        SendButtonStyle.Accent -> if (accent.luminance() > 0.45f) Color(0xFF111111) else Color.White
+        else -> colors.sendButtonForeground
+    }
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .clip(shape)
+            .background(bg)
+            .then(
+                if (style == SendButtonStyle.Outline) Modifier.border(1.5.dp, colors.text.copy(alpha = 0.7f), shape) else Modifier,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        OpenCodeIcon(SFSymbol.ArrowUp, contentDescription = null, size = 16.dp, tint = fg)
     }
 }
 

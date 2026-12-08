@@ -1,5 +1,7 @@
 package ai.opencode.core.ui
 
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -102,11 +105,26 @@ enum class ComposerChipStyle(val id: String, val label: String) {
     }
 }
 
-fun effortStatusDotColor(litCount: Int, isDark: Boolean): Color = when (litCount.coerceIn(1, 4)) {
-    1 -> if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-    2 -> if (isDark) GravityCream else Color(0xFF334155)
-    3 -> if (isDark) GravityWarm else Color(0xFFD97706)
-    else -> if (isDark) GravityCyan else Color(0xFF0284C7)
+@Composable
+private fun rememberActiveLedPalette(override: GravityLedPalette?): GravityLedPalette {
+    if (override != null) return override
+    val id by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
+    return remember(id) { GravityLedPalette.fromId(id) }
+}
+
+fun effortStatusDotColor(
+    litCount: Int,
+    isDark: Boolean,
+    palette: GravityLedPalette = GravityLedPalette.Gravity,
+): Color = if (palette == GravityLedPalette.Gravity) {
+    when (litCount.coerceIn(1, 4)) {
+        1 -> if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+        2 -> if (isDark) GravityCream else Color(0xFF334155)
+        3 -> if (isDark) GravityWarm else Color(0xFFD97706)
+        else -> if (isDark) GravityCyan else Color(0xFF0284C7)
+    }
+} else {
+    palette.spectrum((litCount.coerceIn(1, 4) - 1) / 3f, isDark)
 }
 
 @Composable
@@ -115,8 +133,10 @@ fun GravityLedEffortStrip(
     isBar: Boolean,
     modifier: Modifier = Modifier,
     totalCount: Int = 4,
+    paletteOverride: GravityLedPalette? = null,
 ) {
     val colors = OpenCodeTheme.colors
+    val activePalette = rememberActiveLedPalette(paletteOverride)
     val safeLit = litCount.coerceIn(0, totalCount)
     Row(
         modifier = modifier,
@@ -125,7 +145,11 @@ fun GravityLedEffortStrip(
     ) {
         for (i in 0 until totalCount) {
             val active = i < safeLit
-            val segColor = if (active) gravitySpectrum(i / (totalCount - 1f).coerceAtLeast(1f)) else colors.text.copy(alpha = 0.16f)
+            val segColor = if (active) {
+                activePalette.spectrum(i / (totalCount - 1f).coerceAtLeast(1f), colors.isDark)
+            } else {
+                colors.text.copy(alpha = 0.16f)
+            }
             if (isBar) {
                 Box(
                     Modifier
@@ -150,9 +174,11 @@ fun GravityLedEffortStrip(
 fun GravityComposerChipPreview(
     style: ComposerChipStyle,
     modifier: Modifier = Modifier,
+    paletteOverride: GravityLedPalette? = null,
 ) {
     val colors = OpenCodeTheme.colors
-    val accentColor = if (colors.isDark) GravityWarm else Color(0xFFD97706)
+    val activePalette = rememberActiveLedPalette(paletteOverride)
+    val accentColor = activePalette.accent(colors.isDark)
     val modelName = "Orchestrator (Neon)"
     val effortWord = "Medium"
     val pillShape = RoundedCornerShape(999.dp)
@@ -327,16 +353,6 @@ fun GravityComposerChipPreview(
 private val GravityWarm = Color(0xFFFFC68A)
 private val GravityCream = Color(0xFFF5F0E8)
 private val GravityCyan = Color(0xFF7DD6F5)
-private val GravityCool = Color(0xFF60B2E0)
-
-private fun gravitySpectrum(u: Float): Color {
-    val t = u.coerceIn(0f, 1f)
-    return when {
-        t < 0.38f -> lerp(GravityWarm, GravityCream, t / 0.38f)
-        t < 0.72f -> lerp(GravityCream, GravityCyan, (t - 0.38f) / 0.34f)
-        else -> lerp(GravityCyan, GravityCool, (t - 0.72f) / 0.28f)
-    }
-}
 
 private fun DrawScope.drawSoftLedDot(center: Offset, radius: Float, tint: Color, brightness: Float) {
     val b = brightness.coerceIn(0f, 1f)
@@ -370,7 +386,10 @@ fun GravityWorkingGlyphVisual(
     speed: Float = 1f,
     animate: Boolean = true,
     modifier: Modifier = Modifier,
+    paletteOverride: GravityLedPalette? = null,
 ) {
+    val activePalette = rememberActiveLedPalette(paletteOverride)
+    val isDark = OpenCodeTheme.colors.isDark
     val safeSpeed = speed.coerceIn(0.4f, 2.5f)
     val currentSpeed by rememberUpdatedState(safeSpeed)
     var phase by remember { mutableFloatStateOf(0.9f) }
@@ -404,7 +423,7 @@ fun GravityWorkingGlyphVisual(
                     val u = c / (cols - 1f)
                     val edgeFade = sin(u * PI).toFloat().coerceIn(0f, 1f).pow(0.75f)
                     val crest = 2.0f + 1.25f * sin(u * PI.toFloat() * 1.65f - phase)
-                    val tint = gravitySpectrum(u)
+                    val tint = activePalette.spectrum(u, isDark)
                     for (r in 0 until rows) {
                         val d = r - crest
                         val b = exp(-d * d * 1.08f) * edgeFade
@@ -431,7 +450,7 @@ fun GravityWorkingGlyphVisual(
                         val swirl = 0.5f + 0.5f * sin(angle * 2f - phase * 1.2f + radial * 2.2f)
                         val pulse = 0.55f + 0.45f * sin(phase - radial * 2.0f)
                         val b = falloff * (0.28f + 0.72f * swirl * pulse)
-                        drawSoftLedDot(Offset(ox + c * step, oy + r * step), r0, gravitySpectrum(c / (n - 1f)), b)
+                        drawSoftLedDot(Offset(ox + c * step, oy + r * step), r0, activePalette.spectrum(c / (n - 1f), isDark), b)
                     }
                 }
             }
@@ -451,7 +470,7 @@ fun GravityWorkingGlyphVisual(
                     val edgeFade = sin(u * PI).toFloat().coerceIn(0f, 1f).pow(0.55f)
                     val dist = abs(c - head)
                     val comet = exp(-dist * dist * 0.38f)
-                    val tint = gravitySpectrum(u)
+                    val tint = activePalette.spectrum(u, isDark)
                     for (r in 0 until rows) {
                         val rowWeight = if (r == 1) 1.0f else 0.38f * comet
                         val b = (0.14f + 0.86f * comet) * rowWeight * edgeFade
@@ -474,7 +493,7 @@ fun GravityWorkingGlyphVisual(
                         val env = exp(-(nx * nx + ny * ny) * 1.05f)
                         val w = 0.5f + 0.5f * sin(nx * 2.6f + phase + cos(ny * 2.1f - phase * 0.8f))
                         val b = env * (0.20f + 0.80f * w)
-                        drawSoftLedDot(Offset(ox + c * step, oy + r * step), r0, gravitySpectrum(c / (cols - 1f)), b)
+                        drawSoftLedDot(Offset(ox + c * step, oy + r * step), r0, activePalette.spectrum(c / (cols - 1f), isDark), b)
                     }
                 }
             }
@@ -492,7 +511,9 @@ fun GravityShellGlyphVisual(
     active: Boolean = true,
     animate: Boolean = true,
     modifier: Modifier = Modifier,
+    paletteOverride: GravityLedPalette? = null,
 ) {
+    val activePalette = rememberActiveLedPalette(paletteOverride)
     val safeSpeed = speed.coerceIn(0.4f, 2.5f)
     val currentSpeed by rememberUpdatedState(safeSpeed)
     var progress by remember { mutableFloatStateOf(0f) }
@@ -511,6 +532,7 @@ fun GravityShellGlyphVisual(
         }
     }
     val colors = OpenCodeTheme.colors
+    val isDark = colors.isDark
 
     Canvas(modifier.clearAndSetSemantics {}) {
         val dimColor = colors.text.copy(alpha = if (active) 0.13f else 0.08f)
@@ -537,7 +559,7 @@ fun GravityShellGlyphVisual(
                             var dCol = abs(c - expected)
                             dCol = minOf(dCol, n - dCol)
                             val b = (1f - dCol * 1.15f).coerceIn(0f, 1f) * if (active) 0.96f else 0.78f
-                            drawSoftLedDot(pos, r0, gravitySpectrum(c / (n - 1f)), b)
+                            drawSoftLedDot(pos, r0, activePalette.spectrum(c / (n - 1f), isDark), b)
                         }
                     }
                 }
@@ -559,14 +581,14 @@ fun GravityShellGlyphVisual(
                         val isChevron = (c == 0 && (r == 0 || r == 4)) || (c == 1 && (r == 1 || r == 3)) || (c == 2 && r == 2)
                         val isCursor = r == 4 && (c == 4 || c == 5)
                         var b = 0f
-                        var tint = gravitySpectrum(c / (cols - 1f))
+                        var tint = activePalette.spectrum(c / (cols - 1f), isDark)
                         if (isChevron) {
                             b = if (active) 0.96f else 0.78f
-                            tint = lerp(GravityWarm, GravityCream, c / 2f)
+                            tint = lerp(activePalette.spectrum(0.05f, isDark), activePalette.spectrum(0.45f, isDark), c / 2f)
                         }
                         if (isCursor && cursorPulse > b) {
                             b = cursorPulse
-                            tint = GravityCyan
+                            tint = activePalette.spectrum(0.85f, isDark)
                         }
                         if (active && animate && c >= 3 && r < 4) {
                             val wave = (1f - abs(c - scanCol) * 0.95f).coerceIn(0f, 1f)
@@ -574,7 +596,7 @@ fun GravityShellGlyphVisual(
                             val ripple = wave * rowFade
                             if (ripple > b) {
                                 b = ripple
-                                tint = gravitySpectrum(c / (cols - 1f))
+                                tint = activePalette.spectrum(c / (cols - 1f), isDark)
                             }
                         }
                         drawSoftLedDot(pos, r0, tint, b)
@@ -599,7 +621,7 @@ fun GravityShellGlyphVisual(
                         val u = c / (cols - 1f)
                         val barH = 1.0f + amp * 3.4f * (0.5f + 0.5f * sin(u * PI.toFloat() * 1.9f - p))
                         val b = (barH - rowFromBottom).coerceIn(0f, 1f) * 0.96f
-                        drawSoftLedDot(pos, r0, gravitySpectrum(u), b)
+                        drawSoftLedDot(pos, r0, activePalette.spectrum(u, isDark), b)
                     }
                 }
             }
@@ -626,7 +648,7 @@ fun GravityShellGlyphVisual(
                             val v = if (d >= 0f) (1f - d * 1.35f).coerceIn(0f, 1f) else (1f + d * 0.7f).coerceIn(0f, 1f) * if (active) 0.48f else 0.12f
                             if (v > b) b = v
                         }
-                        drawSoftLedDot(pos, r0, gravitySpectrum(c / (cols - 1f)), b * if (active) 0.98f else 0.78f)
+                        drawSoftLedDot(pos, r0, activePalette.spectrum(c / (cols - 1f), isDark), b * if (active) 0.98f else 0.78f)
                     }
                 }
             }
@@ -636,10 +658,10 @@ fun GravityShellGlyphVisual(
 
 private val DrawerPillShape = RoundedCornerShape(7.dp)
 
-private fun drawerTintFor(seed: String, initial: String): Color {
+private fun drawerTintFor(seed: String, initial: String, palette: GravityLedPalette, isDark: Boolean): Color {
     val hash = (seed.ifEmpty { initial }).hashCode().let { if (it == Int.MIN_VALUE) 0 else abs(it) }
     val stops = floatArrayOf(0.08f, 0.35f, 0.68f, 0.92f)
-    return gravitySpectrum(stops[hash % stops.size])
+    return palette.spectrum(stops[hash % stops.size], isDark)
 }
 
 /**
@@ -653,7 +675,9 @@ fun GravityDrawerIconVisual(
     muted: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val tint = remember(seed, initial) { drawerTintFor(seed, initial) }
+    val activePalette = rememberActiveLedPalette(null)
+    val isDark = OpenCodeTheme.colors.isDark
+    val tint = remember(seed, initial, activePalette, isDark) { drawerTintFor(seed, initial, activePalette, isDark) }
     val alpha = if (muted) 0.62f else 0.95f
     val letter = remember(initial) { initial.trim().firstOrNull()?.uppercaseChar() ?: 'P' }
 

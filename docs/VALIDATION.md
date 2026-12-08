@@ -1,5 +1,21 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.35 (74) — Gravity Studio Phase 2, 8 декабря 2026
+
+- Применён `gravity-studio-phase2.patch` (коммит `7997510`) через
+  `git am -3`: Live Preview Stage, стили чат-бабблов и режимы
+  Connection Hero.
+- `:core`: 134 теста, 3 старых падения; новые `GravityStudioTests` прошли.
+- `:feature:drawer`: 551 тест, 10 старых (native/image + ServerLink).
+- `:feature:session`: 872 теста, 5 старых/env.
+- `:feature:settings`: 103 теста, 2 старых.
+- `:feature:transcript`: 238 тестов, 4 старых (1 Robolectric native +
+  3 устаревшие типографские проверки), 1 skipped.
+- Новых регрессов нет.
+- APK `0.9.1-gravity.35` / code74 собран с прежним сертификатом; SHA-256
+  `AAAC899C…91DF5A`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feat/gravity-connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.34 (73) — Brick menu order, 8 декабря 2026
 
 - Применён `gravity-brick-menu-order.patch` (коммит `5c211f3`) через

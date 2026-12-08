@@ -1,5 +1,22 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.25 (64) — Gravity 2.0 full polish, 8 декабря 2026
+
+- `8621c7a` — хеш из ветки Antigravity; в локальном репозитории его нет.
+  Использован tree-эквивалент `4fa01d5` (appearance-icons): блобы совпали,
+  full-polish патч прошёл `git apply --check` без конфликтов.
+- Применён `gravity-2.0-full-polish.patch` (коммит `9629b74`): общие иконки,
+  квоты, composer, drawer hero и темы Gravity 2.0.
+- Добавлены compatibility-обёртки `rememberConnectionMonitor` и
+  `RunWhileResumed` (`5118b41`), которых ждёт патч.
+- `:core`: 131 тест, 3 старых падения.
+- `:feature:composer`: 214 тестов, 15 Robolectric native.
+- `:feature:drawer`: 551 тест, 10 старых (native/image + ServerLink).
+- `:feature:settings`: 102 теста, 2 старых.
+- APK `0.9.1-gravity.25` / code64 собран с прежним сертификатом; SHA-256
+  `08F23781…935E08`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feat/gravity-connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.22 (61) — HTML preview + volumetric wave, 8 декабря 2026
 
 - Применён `gravity-html-preview-and-glyphs.patch` (коммит `9ee8bd9`)

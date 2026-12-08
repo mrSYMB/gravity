@@ -8,26 +8,22 @@ import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
-import ai.opencode.core.ui.drawerPanHorizontalScroller
 import ai.opencode.feature.media.TranscriptImagePreview
-import ai.opencode.feature.media.TranscriptMetrics
 import ai.opencode.server.model.OpenCodeImageAttachment
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -38,7 +34,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +49,7 @@ import java.util.Locale
 internal data class ParsedTranscriptBrick(
     val number: Int,
     val imageIndices: List<Int>,
+    val fileIndices: List<Int> = emptyList(),
     val fileLabels: List<String>,
     val body: String,
 )
@@ -61,7 +61,7 @@ internal data class ParsedBrickMessage(
 
 private val BRICK_HEADER_REGEX = Regex("""(?m)^\[Brick\s+(\d+)(?:\s+[—-]\s+(.+?))?\][ \t]*""")
 private val BRICK_IMAGE_REGEX = Regex("""Image\s+#(\d+)(?:\s*\([^)]*\))?""")
-private val BRICK_FILE_REGEX = Regex("""File\s+#\d+(?:\s*\(([^)]+)\))?""")
+private val BRICK_FILE_REGEX = Regex("""File\s+#(\d+)(?:\s*\(([^)]+)\))?""")
 private val BLANK_LINE_REGEX = Regex("""\r?\n\r?\n""")
 
 internal fun parseTranscriptBricks(text: String): ParsedBrickMessage? {
@@ -80,8 +80,13 @@ internal fun parseTranscriptBricks(text: String): ParsedBrickMessage? {
             .mapNotNull { it.groupValues[1].toIntOrNull()?.minus(1)?.takeIf { idx -> idx >= 0 } }
             .distinct()
             .toList()
-        val fileLabels = BRICK_FILE_REGEX.findAll(meta)
-            .map { it.groupValues[1].trim().ifEmpty { "File" } }
+        val fileMatches = BRICK_FILE_REGEX.findAll(meta).toList()
+        val fileIndices = fileMatches
+            .mapNotNull { it.groupValues[1].toIntOrNull()?.minus(1)?.takeIf { idx -> idx >= 0 } }
+            .distinct()
+            .toList()
+        val fileLabels = fileMatches
+            .map { it.groupValues[2].trim().ifEmpty { "File" } }
             .toList()
 
         val contentStart = m.range.last + 1
@@ -110,12 +115,22 @@ internal fun parseTranscriptBricks(text: String): ParsedBrickMessage? {
         bricks += ParsedTranscriptBrick(
             number = number,
             imageIndices = imageIndices,
+            fileIndices = fileIndices,
             fileLabels = fileLabels,
             body = body,
         )
     }
 
     return ParsedBrickMessage(bricks = bricks, trailingText = trailingText)
+}
+
+internal fun brickSummaryBadge(imageCount: Int, fileCount: Int): String = when {
+    imageCount > 0 && fileCount > 0 ->
+        if (imageCount == 1 && fileCount == 1) "IMG + FILE"
+        else "${if (imageCount == 1) "IMG" else "$imageCount IMG"} · ${if (fileCount == 1) "FILE" else "$fileCount FILE"}"
+    imageCount > 0 -> if (imageCount == 1) "IMG" else "$imageCount IMG"
+    fileCount > 0 -> if (fileCount == 1) "FILE" else "$fileCount FILE"
+    else -> "TEXT"
 }
 
 @Composable
@@ -175,7 +190,6 @@ internal fun TranscriptBrickBubble(
                         messageID = messageID,
                         brick = brick,
                         images = brickImages,
-                        ledPalette = ledPalette,
                         ledAccent = ledAccent,
                         bubbleStyle = bubbleStyle,
                         isPending = isPending,
@@ -200,12 +214,12 @@ internal fun TranscriptBrickBubble(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CompactBrickSection(
     messageID: String?,
     brick: ParsedTranscriptBrick,
     images: List<OpenCodeImageAttachment>,
-    ledPalette: GravityLedPalette,
     ledAccent: Color,
     bubbleStyle: ChatBubbleStyle,
     isPending: Boolean,
@@ -213,136 +227,194 @@ private fun CompactBrickSection(
 ) {
     val colors = OpenCodeTheme.colors
     val cardShape = RoundedCornerShape(12.dp)
+    val dotColor = colors.text.copy(alpha = 0.065f)
     val textStyle = if (bubbleStyle == ChatBubbleStyle.TerminalMono) {
         UserBubbleTextStyle.copy(fontFamily = FontFamily.Monospace, fontSize = 13.5.sp, lineHeight = 19.sp)
     } else {
         UserBubbleTextStyle.copy(fontSize = 14.sp, lineHeight = 20.sp)
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(colors.canvas.copy(alpha = 0.38f))
-            .border(1.dp, colors.border.copy(alpha = 0.65f), cardShape)
-            .padding(horizontal = 9.dp, vertical = 7.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            TranscriptBrickDotGlyph(ledPalette = ledPalette, isDark = colors.isDark)
-            Text(
-                text = String.format(Locale.US, "BRICK %02d", brick.number),
-                style = OpenCodeTextStyles.caption2.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontFeatureSettings = "tnum",
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.7.sp,
-                ),
-                color = colors.secondaryText,
-            )
-            Spacer(Modifier.weight(1f))
-            if (images.isNotEmpty()) {
-                Text(
-                    text = if (images.size == 1) "IMG" else "${images.size} IMG",
-                    style = OpenCodeTextStyles.caption2.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
+            .background(colors.canvas.copy(alpha = 0.42f))
+            .border(1.dp, colors.border.copy(alpha = 0.72f), cardShape)
+            .drawBehind {
+                val step = 8.dp.toPx()
+                val dotRadius = 0.75.dp.toPx()
+                var y = step / 2f
+                while (y < size.height) {
+                    var x = step / 2f
+                    while (x < size.width) {
+                        drawCircle(color = dotColor, radius = dotRadius, center = Offset(x, y))
+                        x += step
+                    }
+                    y += step
+                }
+                val barX = 10.dp.toPx()
+                val barInsetY = 8.dp.toPx()
+                val barWidth = 3.dp.toPx()
+                val barHeight = (size.height - barInsetY * 2f).coerceAtLeast(8.dp.toPx())
+                drawRoundRect(
                     color = ledAccent,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(ledAccent.copy(alpha = 0.14f))
-                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                    topLeft = Offset(barX, barInsetY),
+                    size = Size(barWidth, barHeight),
+                    cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
                 )
             }
-        }
-
-        if (images.size == 1 && brick.body.isNotEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                UserImageAttachmentTile(
-                    messageID = "$messageID-brick-${brick.number}",
-                    images = images,
-                    attachment = images[0],
-                    index = 0,
-                    side = 52.dp,
-                    corners = UserSurfaceCorners.round,
-                    isPending = isPending,
-                    onPreview = onPreviewImage,
-                )
-                Text(
-                    text = brick.body,
-                    style = textStyle,
-                    color = colors.text,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        } else {
-            if (images.isNotEmpty()) {
-                val scroll = rememberScrollState()
+            .padding(start = 20.dp, end = 9.dp, top = 8.dp, bottom = 8.dp),
+    ) {
+        when {
+            images.size == 1 && brick.fileLabels.isEmpty() -> {
                 Row(
-                    modifier = Modifier
-                        .drawerPanHorizontalScroller(scroll)
-                        .horizontalScroll(scroll),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    images.forEachIndexed { index, attachment ->
-                        UserImageAttachmentTile(
-                            messageID = "$messageID-brick-${brick.number}",
-                            images = images,
-                            attachment = attachment,
-                            index = index,
-                            side = 52.dp,
-                            corners = UserSurfaceCorners.round,
-                            isPending = isPending,
-                            onPreview = onPreviewImage,
-                        )
-                    }
-                }
-            }
-            if (brick.body.isNotEmpty()) {
-                Text(
-                    text = brick.body,
-                    style = textStyle,
-                    color = colors.text,
-                )
-            }
-        }
-
-        if (brick.fileLabels.isNotEmpty()) {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                for (name in brick.fileLabels) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(colors.canvas.copy(alpha = 0.6f))
-                            .border(1.dp, colors.border, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 6.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
-                        OpenCodeIcon(SFSymbol.Doc, contentDescription = null, size = 11.dp, tint = colors.secondaryText)
+                        BrickCardHeader(number = brick.number, badge = "IMG", ledAccent = ledAccent)
+                        if (brick.body.isNotEmpty()) {
+                            Text(
+                                text = brick.body,
+                                style = textStyle,
+                                color = colors.text,
+                            )
+                        }
+                    }
+                    UserImageAttachmentTile(
+                        messageID = "$messageID-brick-${brick.number}",
+                        images = images,
+                        attachment = images[0],
+                        index = 0,
+                        side = 44.dp,
+                        corners = UserSurfaceCorners.round,
+                        isPending = isPending,
+                        onPreview = onPreviewImage,
+                    )
+                }
+            }
+
+            images.isEmpty() && brick.fileLabels.isEmpty() -> {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    BrickCardHeader(number = brick.number, badge = "TEXT", ledAccent = ledAccent)
+                    if (brick.body.isNotEmpty()) {
                         Text(
-                            text = name,
-                            style = OpenCodeTextStyles.caption2,
-                            color = colors.secondaryText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            text = brick.body,
+                            style = textStyle,
+                            color = colors.text,
                         )
                     }
                 }
             }
+
+            else -> {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        BrickCardHeader(
+                            number = brick.number,
+                            badge = brickSummaryBadge(images.size, brick.fileLabels.size),
+                            ledAccent = ledAccent,
+                        )
+                        if (brick.body.isNotEmpty()) {
+                            Text(
+                                text = brick.body,
+                                style = textStyle,
+                                color = colors.text,
+                            )
+                        }
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        val thumbSide = if (brick.fileLabels.isEmpty()) 38.dp else 36.dp
+                        images.forEachIndexed { index, attachment ->
+                            UserImageAttachmentTile(
+                                messageID = "$messageID-brick-${brick.number}",
+                                images = images,
+                                attachment = attachment,
+                                index = index,
+                                side = thumbSide,
+                                corners = UserSurfaceCorners.round,
+                                isPending = isPending,
+                                onPreview = onPreviewImage,
+                            )
+                        }
+                        for (name in brick.fileLabels) {
+                            val pillShape = RoundedCornerShape(8.dp)
+                            Row(
+                                modifier = Modifier
+                                    .height(36.dp)
+                                    .clip(pillShape)
+                                    .background(colors.canvas.copy(alpha = 0.65f))
+                                    .border(1.dp, colors.border.copy(alpha = 0.85f), pillShape)
+                                    .padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                OpenCodeIcon(SFSymbol.Doc, contentDescription = null, size = 12.dp, tint = ledAccent)
+                                Text(
+                                    text = name,
+                                    style = OpenCodeTextStyles.caption2.copy(fontFamily = FontFamily.Monospace),
+                                    color = colors.text.copy(alpha = 0.9f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun BrickCardHeader(
+    number: Int,
+    badge: String,
+    ledAccent: Color,
+) {
+    val colors = OpenCodeTheme.colors
+    val badgeShape = RoundedCornerShape(4.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = String.format(Locale.US, "BRICK %02d", number),
+            style = OpenCodeTextStyles.caption2.copy(
+                fontFamily = FontFamily.Monospace,
+                fontFeatureSettings = "tnum",
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.7.sp,
+            ),
+            color = colors.secondaryText,
+        )
+        Text(
+            text = badge,
+            style = OpenCodeTextStyles.caption2.copy(
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = ledAccent,
+            modifier = Modifier
+                .clip(badgeShape)
+                .background(ledAccent.copy(alpha = 0.14f))
+                .border(0.75.dp, ledAccent.copy(alpha = 0.42f), badgeShape)
+                .padding(horizontal = 5.dp, vertical = 1.dp),
+        )
     }
 }
 
@@ -355,31 +427,6 @@ private fun TranscriptBrickDottedLine(color: Color, modifier: Modifier = Modifie
         while (x <= size.width - r) {
             drawCircle(color = color, radius = r, center = Offset(x, size.height / 2f))
             x += step
-        }
-    }
-}
-
-@Composable
-private fun TranscriptBrickDotGlyph(
-    ledPalette: GravityLedPalette,
-    isDark: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    Canvas(modifier.size(width = 14.dp, height = 8.dp)) {
-        val cols = 3
-        val rows = 2
-        val dotR = 1.25.dp.toPx()
-        val dx = (size.width - dotR * 2f) / (cols - 1).coerceAtLeast(1)
-        val dy = (size.height - dotR * 2f) / (rows - 1).coerceAtLeast(1)
-        for (r in 0 until rows) {
-            for (c in 0 until cols) {
-                val u = (c + r * 0.5f) / 2.5f
-                drawCircle(
-                    color = ledPalette.spectrum(u.coerceIn(0f, 1f), isDark),
-                    radius = dotR,
-                    center = Offset(dotR + c * dx, dotR + r * dy),
-                )
-            }
         }
     }
 }

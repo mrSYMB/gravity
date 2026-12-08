@@ -113,7 +113,7 @@ private fun UserMessage(
     val dim by animateFloatAsState(if (isPending) 0.6f else 1f, PromotionMotion.animation(reduceMotion, morphs), label = "dim")
     val parsedBricks = remember(message.displayText) { parseTranscriptBricks(message.displayText) }
     val claimedIndices = remember(parsedBricks) {
-        parsedBricks?.bricks?.flatMap { it.imageIndices }?.toSet().orEmpty()
+        parsedBricks?.bricks?.flatMap { it.imageIndices + it.fileIndices }?.toSet().orEmpty()
     }
     val topImages = remember(message.images, claimedIndices) {
         if (claimedIndices.isEmpty()) message.images else message.images.filterIndexed { i, _ -> i !in claimedIndices }

@@ -144,7 +144,7 @@ object GravityVibes {
             id = "nothing-pure",
             title = "Nothing Pure",
             subtitle = "OLED · Crimson LED",
-            theme = AppTheme.NothingOLED,
+            theme = AppTheme.OpenCode,
             ledPalette = GravityLedPalette.NothingRed,
             quotaStyle = QuotaGaugeStyle.Pill,
             quotaPlacement = QuotaPlacement.Header,
@@ -158,7 +158,7 @@ object GravityVibes {
             id = "phosphor-terminal",
             title = "Phosphor CRT",
             subtitle = "Warm Amber · Bars",
-            theme = AppTheme.PhosphorAmber,
+            theme = AppTheme.OpenCode,
             ledPalette = GravityLedPalette.PhosphorAmber,
             quotaStyle = QuotaGaugeStyle.Ticks24,
             quotaPlacement = QuotaPlacement.Header,
@@ -172,7 +172,7 @@ object GravityVibes {
             id = "cyber-telemetry",
             title = "Cyber Telemetry",
             subtitle = "Cyan · Drawer Quotas",
-            theme = AppTheme.CyberCyan,
+            theme = AppTheme.OpenCode,
             ledPalette = GravityLedPalette.CyberCyan,
             quotaStyle = QuotaGaugeStyle.Dots18,
             quotaPlacement = QuotaPlacement.Drawer,
@@ -186,7 +186,7 @@ object GravityVibes {
             id = "stealth-minimal",
             title = "Stealth Minimal",
             subtitle = "Pure Mono · Focused",
-            theme = AppTheme.NothingOLED,
+            theme = AppTheme.OpenCode,
             ledPalette = GravityLedPalette.PureMono,
             quotaStyle = QuotaGaugeStyle.Classic,
             quotaPlacement = QuotaPlacement.Hidden,
@@ -198,17 +198,17 @@ object GravityVibes {
         ),
     )
 
+    @Suppress("UNUSED_PARAMETER")
     fun randomVibe(
         excludingTheme: AppTheme? = null,
         excludingLed: GravityLedPalette? = null,
     ): GravityVibePreset {
-        val themePool = AppTheme.entries.filter { it != AppTheme.System && it != excludingTheme }.ifEmpty { listOf(AppTheme.NothingOLED) }
         val ledPool = GravityLedPalette.entries.filter { it != excludingLed }.ifEmpty { GravityLedPalette.entries }
         return GravityVibePreset(
             id = "shuffle",
             title = "Shuffle",
             subtitle = "Custom mix",
-            theme = themePool.random(),
+            theme = AppTheme.OpenCode,
             ledPalette = ledPool.random(),
             quotaStyle = QuotaGaugeStyle.entries.random(),
             quotaPlacement = listOf(QuotaPlacement.Header, QuotaPlacement.Drawer).random(),

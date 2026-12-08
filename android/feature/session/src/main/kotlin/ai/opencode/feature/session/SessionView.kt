@@ -707,7 +707,7 @@ private fun SessionAttachmentDropdown(
         wantsLocationAttachment = wantsLocation,
         keepingLocationRowWhileMenuCloses = menu.keepingLocationRow,
         clipboardHasImages = menu.clipboardHasImages,
-    )
+    ).filter { it != AttachmentMenuItem.Location }
     val hostView = LocalView.current
     val firstRow = remember { AccessibilityFocusTarget() }
     MenuReturnsTalkBackFocus(expanded, menu.plusButton)

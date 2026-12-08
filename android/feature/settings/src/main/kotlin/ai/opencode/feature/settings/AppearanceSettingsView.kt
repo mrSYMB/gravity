@@ -34,8 +34,11 @@ import ai.opencode.core.ui.WorkingGlyphStyle
 import ai.opencode.core.ui.rememberThemeDefinition
 import ai.opencode.core.ui.ThemeSharedKeys
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +52,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.PaddingValues
@@ -57,19 +61,18 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -135,8 +138,6 @@ fun AppearanceSettingsView(store: SettingsStore) {
     val selectedQuotaPlacement = remember(quotaPlacementId) { QuotaPlacement.fromId(quotaPlacementId) }
     val isDark = scheme.resolveIsDark(isSystemInDarkTheme())
     val send = { action: HomeSettingsFeature.Action -> store.send(SettingsFeature.Action.Settings(action)) }
-    // Back from the Theme picker puts TalkBack back on the Theme row.
-    val returnFocus = rememberSettingsReturnFocus(store, page = SettingsPage.Appearance)
     val modeHeader = stringResource(R.string.settings_appearance_mode_header)
 
     SettingsPageScaffold(title = stringResource(R.string.settings_appearance_title), store = store) {
@@ -163,43 +164,6 @@ fun AppearanceSettingsView(store: SettingsStore) {
                 onSelect = { send(HomeSettingsFeature.Action.AppearanceColorSchemeChanged(it)) },
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             )
-        }
-        settingsSection(key = "theme") {
-            // The clickable row merges its texts: "Theme", then the theme.
-            SettingsRowFrame(
-                modifier = returnFocus.on(SettingsPage.Themes),
-                onClick = {
-                    returnFocus.opened(SettingsPage.Themes)
-                    store.send(SettingsFeature.Action.PagePushed(SettingsPage.Themes))
-                },
-            ) {
-                val swatch = @Composable {
-                    ThemeSwatchTile(
-                        rememberThemeDefinition(appTheme),
-                        isDark = isDark,
-                        size = ThemeSwatchTile.Size.Compact,
-                        cardBackground = OpenCodeTheme.colors.groupedCard,
-                    )
-                }
-                if (isAccessibilitySize()) {
-                    // The label stacks over the swatch and value at the accessibility sizes.
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(stringResource(R.string.settings_appearance_theme), style = SettingsText.title, color = OpenCodeTheme.colors.text)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            swatch()
-                            Text(appTheme.title, style = SettingsText.summary, color = OpenCodeTheme.colors.secondaryText)
-                            SettingsDropdownChevron()
-                        }
-                    }
-                } else {
-                    Text(stringResource(R.string.settings_appearance_theme), style = SettingsText.title, color = OpenCodeTheme.colors.text, modifier = Modifier.weight(1f))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        swatch()
-                        Text(appTheme.title, style = SettingsText.summary, color = OpenCodeTheme.colors.secondaryText, maxLines = 1)
-                        SettingsDropdownChevron()
-                    }
-                }
-            }
         }
         settingsSection(key = "quota-style", header = "Quota Indicators") {
             val styles = QuotaGaugeStyle.entries
@@ -317,6 +281,8 @@ fun AppearanceSettingsView(store: SettingsStore) {
             SpeedSliderRow(
                 label = "Speed",
                 value = workingSpeed,
+                ledPalette = selectedLedPalette,
+                isDark = isDark,
                 onValueChange = { send(HomeSettingsFeature.Action.WorkingWaveSpeedChanged(it)) },
             )
         }
@@ -352,6 +318,8 @@ fun AppearanceSettingsView(store: SettingsStore) {
             SpeedSliderRow(
                 label = "Speed",
                 value = shellSpeed,
+                ledPalette = selectedLedPalette,
+                isDark = isDark,
                 onValueChange = { send(HomeSettingsFeature.Action.ShellWaveSpeedChanged(it)) },
             )
         }
@@ -542,14 +510,26 @@ private fun SendButtonStylePreview(
     }
 }
 
+private fun snapSpeedForX(x: Float, width: Float, padPx: Float): Float {
+    val span = (width - padPx * 2f).coerceAtLeast(1f)
+    val u = ((x - padPx) / span).coerceIn(0f, 1f)
+    val step = (u * 18f).roundToInt().coerceIn(0, 18)
+    return ((4 + step) / 10f).coerceIn(0.4f, 2.2f)
+}
+
 @Composable
 private fun SpeedSliderRow(
     label: String,
     value: Float,
+    ledPalette: GravityLedPalette,
+    isDark: Boolean,
     onValueChange: (Float) -> Unit,
 ) {
     val colors = OpenCodeTheme.colors
     val badgeText = remember(value) { String.format(Locale.US, "%.1fx", value) }
+    val clamped = value.coerceIn(0.4f, 2.2f)
+    val activeIndex = ((clamped - 0.4f) * 10f).roundToInt().coerceIn(0, 18)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
     SettingsRowFrame {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -557,20 +537,82 @@ private fun SpeedSliderRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(label, style = SettingsText.title, color = colors.text)
-            Slider(
-                value = value.coerceIn(0.4f, 2.2f),
-                onValueChange = { raw ->
-                    val snapped = ((raw * 10f).roundToInt() / 10f).coerceIn(0.4f, 2.2f)
-                    onValueChange(snapped)
-                },
-                valueRange = 0.4f..2.2f,
-                colors = SliderDefaults.colors(
-                    thumbColor = colors.selection,
-                    activeTrackColor = colors.selection,
-                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                ),
-                modifier = Modifier.weight(1f),
-            )
+            Canvas(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(36.dp)
+                    .pointerInput(Unit) {
+                        val padPx = 8.dp.toPx()
+                        detectTapGestures { offset ->
+                            currentOnValueChange(snapSpeedForX(offset.x, size.width.toFloat(), padPx))
+                        }
+                    }
+                    .pointerInput(Unit) {
+                        val padPx = 8.dp.toPx()
+                        detectHorizontalDragGestures(
+                            onDragStart = { offset ->
+                                currentOnValueChange(snapSpeedForX(offset.x, size.width.toFloat(), padPx))
+                            },
+                            onHorizontalDrag = { change, _ ->
+                                change.consume()
+                                currentOnValueChange(snapSpeedForX(change.position.x, size.width.toFloat(), padPx))
+                            },
+                        )
+                    },
+            ) {
+                val padPx = 8.dp.toPx()
+                val span = (size.width - padPx * 2f).coerceAtLeast(1f)
+                val cy = size.height / 2f
+                val totalSteps = 18
+                drawLine(
+                    color = colors.text.copy(alpha = 0.08f),
+                    start = Offset(padPx, cy),
+                    end = Offset(size.width - padPx, cy),
+                    strokeWidth = 0.8.dp.toPx(),
+                )
+                for (i in 0..totalSteps) {
+                    val u = i / totalSteps.toFloat()
+                    val cx = padPx + u * span
+                    val center = Offset(cx, cy)
+                    if (i <= activeIndex) {
+                        val ledColor = ledPalette.spectrum(u, isDark)
+                        if (i == activeIndex) {
+                            drawCircle(
+                                color = ledColor.copy(alpha = 0.26f),
+                                radius = 8.dp.toPx(),
+                                center = center,
+                            )
+                            drawCircle(
+                                color = ledColor,
+                                radius = 4.6.dp.toPx(),
+                                center = center,
+                            )
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.92f),
+                                radius = 1.9.dp.toPx(),
+                                center = center,
+                            )
+                        } else {
+                            drawCircle(
+                                color = ledColor.copy(alpha = 0.22f),
+                                radius = 4.5.dp.toPx(),
+                                center = center,
+                            )
+                            drawCircle(
+                                color = ledColor,
+                                radius = 2.4.dp.toPx(),
+                                center = center,
+                            )
+                        }
+                    } else {
+                        drawCircle(
+                            color = colors.text.copy(alpha = 0.18f),
+                            radius = 2.dp.toPx(),
+                            center = center,
+                        )
+                    }
+                }
+            }
             Text(
                 text = badgeText,
                 style = OpenCodeTextStyles.footnote.copy(
@@ -578,6 +620,7 @@ private fun SpeedSliderRow(
                     fontFeatureSettings = "tnum",
                 ),
                 color = colors.secondaryText,
+                modifier = Modifier.widthIn(min = 34.dp),
             )
         }
     }

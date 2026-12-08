@@ -1,5 +1,19 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.37 (76) — Brick PDF/footer fix, 9 декабря 2026
+
+- Применён `gravity-brick-pdf-footer-fix.patch` (коммит `1c5119f`) через
+  `git am -3`: gateway attachment footer вырезается из тела Brick,
+  на file chip показывается размер файла.
+- 3-way автоматически совместил хунк с прежним фиксом `onPreviewImage`.
+- `:feature:transcript`: 245 тестов, 4 старых падения (1 Robolectric native
+  + 3 устаревшие типографские проверки), 1 skipped; новые тесты прошли.
+- `:feature:session`: 872 теста, 5 старых/env-падений.
+- Новых регрессов нет.
+- APK `0.9.1-gravity.37` / code76 собран с прежним сертификатом; SHA-256
+  `5EF71AA0…3F88C3`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feat/gravity-connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.36 (75) — adaptive Brick cards, 9 декабря 2026
 
 - `gravity-brick-compact-multi.patch` уже присутствовал в ветке

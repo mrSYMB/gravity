@@ -118,14 +118,14 @@ private fun UserMessage(
     val topImages = remember(message.images, claimedIndices) {
         if (claimedIndices.isEmpty()) message.images else message.images.filterIndexed { i, _ -> i !in claimedIndices }
     }
-    val bubbleText = parsedBricks?.trailingText ?: message.displayText
+    val bubbleText = if (parsedBricks != null) "" else message.displayText
     val surfaces = Surface.entries.filter {
         when (it) {
             Surface.Images -> topImages.isNotEmpty()
             Surface.Files -> message.files.isNotEmpty()
             Surface.Quotes -> message.quotes.isNotEmpty()
             Surface.Location -> message.location != null
-            Surface.Bubble -> bubbleText.isNotEmpty()
+            Surface.Bubble -> bubbleText.isNotEmpty() || parsedBricks != null
         }
     }
     // Attachments keep their own round shape; only a bubble's corners join.
@@ -206,16 +206,15 @@ private fun UserMessage(
                         SharedLocationCard(it, isPending, corners(Surface.Location), onOpenLink)
                     }
                     if (parsedBricks != null) {
-                        TranscriptBrickCards(
+                        TranscriptBrickBubble(
                             messageID = message.id,
-                            bricks = parsedBricks.bricks,
+                            parsed = parsedBricks,
                             allImages = message.images,
                             isPending = isPending,
                             onPreviewImage = onPreviewImage,
                             modifier = Modifier.graphicsLayer { alpha = dim },
                         )
-                    }
-                    if (bubbleText.isNotEmpty()) {
+                    } else if (bubbleText.isNotEmpty()) {
                         TranscriptUserBubble(
                             text = bubbleText,
                             isPending = isPending,
@@ -233,7 +232,7 @@ private fun UserMessage(
                 }
             }
             // A message of only images or files has no bubble to hold.
-            if (bubbleText.isEmpty() && pendingActions != null) {
+            if (bubbleText.isEmpty() && parsedBricks == null && pendingActions != null) {
                 PendingAttachmentMenu(pendingActions, Modifier.matchParentSize())
             }
         }

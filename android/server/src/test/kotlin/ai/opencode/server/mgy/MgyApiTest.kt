@@ -118,6 +118,37 @@ class MgyApiTest {
     }
 
     @Test
+    fun sendsImageOnlyBrickAlongsideMainDraftAndTextBrick() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"status":"ok"}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(url = gateway.url("/").toString(), username = "mgy", password = "token")
+            val imgOnly = ai.opencode.server.model.OpenCodeOutgoingAttachment(
+                id = "b-img",
+                data = byteArrayOf(7, 8),
+                mime = "image/jpeg",
+                name = "only.jpg",
+            )
+            MgyApi(server).sendMessage(
+                cascadeId = "cascade-1",
+                text = "Final note",
+                quotes = listOf(
+                    OpenCodeQuote(text = "", comment = null, isBrick = true, attachments = listOf(imgOnly)),
+                    OpenCodeQuote(text = "", comment = "Second text only", isBrick = true),
+                ),
+            )
+            val body = gateway.takeRequest().body.readUtf8()
+            assertTrue(body, body.contains("""[Brick 1 — Image #1 (only.jpg)]\n\n"""))
+            assertTrue(body, body.contains("""[Brick 2]\nSecond text only\n\n"""))
+            assertTrue(body, body.contains(""""text":"Final note""""))
+            assertTrue(body, body.contains(""""media":[{"inlineData":"Bwg=","mimeType":"image/jpeg"}]"""))
+        } finally {
+            gateway.shutdown()
+        }
+    }
+
+    @Test
     fun transcriptKeepsNativeQuotes() {
         val update = MgyStreamUpdate(
             messages = listOf(

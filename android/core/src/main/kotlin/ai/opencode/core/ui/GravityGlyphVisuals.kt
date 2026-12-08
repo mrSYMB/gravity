@@ -84,31 +84,29 @@ enum class DrawerIconStyle(val id: String, val label: String) {
 }
 
 enum class ComposerChipStyle(val id: String, val label: String) {
-    InlinePill("a", "A · Inline Pill"),
-    UnifiedCapsule("b", "B · Unified Capsule"),
-    StackedMono("c1", "C1 · Two-Line Mono"),
-    StackedAccent("c2", "C2 · Two-Line Accent"),
-    StackedSoft("c3", "C3 · Two-Line Soft"),
-    StackedLedBar("c4", "C4 · Two-Line LED Bar"),
-    StackedSubPill("c5", "C5 · Two-Line Sub-Pill"),
-    InlineLedDots("d", "D · Inline LED Dots"),
+    CleanAccent("s1", "S1 · Clean Accent"),
+    MonoPill("s2", "S2 · Mono Pill"),
+    UnifiedCapsule("s3", "S3 · Unified Capsule"),
+    LedDots("s4", "S4 · LED Dots"),
+    LedBars("s5", "S5 · LED Bars"),
+    StatusDotPill("s6", "S6 · Status Dot Pill"),
+    TwoLineAccent("c1", "C1 · Two-Line Accent"),
+    TwoLineLedBar("c2", "C2 · Two-Line LED Bar"),
     ;
 
     val isStacked: Boolean
-        get() = this == StackedMono || this == StackedAccent || this == StackedSoft || this == StackedLedBar || this == StackedSubPill
+        get() = this == TwoLineAccent || this == TwoLineLedBar
 
     companion object {
-        fun fromId(id: String): ComposerChipStyle = entries.firstOrNull { it.id == id } ?: StackedMono
+        fun fromId(id: String): ComposerChipStyle = entries.firstOrNull { it.id == id } ?: CleanAccent
     }
 }
 
-fun shortEffortCode(word: String): String = when (word.trim().lowercase()) {
-    "low" -> "LOW"
-    "medium", "med" -> "MED"
-    "high" -> "HIGH"
-    "xhigh", "max" -> "XHIGH"
-    "minimal", "min" -> "MIN"
-    else -> word.uppercase().take(5)
+fun effortStatusDotColor(litCount: Int, isDark: Boolean): Color = when (litCount.coerceIn(1, 4)) {
+    1 -> if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    2 -> if (isDark) GravityCream else Color(0xFF334155)
+    3 -> if (isDark) GravityWarm else Color(0xFFD97706)
+    else -> if (isDark) GravityCyan else Color(0xFF0284C7)
 }
 
 @Composable
@@ -131,8 +129,8 @@ fun GravityLedEffortStrip(
             if (isBar) {
                 Box(
                     Modifier
-                        .width(7.dp)
-                        .height(2.5.dp)
+                        .width(8.dp)
+                        .height(3.dp)
                         .clip(RoundedCornerShape(2.dp))
                         .background(segColor),
                 )
@@ -155,112 +153,146 @@ fun GravityComposerChipPreview(
 ) {
     val colors = OpenCodeTheme.colors
     val accentColor = if (colors.isDark) GravityWarm else Color(0xFFD97706)
-    val modelName = "Orchestrator"
+    val modelName = "Orchestrator (Neon)"
     val effortWord = "Medium"
-    val effortCode = shortEffortCode(effortWord)
     val pillShape = RoundedCornerShape(999.dp)
 
-    if (style.isStacked) {
-        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    when (style) {
+        ComposerChipStyle.CleanAccent -> Row(
+            modifier = modifier,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("·", style = OpenCodeTextStyles.caption1, color = colors.tertiaryText)
             Text(
-                modelName,
-                style = OpenCodeTextStyles.footnote.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                color = colors.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                effortWord,
+                style = OpenCodeTextStyles.caption2.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+                color = accentColor,
             )
-            when (style) {
-                ComposerChipStyle.StackedMono -> Text(
-                    "REASONING · ${effortWord.uppercase()}",
+        }
+        ComposerChipStyle.MonoPill -> Row(
+            modifier = modifier,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(
+                Modifier
+                    .clip(pillShape)
+                    .background(colors.text.copy(alpha = 0.08f))
+                    .border(1.dp, colors.text.copy(alpha = 0.14f), pillShape)
+                    .padding(horizontal = 7.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    effortWord,
                     style = OpenCodeTextStyles.caption2.copy(
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 9.5.sp,
-                        letterSpacing = 0.4.sp,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                    color = colors.secondaryText,
-                )
-                ComposerChipStyle.StackedAccent -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "REASONING ·",
-                        style = OpenCodeTextStyles.caption2.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 9.5.sp,
-                            letterSpacing = 0.4.sp,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                        color = colors.secondaryText,
-                    )
-                    Text(
-                        effortWord.uppercase(),
-                        style = OpenCodeTextStyles.caption2.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.4.sp,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                        color = accentColor,
-                    )
-                }
-                ComposerChipStyle.StackedSoft -> Text(
-                    "$effortWord reasoning",
-                    style = OpenCodeTextStyles.caption2.copy(
                         fontSize = 10.5.sp,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
-                    color = colors.secondaryText,
+                    color = colors.text.copy(alpha = 0.88f),
                 )
-                ComposerChipStyle.StackedLedBar -> Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GravityLedEffortStrip(litCount = 2, isBar = true)
-                    Text(
-                        effortCode,
-                        style = OpenCodeTextStyles.caption2.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                        color = colors.secondaryText,
-                    )
-                }
-                ComposerChipStyle.StackedSubPill -> Box(
-                    Modifier
-                        .clip(pillShape)
-                        .background(colors.text.copy(alpha = 0.07f))
-                        .border(1.dp, colors.text.copy(alpha = 0.13f), pillShape)
-                        .padding(horizontal = 6.dp, vertical = 1.5.dp),
-                ) {
-                    Text(
-                        effortWord.uppercase(),
-                        style = OpenCodeTextStyles.caption2.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 9.sp,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                        color = colors.text.copy(alpha = 0.85f),
-                    )
-                }
-                else -> Unit
             }
         }
-        return
-    }
-
-    when (style) {
         ComposerChipStyle.UnifiedCapsule -> Row(
             modifier = modifier
                 .clip(pillShape)
                 .background(colors.text.copy(alpha = 0.055f))
                 .border(1.dp, colors.text.copy(alpha = 0.12f), pillShape)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(horizontal = 9.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1)
+            Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Box(Modifier.width(1.dp).height(11.dp).background(colors.text.copy(alpha = 0.16f)))
             Text(
-                effortCode,
+                effortWord,
+                style = OpenCodeTextStyles.caption2.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+                color = accentColor,
+            )
+        }
+        ComposerChipStyle.LedDots -> Row(
+            modifier = modifier,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            GravityLedEffortStrip(litCount = 2, isBar = false)
+            Text(
+                effortWord,
+                style = OpenCodeTextStyles.caption2.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+                color = colors.secondaryText,
+            )
+        }
+        ComposerChipStyle.LedBars -> Row(
+            modifier = modifier,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            GravityLedEffortStrip(litCount = 2, isBar = true)
+            Text(
+                effortWord,
+                style = OpenCodeTextStyles.caption2.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+                color = colors.secondaryText,
+            )
+        }
+        ComposerChipStyle.StatusDotPill -> Row(
+            modifier = modifier,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(
+                Modifier
+                    .clip(pillShape)
+                    .background(colors.text.copy(alpha = 0.06f))
+                    .border(1.dp, colors.text.copy(alpha = 0.12f), pillShape)
+                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(5.dp).clip(CircleShape).background(effortStatusDotColor(2, colors.isDark)))
+                Text(
+                    effortWord,
+                    style = OpenCodeTextStyles.caption2.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                    color = colors.text,
+                )
+            }
+        }
+        ComposerChipStyle.TwoLineAccent -> Column(
+            modifier = modifier,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                effortWord,
                 style = OpenCodeTextStyles.caption2.copy(
                     fontFamily = FontFamily.Monospace,
                     fontSize = 10.sp,
@@ -270,55 +302,22 @@ fun GravityComposerChipPreview(
                 color = accentColor,
             )
         }
-        ComposerChipStyle.InlineLedDots -> Row(
+        ComposerChipStyle.TwoLineLedBar -> Column(
             modifier = modifier,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1)
-            Row(
-                Modifier
-                    .clip(pillShape)
-                    .background(colors.text.copy(alpha = 0.06f))
-                    .border(1.dp, colors.text.copy(alpha = 0.12f), pillShape)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                GravityLedEffortStrip(litCount = 2, isBar = false)
-                Text(
-                    effortCode,
-                    style = OpenCodeTextStyles.caption2.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                    color = colors.text,
-                )
-            }
-        }
-        else -> Row(
-            modifier = modifier,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1)
-            Box(
-                Modifier
-                    .clip(pillShape)
-                    .background(colors.text.copy(alpha = 0.08f))
-                    .border(1.dp, colors.text.copy(alpha = 0.14f), pillShape)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            ) {
+            Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                GravityLedEffortStrip(litCount = 2, isBar = true)
                 Text(
                     effortWord,
                     style = OpenCodeTextStyles.caption2.copy(
                         fontFamily = FontFamily.Monospace,
                         fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
-                    color = colors.text.copy(alpha = 0.86f),
+                    color = colors.secondaryText,
                 )
             }
         }

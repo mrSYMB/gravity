@@ -1,5 +1,21 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.22 (61) — HTML preview + volumetric wave, 8 декабря 2026
+
+- Применён `gravity-html-preview-and-glyphs.patch` (коммит `9ee8bd9`)
+  через `git am -3`; конфликт в `SessionTranscriptView` разрешён в пользу
+  объёмной 9×5 Working-волны из патча, старый импорт `GravityWorkingGlyph`
+  убран.
+- Добавлены HTML/SVG WebView preview в media, Gravity shell glyph в
+  transcript, объёмная Working-волна.
+- `:feature:media`: 239 тестов, 67 падений — Robolectric native/ColorSpace.
+- `:feature:transcript`: 238 тестов, 4 падения — 1 Robolectric native и
+  3 старых ожидания типографики.
+- `:feature:session`: 872 теста, 5 старых/env-падений.
+- APK `0.9.1-gravity.22` / code61 собран с прежним сертификатом; SHA-256
+  `D1BE618C…877786`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feature/connection-hero`, в `main` не мержена.
+
 ## Android 0.9.1-gravity.21 (60) — quota styles, 8 декабря 2026
 
 - Применён `gravity-quota-style-picker.patch` (коммит `7aef814`):

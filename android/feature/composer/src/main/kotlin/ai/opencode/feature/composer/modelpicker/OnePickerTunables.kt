@@ -92,7 +92,7 @@ object OnePickerTunables {
     const val CHIP_SHOWS_LEVEL_WORD = true
 
     /** "Chevron on chip". */
-    const val CHIP_SHOWS_CHEVRON = true
+    const val CHIP_SHOWS_CHEVRON = false
 }
 
 /**

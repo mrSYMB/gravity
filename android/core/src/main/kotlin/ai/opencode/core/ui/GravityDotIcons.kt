@@ -369,14 +369,14 @@ internal object GravityDotIcons {
 
     private val mic = intArrayOf(
         0b000111000,
+        0b000111000,
+        0b000111000,
+        0b000111000,
+        0b010111010,
+        0b010000010,
         0b001111100,
-        0b001111100,
-        0b001111100,
-        0b100111001,
-        0b100000001,
-        0b011111110,
         0b000010000,
-        0b001111100,
+        0b000111000,
     )
 
     private val arrowUp = intArrayOf(

@@ -10,7 +10,9 @@ import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.ui.AppTheme
 import ai.opencode.core.ui.AppearanceColorScheme
+import ai.opencode.core.ui.ComposerChipStyle
 import ai.opencode.core.ui.DrawerIconStyle
+import ai.opencode.core.ui.GravityComposerChipPreview
 import ai.opencode.core.ui.GravityDrawerIconVisual
 import ai.opencode.core.ui.GravityShellGlyphVisual
 import ai.opencode.core.ui.GravityWorkingGlyphVisual
@@ -117,6 +119,8 @@ fun AppearanceSettingsView(store: SettingsStore) {
     val shellSpeed by remember { shared(SharedKeys.shellWaveSpeed).flow }.collectAsState()
     val drawerStyleId by remember { shared(SharedKeys.drawerIconStyle).flow }.collectAsState()
     val selectedDrawerStyle = remember(drawerStyleId) { DrawerIconStyle.fromId(drawerStyleId) }
+    val composerChipStyleId by remember { shared(SharedKeys.composerChipStyle).flow }.collectAsState()
+    val selectedComposerChipStyle = remember(composerChipStyleId) { ComposerChipStyle.fromId(composerChipStyleId) }
     val isDark = scheme.resolveIsDark(isSystemInDarkTheme())
     val send = { action: HomeSettingsFeature.Action -> store.send(SettingsFeature.Action.Settings(action)) }
     // Back from the Theme picker puts TalkBack back on the Theme row.
@@ -300,6 +304,32 @@ fun AppearanceSettingsView(store: SettingsStore) {
                         }
                         Text(option.label, style = SettingsText.title, color = OpenCodeTheme.colors.text, modifier = Modifier.weight(1f))
                         if (option == selectedDrawerStyle) {
+                            OpenCodeIcon(SFSymbol.Checkmark, contentDescription = null, size = 18.dp, tint = OpenCodeTheme.colors.selection)
+                        }
+                    }
+                }
+            }
+        }
+        settingsSection(key = "composer-chip-style", header = "Composer Model Chip") {
+            val styles = ComposerChipStyle.entries
+            styles.forEachIndexed { index, option ->
+                if (index > 0) SettingsDivider(inset = true)
+                SettingsRowFrame(
+                    onClick = { send(HomeSettingsFeature.Action.ComposerChipStyleChanged(option.id)) },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(option.label, style = SettingsText.title, color = OpenCodeTheme.colors.text)
+                            GravityComposerChipPreview(style = option)
+                        }
+                        if (option == selectedComposerChipStyle) {
                             OpenCodeIcon(SFSymbol.Checkmark, contentDescription = null, size = 18.dp, tint = OpenCodeTheme.colors.selection)
                         }
                     }

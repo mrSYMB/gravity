@@ -115,7 +115,7 @@ internal fun SessionComposerEnv.ComposerLeadingControls(expanded: Boolean, recor
     // 9 dp from the + leaves as much air after its ink as the mic leaves before the trailing circle.
     Row(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ComposerTunables.leadingSpacing.dp),
+        horizontalArrangement = Arrangement.spacedBy(0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // While dictating, the same + turns into the recording's ×.
@@ -403,7 +403,7 @@ internal fun SessionComposerEnv.SecondaryMicButton() {
                 showsProgress = false,
                 foreground = OpenCodeTheme.colors.secondaryText,
                 background = Color.Transparent,
-                glyphSize = 22.dp,
+                glyphSize = 19.dp,
             )
         }
     }

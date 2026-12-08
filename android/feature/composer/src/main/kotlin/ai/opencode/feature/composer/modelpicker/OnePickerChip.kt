@@ -4,12 +4,17 @@ import ai.opencode.core.motion.Motion
 import ai.opencode.core.motion.MotionRollDirection
 import ai.opencode.core.motion.MotionTransition
 import ai.opencode.core.motion.rememberReduceMotion
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
+import ai.opencode.core.ui.ComposerChipStyle
+import ai.opencode.core.ui.GravityLedEffortStrip
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.core.ui.excludedFromDrawerPan
 import ai.opencode.core.ui.openCodeTapTarget
+import ai.opencode.core.ui.shortEffortCode
 import ai.opencode.feature.composer.R
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -23,17 +28,24 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -93,65 +105,220 @@ fun OnePickerChip(
     val model = state.currentModelInfo
     val level = state.currentLevel
     val value = listOfNotNull(key.shortName, levelLabel).joinToString(", ")
+    val chipStyleId by remember { shared(SharedKeys.composerChipStyle).flow }.collectAsState()
+    val chipStyle = remember(chipStyleId) { ComposerChipStyle.fromId(chipStyleId) }
+    val ledCount = if (scale != null) {
+        val count = scale.count.coerceAtLeast(1)
+        val idx = scale.index(level).coerceIn(0, count - 1)
+        (((idx + 1).toFloat() / count) * 4f).roundToInt().coerceIn(1, 4)
+    } else {
+        2
+    }
+    val colors = OpenCodeTheme.colors
+    val accentColor = if (colors.isDark) Color(0xFFFAB283) else Color(0xFFD97706)
+    val pillShape = RoundedCornerShape(999.dp)
+    val showLevel = scale != null && !besideAgent && OnePickerTunables.CHIP_SHOWS_LEVEL_WORD && levelLabel != null
 
-    Row(
-        modifier
-            .excludedFromDrawerPan()
-            .onGloballyPositioned { coordinates ->
-                val bounds = coordinates.boundsInRoot()
-                if (bounds.width > 0f) {
-                    controller.chipFrame = Rect(
-                        bounds.left / density.density,
-                        bounds.top / density.density,
-                        bounds.right / density.density,
-                        bounds.bottom / density.density,
+    val baseChipModifier = modifier
+        .excludedFromDrawerPan()
+        .onGloballyPositioned { coordinates ->
+            val bounds = coordinates.boundsInRoot()
+            if (bounds.width > 0f) {
+                controller.chipFrame = Rect(
+                    bounds.left / density.density,
+                    bounds.top / density.density,
+                    bounds.right / density.density,
+                    bounds.bottom / density.density,
+                )
+            }
+        }
+        // The target sits [targetDrop] below the ink: the chip's touch and TalkBack bounds move
+        // down and its ink moves back up.
+        .offset(y = targetDrop)
+        .clickable(enabled = isEnabled, role = Role.Button) { onOpen() }
+        .openCodeTapTarget()
+        .heightIn(min = 48.dp)
+        .animateContentSize(if (animates) Motion.layout.animation(reduceMotion = reduceMotion) else snap())
+        .clearAndSetSemantics {
+            contentDescription = chooseModelDescription
+            stateDescription = value
+            role = Role.Button
+            onClick { if (isEnabled) onOpen(); isEnabled }
+            if (scale != null && model != null) {
+                val index = scale.index(level)
+                progressBarRangeInfo = ProgressBarRangeInfo(index.toFloat(), 0f..(scale.count - 1).toFloat(), steps = (scale.count - 2).coerceAtLeast(0))
+                setProgress { target ->
+                    val delta = target.roundToInt() - index
+                    if (delta == 0) return@setProgress false
+                    onEvent(ModelPickerEvent.ModelRowLevelChanged(model, scale.stepped(level, if (delta > 0) 1 else -1)))
+                    true
+                }
+            }
+        }
+        .testTag("composer-model")
+        .offset(y = -targetDrop)
+
+    if (chipStyle.isStacked) {
+        Column(
+            modifier = baseChipModifier.padding(vertical = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            OnePickerChipRoll(key, animates, reduceMotion, label = "onePickerName") { rolled ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (OnePickerTunables.CHIP_SHOWS_LOGO && (state.currentModel != null || model != null)) {
+                        OnePickerProviderMark(
+                            providerID = state.currentModel?.providerID ?: "opencode",
+                            canonical = model?.canonicalProviderID,
+                            size = 16.dp,
+                            tint = colors.secondaryText,
+                        )
+                    }
+                    Text(
+                        rolled.shortName,
+                        style = ChipTextStyle.copy(fontSize = 15.5.sp, lineHeight = 18.sp),
+                        color = colors.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            // The target sits [targetDrop] below the ink: the chip's touch and TalkBack bounds move
-            // down and its ink moves back up.
-            .offset(y = targetDrop)
-            .clickable(enabled = isEnabled, role = Role.Button) { onOpen() }
-            .openCodeTapTarget()
-            .heightIn(min = 48.dp)
-            .animateContentSize(if (animates) Motion.layout.animation(reduceMotion = reduceMotion) else snap())
-            .clearAndSetSemantics {
-                contentDescription = chooseModelDescription
-                stateDescription = value
-                role = Role.Button
-                onClick { if (isEnabled) onOpen(); isEnabled }
-                if (scale != null && model != null) {
-                    val index = scale.index(level)
-                    progressBarRangeInfo = ProgressBarRangeInfo(index.toFloat(), 0f..(scale.count - 1).toFloat(), steps = (scale.count - 2).coerceAtLeast(0))
-                    setProgress { target ->
-                        val delta = target.roundToInt() - index
-                        if (delta == 0) return@setProgress false
-                        onEvent(ModelPickerEvent.ModelRowLevelChanged(model, scale.stepped(level, if (delta > 0) 1 else -1)))
-                        true
+            if (showLevel && levelLabel != null) {
+                Box(Modifier.padding(start = if (OnePickerTunables.CHIP_SHOWS_LOGO && (state.currentModel != null || model != null)) 22.dp else 0.dp)) {
+                    OnePickerChipRoll(levelLabel, animates, reduceMotion, label = "onePickerLevel") { word ->
+                        when (chipStyle) {
+                            ComposerChipStyle.StackedMono -> Text(
+                                "REASONING · ${word.uppercase()}",
+                                style = OpenCodeTextStyles.caption2.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.5.sp,
+                                    lineHeight = 12.sp,
+                                    letterSpacing = 0.5.sp,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                                color = colors.secondaryText,
+                                maxLines = 1,
+                            )
+                            ComposerChipStyle.StackedAccent -> Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "REASONING ·",
+                                    style = OpenCodeTextStyles.caption2.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 10.5.sp,
+                                        lineHeight = 12.sp,
+                                        letterSpacing = 0.5.sp,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                    color = colors.secondaryText,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    word.uppercase(),
+                                    style = OpenCodeTextStyles.caption2.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 10.5.sp,
+                                        lineHeight = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 0.5.sp,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                    color = accentColor,
+                                    maxLines = 1,
+                                )
+                            }
+                            ComposerChipStyle.StackedSoft -> Text(
+                                "$word reasoning",
+                                style = OpenCodeTextStyles.caption1.copy(
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 14.sp,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                                color = colors.secondaryText,
+                                maxLines = 1,
+                            )
+                            ComposerChipStyle.StackedLedBar -> Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                GravityLedEffortStrip(litCount = ledCount, isBar = true)
+                                Text(
+                                    shortEffortCode(word),
+                                    style = OpenCodeTextStyles.caption2.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 10.5.sp,
+                                        lineHeight = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                    color = colors.secondaryText,
+                                    maxLines = 1,
+                                )
+                            }
+                            ComposerChipStyle.StackedSubPill -> Box(
+                                Modifier
+                                    .clip(pillShape)
+                                    .background(colors.text.copy(alpha = 0.07f))
+                                    .border(1.dp, colors.text.copy(alpha = 0.13f), pillShape)
+                                    .padding(horizontal = 6.dp, vertical = 1.5.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    word.uppercase(),
+                                    style = OpenCodeTextStyles.caption2.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 10.sp,
+                                        lineHeight = 12.sp,
+                                        letterSpacing = 0.4.sp,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                    color = colors.text.copy(alpha = 0.85f),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                            else -> Unit
+                        }
                     }
                 }
             }
-            .testTag("composer-model")
-            .offset(y = -targetDrop),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        }
+        return
+    }
+
+    val capsuleModifier = if (chipStyle == ComposerChipStyle.UnifiedCapsule) {
+        baseChipModifier
+            .padding(vertical = 6.dp)
+            .clip(pillShape)
+            .background(colors.text.copy(alpha = 0.055f))
+            .border(1.dp, colors.text.copy(alpha = 0.12f), pillShape)
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+    } else {
+        baseChipModifier
+    }
+
+    Row(
+        capsuleModifier,
+        horizontalArrangement = Arrangement.spacedBy(if (chipStyle == ComposerChipStyle.UnifiedCapsule) 7.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Only the name gives way when the chip runs out of room: weighted, it's measured after
         // them and ellipsizes into what's left.
         OnePickerChipRoll(key, animates, reduceMotion, label = "onePickerName", modifier = Modifier.weight(1f, fill = false)) { rolled ->
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (OnePickerTunables.CHIP_SHOWS_LOGO && (state.currentModel != null || model != null)) {
                     OnePickerProviderMark(
                         providerID = state.currentModel?.providerID ?: "opencode",
                         canonical = model?.canonicalProviderID,
                         size = 15.dp,
-                        tint = OpenCodeTheme.colors.secondaryText,
+                        tint = colors.secondaryText,
                     )
                 }
                 Text(
                     rolled.shortName,
                     style = ChipTextStyle,
-                    color = OpenCodeTheme.colors.text,
+                    color = colors.text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
@@ -160,40 +327,84 @@ fun OnePickerChip(
         }
         if (scale != null && !besideAgent) {
             if (OnePickerTunables.CHIP_SHOWS_ARC) {
-                AnimatedLevelArc(scale, level, size = 14.5.dp, color = OpenCodeTheme.colors.text.copy(alpha = 0.78f))
+                AnimatedLevelArc(scale, level, size = 14.5.dp, color = colors.text.copy(alpha = 0.78f))
             }
             if (OnePickerTunables.CHIP_SHOWS_LEVEL_WORD && levelLabel != null) {
                 // Keep natural width so the model name gets every spare dp before ellipsizing.
                 OnePickerChipRoll(levelLabel, animates, reduceMotion, label = "onePickerLevel") { word ->
-                    val colors = OpenCodeTheme.colors
-                    val pillShape = RoundedCornerShape(999.dp)
-                    Box(
-                        Modifier
-                            .clip(pillShape)
-                            .background(colors.text.copy(alpha = 0.08f))
-                            .border(1.dp, colors.text.copy(alpha = 0.14f), pillShape)
-                            .padding(horizontal = 7.dp, vertical = 2.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            word,
-                            style = ChipTextStyle.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                lineHeight = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                            color = colors.text.copy(alpha = 0.86f),
-                            maxLines = 1,
-                            softWrap = false,
-                        )
+                    when (chipStyle) {
+                        ComposerChipStyle.UnifiedCapsule -> Row(
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.width(1.dp).height(13.dp).background(colors.text.copy(alpha = 0.16f)))
+                            Text(
+                                shortEffortCode(word),
+                                style = OpenCodeTextStyles.caption2.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.3.sp,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                                color = accentColor,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                        ComposerChipStyle.InlineLedDots -> Row(
+                            Modifier
+                                .clip(pillShape)
+                                .background(colors.text.copy(alpha = 0.06f))
+                                .border(1.dp, colors.text.copy(alpha = 0.12f), pillShape)
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            GravityLedEffortStrip(litCount = ledCount, isBar = false)
+                            Text(
+                                shortEffortCode(word),
+                                style = OpenCodeTextStyles.caption2.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 11.sp,
+                                    lineHeight = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                                color = colors.text,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                        else -> Box(
+                            Modifier
+                                .clip(pillShape)
+                                .background(colors.text.copy(alpha = 0.08f))
+                                .border(1.dp, colors.text.copy(alpha = 0.14f), pillShape)
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                word,
+                                style = ChipTextStyle.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 12.sp,
+                                    lineHeight = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                                color = colors.text.copy(alpha = 0.86f),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
                     }
                 }
             }
         }
         if (OnePickerTunables.CHIP_SHOWS_CHEVRON) {
-            OpenCodeIcon(SFSymbol.ChevronDown, null, size = 11.dp, tint = OpenCodeTheme.colors.secondaryText)
+            OpenCodeIcon(SFSymbol.ChevronDown, null, size = 11.dp, tint = colors.secondaryText)
         }
     }
 }
@@ -216,7 +427,7 @@ object OnePickerChip {
     }
 }
 
-private val ChipTextStyle: TextStyle get() = OpenCodeTextStyles.subheadline.copy(fontWeight = FontWeight.Medium)
+private val ChipTextStyle: TextStyle get() = OpenCodeTextStyles.callout.copy(fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
 
 /**
  * The incoming label rolls up from below on the frame the outgoing one rolls away

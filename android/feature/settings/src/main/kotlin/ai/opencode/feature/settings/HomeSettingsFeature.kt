@@ -92,6 +92,8 @@ class HomeSettingsFeature : Reducer<HomeSettingsFeature.State, HomeSettingsFeatu
         data class ShellGlyphStyleChanged(val styleId: String) : Action
         /** Settings › Appearance: selected Drawer project icon style ID. */
         data class DrawerIconStyleChanged(val styleId: String) : Action
+        /** Settings › Appearance: selected Composer model & reasoning chip style ID. */
+        data class ComposerChipStyleChanged(val styleId: String) : Action
         /** Settings › Appearance: Working animation speed multiplier (`0.4f..2.2f`). */
         data class WorkingWaveSpeedChanged(val speed: Float) : Action
         /** Settings › Appearance: Shell animation speed multiplier (`0.4f..2.2f`). */
@@ -232,6 +234,8 @@ class HomeSettingsFeature : Reducer<HomeSettingsFeature.State, HomeSettingsFeatu
                 if (setShared(SharedKeys.shellGlyphStyle, action.styleId)) haptics.play(Haptic.selection)
             is Action.DrawerIconStyleChanged ->
                 if (setShared(SharedKeys.drawerIconStyle, action.styleId)) haptics.play(Haptic.selection)
+            is Action.ComposerChipStyleChanged ->
+                if (setShared(SharedKeys.composerChipStyle, action.styleId)) haptics.play(Haptic.selection)
             is Action.WorkingWaveSpeedChanged ->
                 setShared(SharedKeys.workingWaveSpeed, action.speed.coerceIn(0.4f, 2.2f))
             is Action.ShellWaveSpeedChanged ->

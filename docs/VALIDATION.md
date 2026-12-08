@@ -1,5 +1,23 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.31 (70) — Bricks & Quotes, 8 декабря 2026
+
+- Применён `gravity-bricks-and-quotes.patch` (коммит `a5fda35`) через
+  `git am -3`: Bricks sub-message blocks и per-block voice/media в Quotes.
+- Единственный конфликт — уже адаптированный под ленивый scaffold
+  `OrchestratorSettingsView`; патч содержит этот же фикс, 3-way разрешил
+  без ручных правок.
+- `:core`: 131 тест, 3 старых падения.
+- `:server`: 414 тестов, 2 старых env/branding-падения (6 skipped);
+  новый `MgyApiTest` прошёл.
+- `:feature:composer`: 214 тестов, 15 Robolectric native.
+- `:feature:session`: 872 теста, 5 старых/env.
+- `:feature:settings`: 103 теста, 2 старых.
+- Новых регрессов нет.
+- APK `0.9.1-gravity.31` / code70 собран с прежним сертификатом; SHA-256
+  `B25A7A96…61C448`; `apksigner verify` пройден; отправлен на Pixel 5.
+- Ветка `feat/gravity-connection-hero`, в `main` не мержена.
+
 ## Gateway 1.3.3-gravity.2 — Orchestrator config, 8 декабря 2026
 
 - Собран из `gateway/` (`7a699fc`) командой

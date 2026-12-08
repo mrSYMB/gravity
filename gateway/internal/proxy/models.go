@@ -157,9 +157,12 @@ type modelRegistry struct {
 	lastAttempt       time.Time // last refresh attempt, successful or not (failure back-off)
 	inflight          bool
 	options           []ModelOption               // curated: the vendor's picker list (or a heuristic fallback)
+	rawOptions        []ModelOption               // pre-expansion curated options for rebuilding orchestrators
 	officialDef       string                      // vendor's defaultAgentModelId
 	byID              map[string]ModelOption      // every named model, keyed by lower-case id
 	byEnum            map[string]ModelOption      // enum -> preferred option (never overwritten by synthetic orchestrator specs)
+	orchRoles         *orchestratorRoles          // last Mendel orchestrator roles used to expand options
+	preferredExec     string                      // last desktop orchestratorExecutorModel enum/id
 	orchSpecs         map[string]orchestratorSpec // lower-case synthetic orchestrator id -> spec
 	orchByPlannerEnum map[string]string           // planner enum -> synthetic orchestrator id (for planExecute trajectory reverse-lookup)
 }
@@ -436,9 +439,91 @@ func (r *modelRegistry) setWithOrchestrator(
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.options, r.byID, r.byEnum, r.officialDef = options, byID, byEnum, officialDefault
+	r.rawOptions = nil
+	r.orchRoles = nil
+	r.preferredExec = ""
 	r.orchSpecs = orchSpecs
 	r.orchByPlannerEnum = orchByPlannerEnum
 	r.fetchedAt = time.Now()
+}
+
+func (r *modelRegistry) setWithOrchestratorMeta(
+	rawOptions []ModelOption,
+	options []ModelOption,
+	byID, byEnum map[string]ModelOption,
+	officialDefault string,
+	roles *orchestratorRoles,
+	preferredExec string,
+	orchSpecs map[string]orchestratorSpec,
+	orchByPlannerEnum map[string]string,
+) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.rawOptions = rawOptions
+	r.options, r.byID, r.byEnum, r.officialDef = options, byID, byEnum, officialDefault
+	r.orchRoles = roles
+	r.preferredExec = preferredExec
+	r.orchSpecs = orchSpecs
+	r.orchByPlannerEnum = orchByPlannerEnum
+	r.fetchedAt = time.Now()
+}
+
+func (r *modelRegistry) rebuildOrchestratorWithExecutor(preferredExec string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.preferredExec = preferredExec
+	if r.orchRoles == nil || len(r.rawOptions) == 0 {
+		return
+	}
+	rawCopy := append([]ModelOption(nil), r.rawOptions...)
+	byIDCopy := make(map[string]ModelOption, len(r.byID))
+	for k, v := range r.byID {
+		if _, isSynth := r.orchSpecs[k]; isSynth && v.Provider == "orchestrator" {
+			continue
+		}
+		byIDCopy[k] = v
+	}
+	merged, orchSpecs, orchByPlannerEnum := expandOrchestratorOptions(rawCopy, byIDCopy, r.orchRoles, preferredExec)
+	r.options = merged
+	r.byID = byIDCopy
+	r.orchSpecs = orchSpecs
+	r.orchByPlannerEnum = orchByPlannerEnum
+}
+
+func (r *modelRegistry) orchestratorConfigSnapshot() (
+	rawOptions []ModelOption,
+	byID map[string]ModelOption,
+	byEnum map[string]ModelOption,
+	roles *orchestratorRoles,
+	orchSpecs map[string]orchestratorSpec,
+	preferredExec string,
+) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	rawOptions = append([]ModelOption(nil), r.rawOptions...)
+	if len(rawOptions) == 0 && len(r.options) > 0 {
+		for _, opt := range r.options {
+			if _, isSynth := r.orchSpecs[strings.ToLower(opt.ID)]; isSynth {
+				continue
+			}
+			rawOptions = append(rawOptions, opt)
+		}
+	}
+	byID = make(map[string]ModelOption, len(r.byID))
+	for k, v := range r.byID {
+		byID[k] = v
+	}
+	byEnum = make(map[string]ModelOption, len(r.byEnum))
+	for k, v := range r.byEnum {
+		byEnum[k] = v
+	}
+	roles = r.orchRoles
+	orchSpecs = make(map[string]orchestratorSpec, len(r.orchSpecs))
+	for k, v := range r.orchSpecs {
+		orchSpecs[k] = v
+	}
+	preferredExec = r.preferredExec
+	return rawOptions, byID, byEnum, roles, orchSpecs, preferredExec
 }
 
 // invalidate drops cached picker options and freshness timestamps so the next query
@@ -803,14 +888,23 @@ func (p *Proxy) fetchOrchestratorRoles(ctx context.Context, port int, token stri
 	return roles, nil
 }
 
-// readDesktopOrchestratorExecutorModel reads Antigravity Desktop's configured
-// userSettings.orchestratorExecutorModel from ~/.gemini/config/config.json (if set).
-func readDesktopOrchestratorExecutorModel() string {
+var desktopConfigPathFn = defaultDesktopConfigPath
+
+func defaultDesktopConfigPath() string {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
 		return ""
 	}
-	cfgPath := filepath.Join(home, ".gemini", "config", "config.json")
+	return filepath.Join(home, ".gemini", "config", "config.json")
+}
+
+// readDesktopOrchestratorExecutorModel reads Antigravity Desktop's configured
+// userSettings.orchestratorExecutorModel from ~/.gemini/config/config.json (if set).
+func readDesktopOrchestratorExecutorModel() string {
+	cfgPath := desktopConfigPathFn()
+	if cfgPath == "" {
+		return ""
+	}
 	data, err := os.ReadFile(cfgPath)
 	if err != nil || len(data) == 0 {
 		return ""
@@ -937,6 +1031,7 @@ func resolveOrchestratorExecutors(options []ModelOption, byID map[string]ModelOp
 		for _, base := range roles.Executors {
 			execBaseSet[strings.ToLower(strings.TrimSpace(base))] = true
 		}
+		matched := false
 		for _, opt := range options {
 			if opt.Provider == "orchestrator" {
 				continue
@@ -947,7 +1042,23 @@ func resolveOrchestratorExecutors(options []ModelOption, byID map[string]ModelOp
 			}
 			if strings.EqualFold(opt.Enum, pref) || strings.EqualFold(opt.ID, pref) {
 				add(opt)
+				matched = true
 				break
+			}
+		}
+		if !matched {
+			for _, opt := range byID {
+				if opt.Provider == "orchestrator" || opt.Enum == "" {
+					continue
+				}
+				base, _ := splitModelBaseAndEffort(opt.ID)
+				if !execBaseSet[base] {
+					continue
+				}
+				if strings.EqualFold(opt.Enum, pref) || strings.EqualFold(opt.ID, pref) {
+					add(opt)
+					break
+				}
 			}
 		}
 	}
@@ -1179,8 +1290,9 @@ func (p *Proxy) refreshLiveModels(ctx context.Context, port int, token string) e
 	}
 	roles, _ := p.fetchOrchestratorRoles(ctx, port, token)
 	preferredExec := readDesktopOrchestratorExecutorModel()
+	rawOptions := append([]ModelOption(nil), options...)
 	options, orchSpecs, orchByPlannerEnum := expandOrchestratorOptions(options, byID, roles, preferredExec)
-	liveModels.setWithOrchestrator(options, byID, byEnum, list.DefaultAgentID, orchSpecs, orchByPlannerEnum)
+	liveModels.setWithOrchestratorMeta(rawOptions, options, byID, byEnum, list.DefaultAgentID, roles, preferredExec, orchSpecs, orchByPlannerEnum)
 	return nil
 }
 

@@ -44,6 +44,10 @@ internal object MgyOpenCodeClient {
 
     internal fun remoteApi(server: OpenCodeServer): MgyApi = api(server)
 
+    internal fun invalidateCatalog(server: OpenCodeServer) {
+        catalogIndexes.remove(server.persistenceID)
+    }
+
     private fun api(server: OpenCodeServer): MgyApi =
         apis.getOrPut(server) { MgyApi(server) }
 

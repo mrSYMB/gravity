@@ -122,4 +122,41 @@ internal object MgyRemoteClient : GravityRemoteClient {
     }
     override suspend fun browserRelease(server: OpenCodeServer, view: GravityBrowserView, lease: GravityBrowserLease) { call(server,"/gateway/browser/release",buildJsonObject { put("sessionId",view.id);put("tabId",view.tab.id);put("controlToken",lease.token) }) }
     override suspend fun browserClose(server: OpenCodeServer, view: GravityBrowserView) { call(server,"/gateway/browser/close",payload("sessionId" to view.id)) }
+
+    private fun JsonObject.toOrchestratorModel() = GravityOrchestratorModel(
+        id = text("id"),
+        name = text("name").ifBlank { text("id") },
+        provider = text("provider"),
+        enumName = text("enum"),
+        orchestratorOptionID = text("orchestratorOptionId"),
+    )
+
+    private fun JsonObject.toOrchestratorConfig() = GravityOrchestratorConfig(
+        enabled = this["enabled"]?.jsonPrimitive?.booleanOrNull ?: false,
+        orchestratorModel = text("orchestratorModel"),
+        orchestratorOptionID = text("orchestratorOptionId"),
+        executorModel = text("executorModel"),
+        executorEnum = text("executorEnum"),
+        executorSource = text("executorSource"),
+        orchestratorModels = items("orchestratorModels").map { it.toOrchestratorModel() }.filter { it.id.isNotBlank() },
+        executorModels = items("executorModels").map { it.toOrchestratorModel() }.filter { it.id.isNotBlank() },
+    )
+
+    override suspend fun orchestratorConfig(server: OpenCodeServer): GravityOrchestratorConfig =
+        call(server, "/gateway/orchestrator-config").toOrchestratorConfig()
+
+    override suspend fun updateOrchestratorConfig(
+        server: OpenCodeServer,
+        orchestratorModel: String?,
+        executorModel: String?,
+    ): GravityOrchestratorConfig {
+        val body = buildJsonObject {
+            orchestratorModel?.trim()?.takeIf { it.isNotEmpty() }?.let { put("orchestratorModel", it) }
+            executorModel?.trim()?.takeIf { it.isNotEmpty() }?.let { put("executorModel", it) }
+        }
+        require(body.isNotEmpty()) { "orchestratorModel or executorModel is required" }
+        val result = call(server, "/gateway/orchestrator-config", body)
+        MgyOpenCodeClient.invalidateCatalog(server)
+        return result.toOrchestratorConfig()
+    }
 }

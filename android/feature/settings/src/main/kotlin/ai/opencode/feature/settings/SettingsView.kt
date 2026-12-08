@@ -154,6 +154,7 @@ private fun SettingsPageContent(store: SettingsStore, page: SettingsPage) {
         is SettingsPage.WhatsNewDetail -> WhatsNewDetailPage(store, page.entryID)
         SettingsPage.WhatsNewSmallerChanges -> WhatsNewSmallerListPage(store)
         SettingsPage.ServerDetails -> ServerDetailsPage(store)
+        SettingsPage.Orchestrator -> OrchestratorSettingsView(store)
         is SettingsPage.Experimental -> ExperimentalSettingsView(store, focus = page.focus?.let(ExperimentalFeature::fromRawValue))
         SettingsPage.Developer -> DeveloperSettingsView(store)
         SettingsPage.Playgrounds -> PlaygroundsSettingsView(store)
@@ -307,6 +308,15 @@ private fun SettingsRootPage(store: SettingsStore) {
                         modifier = returnFocus.on(SettingsPage.ServerDetails),
                     ) {
                         push(SettingsPage.ServerDetails)
+                    }
+                    SettingsDivider(inset = true)
+                    SettingsRow(
+                        "Orchestrator",
+                        "sparkles",
+                        SettingsTint.Purple,
+                        modifier = returnFocus.on(SettingsPage.Orchestrator),
+                    ) {
+                        push(SettingsPage.Orchestrator)
                     }
                 }
             }

@@ -33,6 +33,25 @@ sealed interface GravityBrowserAction {
     data class Key(val key: String) : GravityBrowserAction
 }
 
+data class GravityOrchestratorModel(
+    val id: String,
+    val name: String,
+    val provider: String = "",
+    val enumName: String = "",
+    val orchestratorOptionID: String = "",
+)
+
+data class GravityOrchestratorConfig(
+    val enabled: Boolean = false,
+    val orchestratorModel: String = "",
+    val orchestratorOptionID: String = "",
+    val executorModel: String = "",
+    val executorEnum: String = "",
+    val executorSource: String = "",
+    val orchestratorModels: List<GravityOrchestratorModel> = emptyList(),
+    val executorModels: List<GravityOrchestratorModel> = emptyList(),
+)
+
 interface GravityRemoteClient {
     suspend fun terminals(server: OpenCodeServer): List<GravityTerminal> = unavailable()
     suspend fun createTerminal(server: OpenCodeServer, sessionID: String): GravityTerminal = unavailable()
@@ -51,6 +70,12 @@ interface GravityRemoteClient {
     suspend fun browserControl(server: OpenCodeServer, view: GravityBrowserView, lease: GravityBrowserLease, action: GravityBrowserAction): Unit = unavailable()
     suspend fun browserRelease(server: OpenCodeServer, view: GravityBrowserView, lease: GravityBrowserLease): Unit = unavailable()
     suspend fun browserClose(server: OpenCodeServer, view: GravityBrowserView): Unit = unavailable()
+    suspend fun orchestratorConfig(server: OpenCodeServer): GravityOrchestratorConfig = unavailable()
+    suspend fun updateOrchestratorConfig(
+        server: OpenCodeServer,
+        orchestratorModel: String? = null,
+        executorModel: String? = null,
+    ): GravityOrchestratorConfig = unavailable()
 
     companion object Key : DependencyKey<GravityRemoteClient> {
         override val liveValue: GravityRemoteClient get() = MgyRemoteClient

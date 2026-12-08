@@ -17,11 +17,13 @@ import (
 
 const maxModelPreferenceIDLen = 128
 
-// ModelPreferenceEntry holds one persisted pair of primary/secondary favorite models.
+// ModelPreferenceEntry holds one persisted pair of primary/secondary favorite models
+// plus an optional preferred orchestrator planner model.
 type ModelPreferenceEntry struct {
-	FavoriteModel1 string `json:"favoriteModel1,omitempty"`
-	FavoriteModel2 string `json:"favoriteModel2,omitempty"`
-	UpdatedAt      string `json:"updatedAt,omitempty"`
+	FavoriteModel1    string `json:"favoriteModel1,omitempty"`
+	FavoriteModel2    string `json:"favoriteModel2,omitempty"`
+	OrchestratorModel string `json:"orchestratorModel,omitempty"`
+	UpdatedAt         string `json:"updatedAt,omitempty"`
 }
 
 // ModelPreferencesStore is the persisted JSON structure in model_preferences.json.
@@ -36,12 +38,13 @@ type ModelPreferencesStore struct {
 
 // ModelPreferencesResponse is returned by /gateway/model-preferences and embedded in /gateway/models.
 type ModelPreferencesResponse struct {
-	Account        string `json:"account,omitempty"`
-	FavoriteModel1 string `json:"favoriteModel1,omitempty"`
-	FavoriteModel2 string `json:"favoriteModel2,omitempty"`
-	UpdatedAt      string `json:"updatedAt,omitempty"`
-	Customized     bool   `json:"customized"`
-	Source         string `json:"source,omitempty"` // "account" | "default" | ""
+	Account           string `json:"account,omitempty"`
+	FavoriteModel1    string `json:"favoriteModel1,omitempty"`
+	FavoriteModel2    string `json:"favoriteModel2,omitempty"`
+	OrchestratorModel string `json:"orchestratorModel,omitempty"`
+	UpdatedAt         string `json:"updatedAt,omitempty"`
+	Customized        bool   `json:"customized"`
+	Source            string `json:"source,omitempty"` // "account" | "default" | ""
 }
 
 var modelPreferencesMu sync.RWMutex
@@ -71,7 +74,9 @@ func sanitizeModelPreferenceID(raw string) (string, error) {
 }
 
 func (e ModelPreferenceEntry) hasAny() bool {
-	return strings.TrimSpace(e.FavoriteModel1) != "" || strings.TrimSpace(e.FavoriteModel2) != ""
+	return strings.TrimSpace(e.FavoriteModel1) != "" ||
+		strings.TrimSpace(e.FavoriteModel2) != "" ||
+		strings.TrimSpace(e.OrchestratorModel) != ""
 }
 
 func readModelPreferencesStoreLocked() (ModelPreferencesStore, error) {
@@ -127,23 +132,25 @@ func resolveModelPreferencesFromStore(store ModelPreferencesStore, accountKey st
 	if accountKey != "" {
 		if entry, ok := store.Accounts[accountKey]; ok && entry.hasAny() {
 			return ModelPreferencesResponse{
-				Account:        accountKey,
-				FavoriteModel1: strings.TrimSpace(entry.FavoriteModel1),
-				FavoriteModel2: strings.TrimSpace(entry.FavoriteModel2),
-				UpdatedAt:      entry.UpdatedAt,
-				Customized:     true,
-				Source:         "account",
+				Account:           accountKey,
+				FavoriteModel1:    strings.TrimSpace(entry.FavoriteModel1),
+				FavoriteModel2:    strings.TrimSpace(entry.FavoriteModel2),
+				OrchestratorModel: strings.TrimSpace(entry.OrchestratorModel),
+				UpdatedAt:         entry.UpdatedAt,
+				Customized:        true,
+				Source:            "account",
 			}
 		}
 	}
 	if store.Default != nil && store.Default.hasAny() {
 		return ModelPreferencesResponse{
-			Account:        accountKey,
-			FavoriteModel1: strings.TrimSpace(store.Default.FavoriteModel1),
-			FavoriteModel2: strings.TrimSpace(store.Default.FavoriteModel2),
-			UpdatedAt:      store.Default.UpdatedAt,
-			Customized:     true,
-			Source:         "default",
+			Account:           accountKey,
+			FavoriteModel1:    strings.TrimSpace(store.Default.FavoriteModel1),
+			FavoriteModel2:    strings.TrimSpace(store.Default.FavoriteModel2),
+			OrchestratorModel: strings.TrimSpace(store.Default.OrchestratorModel),
+			UpdatedAt:         store.Default.UpdatedAt,
+			Customized:        true,
+			Source:            "default",
 		}
 	}
 	return ModelPreferencesResponse{
@@ -227,12 +234,70 @@ func saveModelPreferencesForAccount(accountEmail, rawFav1, rawFav2 string, ifUns
 		source = "account"
 	}
 	return ModelPreferencesResponse{
-		Account:        accountKey,
-		FavoriteModel1: merged.FavoriteModel1,
-		FavoriteModel2: merged.FavoriteModel2,
-		UpdatedAt:      merged.UpdatedAt,
-		Customized:     true,
-		Source:         source,
+		Account:           accountKey,
+		FavoriteModel1:    merged.FavoriteModel1,
+		FavoriteModel2:    merged.FavoriteModel2,
+		OrchestratorModel: merged.OrchestratorModel,
+		UpdatedAt:         merged.UpdatedAt,
+		Customized:        true,
+		Source:            source,
+	}, nil
+}
+
+func saveOrchestratorModelPreference(accountEmail, rawOrchModel string) (ModelPreferencesResponse, error) {
+	orchModel, err := sanitizeModelPreferenceID(rawOrchModel)
+	if err != nil {
+		return ModelPreferencesResponse{}, fmt.Errorf("invalid orchestratorModel: %w", err)
+	}
+	if orchModel == "" {
+		return ModelPreferencesResponse{}, fmt.Errorf("orchestratorModel is required")
+	}
+	accountKey := normalizeAccountKey(accountEmail)
+
+	modelPreferencesMu.Lock()
+	defer modelPreferencesMu.Unlock()
+
+	store, err := readModelPreferencesStoreLocked()
+	if err != nil {
+		return ModelPreferencesResponse{}, err
+	}
+
+	var merged ModelPreferenceEntry
+	if accountKey != "" {
+		if prev, ok := store.Accounts[accountKey]; ok {
+			merged = prev
+		} else if store.Default != nil {
+			merged = *store.Default
+		}
+	} else if store.Default != nil {
+		merged = *store.Default
+	}
+
+	merged.OrchestratorModel = orchModel
+	merged.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
+
+	if accountKey != "" {
+		store.Accounts[accountKey] = merged
+	}
+	defaultCopy := merged
+	store.Default = &defaultCopy
+
+	if err := writeModelPreferencesStoreLocked(store); err != nil {
+		return ModelPreferencesResponse{}, err
+	}
+
+	source := "default"
+	if accountKey != "" {
+		source = "account"
+	}
+	return ModelPreferencesResponse{
+		Account:           accountKey,
+		FavoriteModel1:    merged.FavoriteModel1,
+		FavoriteModel2:    merged.FavoriteModel2,
+		OrchestratorModel: merged.OrchestratorModel,
+		UpdatedAt:         merged.UpdatedAt,
+		Customized:        true,
+		Source:            source,
 	}, nil
 }
 

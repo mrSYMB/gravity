@@ -849,6 +849,10 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.HandleModelPreferences(w, r)
 		return
 	}
+	if r.URL.Path == "/gateway/orchestrator-config" {
+		p.HandleOrchestratorConfig(w, r)
+		return
+	}
 	if r.URL.Path == "/gateway/cascade/changes" {
 		p.HandleCascadeChanges(w, r)
 		return

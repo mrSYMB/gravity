@@ -63,6 +63,8 @@ sealed interface SettingsPage {
     data object WhatsNewSmallerChanges : SettingsPage
     /** Settings › Developer › Server Details. */
     data object ServerDetails : SettingsPage
+    /** Settings › Orchestrator & Executor model and reasoning configuration. */
+    data object Orchestrator : SettingsPage
     /** Settings › Experimental; [focus] scrolls to and tints that experiment's row (What's New). */
     data class Experimental(val focus: String? = null) : SettingsPage
     /** Settings › Developer. */

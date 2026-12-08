@@ -296,8 +296,12 @@ fun BackgroundWorkCapsuleLabel(
     }
 }
 
-/** One 18 dp disc, or the orb and the shell disc side by side. */
-fun glyphWidth(agents: Int, shells: Int): Float = if (agents > 0 && shells > 0) 36 + BackgroundWorkTunables.pairGap else 18f
+/** One 18–24 dp glyph, or the orb and the shell glyph side by side. */
+fun glyphWidth(agents: Int, shells: Int): Float = when {
+    agents > 0 && shells > 0 -> 42 + BackgroundWorkTunables.pairGap
+    shells > 0 -> 24f
+    else -> 18f
+}
 
 /**
  * “1 subagent · 2 shells”, animated where it stands as the counts change: digits roll, a group,

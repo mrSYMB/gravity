@@ -103,6 +103,34 @@ val State.backgroundShells: List<OpenCodeShell>
         }
     }
 
+/**
+ * Shells shown inside the floating capsule above the composer: persistent background shells plus any
+ * foreground shell command currently running in this session.
+ */
+val State.capsuleShells: List<OpenCodeShell>
+    get() {
+        val sessionID = session?.id ?: return emptyList()
+        val background = backgroundShells
+        if (!isRunning || items.isEmpty()) return background
+        val knownIDs = background.mapTo(HashSet()) { it.id }
+        val activeToolShells = items.takeLast(64).mapNotNull { item ->
+            val tool = item as? OpenCodeTranscriptItem.Tool ?: return@mapNotNull null
+            val call = tool.call
+            if (!call.isShell) return@mapNotNull null
+            if (call.status != OpenCodeToolCall.Status.Running && call.status != OpenCodeToolCall.Status.Streaming) return@mapNotNull null
+            if (call.callID in knownIDs) return@mapNotNull null
+            OpenCodeShell(
+                id = call.callID,
+                command = call.subtitle ?: call.displayName,
+                sessionID = sessionID,
+                isListed = true,
+                status = OpenCodeShell.Status.Running,
+                startedAt = call.startedAt,
+            )
+        }
+        return if (activeToolShells.isEmpty()) background else background + activeToolShells
+    }
+
 /** Something the person opened over this session. */
 val State.presentsOverSession: Boolean
     get() = activePicker != null || voice != null || folderBrowser != null || shellOutput != null ||

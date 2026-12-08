@@ -86,6 +86,16 @@ class HomeSettingsFeature : Reducer<HomeSettingsFeature.State, HomeSettingsFeatu
         data class AppearanceColorSchemeChanged(val scheme: AppearanceColorScheme) : Action
         /** Settings › Appearance: selected 5h/7d header quota gauge style ID. */
         data class QuotaGaugeStyleChanged(val styleId: String) : Action
+        /** Settings › Appearance: selected Working indicator animation style ID. */
+        data class WorkingGlyphStyleChanged(val styleId: String) : Action
+        /** Settings › Appearance: selected Shell capsule glyph style ID. */
+        data class ShellGlyphStyleChanged(val styleId: String) : Action
+        /** Settings › Appearance: selected Drawer project icon style ID. */
+        data class DrawerIconStyleChanged(val styleId: String) : Action
+        /** Settings › Appearance: Working animation speed multiplier (`0.4f..2.2f`). */
+        data class WorkingWaveSpeedChanged(val speed: Float) : Action
+        /** Settings › Appearance: Shell animation speed multiplier (`0.4f..2.2f`). */
+        data class ShellWaveSpeedChanged(val speed: Float) : Action
         /** Settings › Language: null follows the system. */
         data class AppLanguageChanged(val locale: Locale?) : Action
         data class ReturnKeySendsChanged(val on: Boolean) : Action
@@ -216,6 +226,16 @@ class HomeSettingsFeature : Reducer<HomeSettingsFeature.State, HomeSettingsFeatu
                 if (setShared(ThemeSharedKeys.appearanceColorScheme, action.scheme)) haptics.play(Haptic.selection)
             is Action.QuotaGaugeStyleChanged ->
                 if (setShared(SharedKeys.quotaGaugeStyle, action.styleId)) haptics.play(Haptic.selection)
+            is Action.WorkingGlyphStyleChanged ->
+                if (setShared(SharedKeys.workingGlyphStyle, action.styleId)) haptics.play(Haptic.selection)
+            is Action.ShellGlyphStyleChanged ->
+                if (setShared(SharedKeys.shellGlyphStyle, action.styleId)) haptics.play(Haptic.selection)
+            is Action.DrawerIconStyleChanged ->
+                if (setShared(SharedKeys.drawerIconStyle, action.styleId)) haptics.play(Haptic.selection)
+            is Action.WorkingWaveSpeedChanged ->
+                setShared(SharedKeys.workingWaveSpeed, action.speed.coerceIn(0.4f, 2.2f))
+            is Action.ShellWaveSpeedChanged ->
+                setShared(SharedKeys.shellWaveSpeed, action.speed.coerceIn(0.4f, 2.2f))
             is Action.AppLanguageChanged -> {
                 val client = appLanguage
                 if (client.current() == action.locale) return Reduced(state)

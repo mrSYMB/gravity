@@ -1,0 +1,559 @@
+package ai.opencode.core.ui
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+enum class WorkingGlyphStyle(val id: String, val label: String) {
+    FeatheredWave("w1", "Feathered Wave"),
+    DotOrb("w2", "Gravity Dot Orb"),
+    HorizonComet("w3", "Horizon Comet"),
+    OrganicDrift("w4", "Organic Drift"),
+    ;
+
+    companion object {
+        fun fromId(id: String): WorkingGlyphStyle = entries.firstOrNull { it.id == id } ?: FeatheredWave
+    }
+}
+
+enum class ShellGlyphStyle(val id: String, val label: String) {
+    LedDisc("a", "Gravity LED Disc"),
+    TerminalMatrix("b", "Terminal Matrix >_"),
+    DotStream("c", "Dot Stream Wave"),
+    DualChevron("d", "Dual Chevron >>"),
+    ;
+
+    companion object {
+        fun fromId(id: String): ShellGlyphStyle = entries.firstOrNull { it.id == id } ?: TerminalMatrix
+    }
+}
+
+enum class DrawerIconStyle(val id: String, val label: String) {
+    DotMonogram("d1", "Dot Monogram"),
+    LuminousDot("d2", "Luminous Dot"),
+    MicroDotRing("d3", "Micro Dot-Ring"),
+    HairlineGlass("d4", "Hairline Glass"),
+    DotIdenticon("d5", "3x3 Identicon"),
+    ;
+
+    companion object {
+        fun fromId(id: String): DrawerIconStyle = entries.firstOrNull { it.id == id } ?: DotMonogram
+    }
+}
+
+private val GravityWarm = Color(0xFFFFC68A)
+private val GravityCream = Color(0xFFF5F0E8)
+private val GravityCyan = Color(0xFF7DD6F5)
+private val GravityCool = Color(0xFF60B2E0)
+
+private fun gravitySpectrum(u: Float): Color {
+    val t = u.coerceIn(0f, 1f)
+    return when {
+        t < 0.38f -> lerp(GravityWarm, GravityCream, t / 0.38f)
+        t < 0.72f -> lerp(GravityCream, GravityCyan, (t - 0.38f) / 0.34f)
+        else -> lerp(GravityCyan, GravityCool, (t - 0.72f) / 0.28f)
+    }
+}
+
+private fun DrawScope.drawSoftLedDot(center: Offset, radius: Float, tint: Color, brightness: Float) {
+    val b = brightness.coerceIn(0f, 1f)
+    if (b <= 0.025f) return
+    drawCircle(
+        color = tint.copy(alpha = 0.24f * b),
+        radius = radius * 2.15f,
+        center = center,
+    )
+    drawCircle(
+        color = tint.copy(alpha = b),
+        radius = radius * (0.72f + 0.34f * b),
+        center = center,
+    )
+    if (b > 0.65f) {
+        val coreAlpha = ((b - 0.65f) / 0.35f) * 0.85f
+        drawCircle(
+            color = Color.White.copy(alpha = coreAlpha),
+            radius = radius * 0.44f,
+            center = center,
+        )
+    }
+}
+
+/**
+ * Borderless Gravity Working animations with edge feathering / radial falloff (no hard rectangular dot frame).
+ */
+@Composable
+fun GravityWorkingGlyphVisual(
+    style: WorkingGlyphStyle,
+    speed: Float = 1f,
+    animate: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val safeSpeed = speed.coerceIn(0.4f, 2.2f)
+    val durationMs = (2_200f / safeSpeed).roundToInt().coerceIn(600, 6_500)
+    val phaseState = if (animate) {
+        rememberInfiniteTransition(label = "gravityWorking-${style.id}-$durationMs").animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(tween(durationMs, easing = LinearEasing), RepeatMode.Restart),
+            label = "workingPhase",
+        )
+    } else {
+        remember { mutableStateOf(0.9f) }
+    }
+
+    Canvas(modifier.clearAndSetSemantics {}) {
+        val phase = phaseState.value
+        when (style) {
+            WorkingGlyphStyle.FeatheredWave -> {
+                val cols = 11
+                val rows = 5
+                val stepX = size.width / (cols + 0.6f)
+                val stepY = size.height / (rows + 0.6f)
+                val ox = (size.width - (cols - 1) * stepX) / 2f
+                val oy = (size.height - (rows - 1) * stepY) / 2f
+                val r0 = minOf(stepX, stepY) * 0.33f
+                for (c in 0 until cols) {
+                    val u = c / (cols - 1f)
+                    val edgeFade = sin(u * PI).toFloat().coerceIn(0f, 1f).pow(0.75f)
+                    val crest = 2.0f + 1.25f * sin(u * PI.toFloat() * 1.65f - phase)
+                    val tint = gravitySpectrum(u)
+                    for (r in 0 until rows) {
+                        val d = r - crest
+                        val b = exp(-d * d * 1.08f) * edgeFade
+                        drawSoftLedDot(Offset(ox + c * stepX, oy + r * stepY), r0, tint, b)
+                    }
+                }
+            }
+
+            WorkingGlyphStyle.DotOrb -> {
+                val n = 7
+                val step = minOf(size.width, size.height) / (n + 0.8f)
+                val ox = (size.width - (n - 1) * step) / 2f
+                val oy = (size.height - (n - 1) * step) / 2f
+                val r0 = step * 0.33f
+                val center = (n - 1) / 2f
+                for (r in 0 until n) {
+                    for (c in 0 until n) {
+                        val dx = c - center
+                        val dy = r - center
+                        val radial = sqrt(dx * dx + dy * dy) / 3.15f
+                        if (radial > 1.05f) continue
+                        val falloff = (1f - radial * radial * 0.78f).coerceIn(0f, 1f)
+                        val angle = atan2(dy, dx)
+                        val swirl = 0.5f + 0.5f * sin(angle * 2f - phase * 1.2f + radial * 2.2f)
+                        val pulse = 0.55f + 0.45f * sin(phase - radial * 2.0f)
+                        val b = falloff * (0.28f + 0.72f * swirl * pulse)
+                        drawSoftLedDot(Offset(ox + c * step, oy + r * step), r0, gravitySpectrum(c / (n - 1f)), b)
+                    }
+                }
+            }
+
+            WorkingGlyphStyle.HorizonComet -> {
+                val cols = 9
+                val rows = 3
+                val stepX = size.width / (cols + 0.8f)
+                val stepY = size.height / (rows + 1.6f)
+                val ox = (size.width - (cols - 1) * stepX) / 2f
+                val oy = (size.height - (rows - 1) * stepY) / 2f
+                val r0 = minOf(stepX, stepY) * 0.29f
+                val cycle = (phase / (2f * PI.toFloat()))
+                val head = cycle * (cols + 3f) - 1.5f
+                for (c in 0 until cols) {
+                    val u = c / (cols - 1f)
+                    val edgeFade = sin(u * PI).toFloat().coerceIn(0f, 1f).pow(0.55f)
+                    val dist = abs(c - head)
+                    val comet = exp(-dist * dist * 0.38f)
+                    val tint = gravitySpectrum(u)
+                    for (r in 0 until rows) {
+                        val rowWeight = if (r == 1) 1.0f else 0.38f * comet
+                        val b = (0.14f + 0.86f * comet) * rowWeight * edgeFade
+                        drawSoftLedDot(Offset(ox + c * stepX, oy + r * stepY), r0, tint, b)
+                    }
+                }
+            }
+
+            WorkingGlyphStyle.OrganicDrift -> {
+                val cols = 9
+                val rows = 5
+                val step = minOf(size.width / (cols + 0.6f), size.height / (rows + 0.6f))
+                val ox = (size.width - (cols - 1) * step) / 2f
+                val oy = (size.height - (rows - 1) * step) / 2f
+                val r0 = step * 0.32f
+                for (r in 0 until rows) {
+                    for (c in 0 until cols) {
+                        val nx = (c - 4f) / 4.2f
+                        val ny = (r - 2f) / 2.2f
+                        val env = exp(-(nx * nx + ny * ny) * 1.05f)
+                        val w = 0.5f + 0.5f * sin(nx * 2.6f + phase + cos(ny * 2.1f - phase * 0.8f))
+                        val b = env * (0.20f + 0.80f * w)
+                        drawSoftLedDot(Offset(ox + c * step, oy + r * step), r0, gravitySpectrum(c / (cols - 1f)), b)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Gravity-themed Shell glyph (`A` LED disc, `B` Terminal `>_`, `C` Dot stream, `D` Dual chevron `>>`).
+ */
+@Composable
+fun GravityShellGlyphVisual(
+    style: ShellGlyphStyle,
+    speed: Float = 1f,
+    active: Boolean = true,
+    animate: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val safeSpeed = speed.coerceIn(0.4f, 2.2f)
+    val durationMs = (2_100f / safeSpeed).roundToInt().coerceIn(550, 6_000)
+    val phaseState = if (active && animate) {
+        rememberInfiniteTransition(label = "gravityShell-${style.id}-$durationMs").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(durationMs, easing = LinearEasing), RepeatMode.Restart),
+            label = "shellPhase",
+        )
+    } else {
+        remember { mutableStateOf(0f) }
+    }
+    val colors = OpenCodeTheme.colors
+
+    Canvas(modifier.clearAndSetSemantics {}) {
+        val progress = phaseState.value
+        val dimColor = colors.text.copy(alpha = if (active) 0.13f else 0.08f)
+
+        when (style) {
+            ShellGlyphStyle.LedDisc -> {
+                val n = 7
+                val pitch = minOf(size.width, size.height) * 0.125f
+                val ox = (size.width - (n - 1) * pitch) / 2f
+                val oy = (size.height - (n - 1) * pitch) / 2f
+                val r0 = pitch * 0.34f
+                val center = (n - 1) / 2f
+                val headCol = if (active) progress * n else 2f
+                for (r in 0 until n) {
+                    for (c in 0 until n) {
+                        val dx = c - center
+                        val dy = r - center
+                        if (dx * dx + dy * dy > 10.6f) continue
+                        val pos = Offset(ox + c * pitch, oy + r * pitch)
+                        drawCircle(color = dimColor, radius = r0 * 0.85f, center = pos)
+                        val dyAbs = abs(r - 3)
+                        if (dyAbs <= 2) {
+                            val expected = (((headCol - dyAbs) % n) + n) % n
+                            var dCol = abs(c - expected)
+                            dCol = minOf(dCol, n - dCol)
+                            val b = (1f - dCol * 1.15f).coerceIn(0f, 1f) * if (active) 0.96f else 0.78f
+                            drawSoftLedDot(pos, r0, gravitySpectrum(c / (n - 1f)), b)
+                        }
+                    }
+                }
+            }
+
+            ShellGlyphStyle.TerminalMatrix -> {
+                val cols = 7
+                val rows = 5
+                val pitch = minOf(size.width / (cols + 0.6f), size.height / (rows + 0.6f))
+                val ox = (size.width - (cols - 1) * pitch) / 2f
+                val oy = (size.height - (rows - 1) * pitch) / 2f
+                val r0 = pitch * 0.33f
+                val cursorPulse = if (active) 0.45f + 0.55f * (0.5f + 0.5f * sin(progress * 4f * PI.toFloat())) else 0.72f
+                val scanCol = progress * 9f
+                for (r in 0 until rows) {
+                    for (c in 0 until cols) {
+                        val pos = Offset(ox + c * pitch, oy + r * pitch)
+                        drawCircle(color = dimColor, radius = r0 * 0.85f, center = pos)
+                        val isChevron = (c == 0 && (r == 0 || r == 4)) || (c == 1 && (r == 1 || r == 3)) || (c == 2 && r == 2)
+                        val isCursor = r == 4 && (c == 4 || c == 5)
+                        var b = 0f
+                        var tint = gravitySpectrum(c / (cols - 1f))
+                        if (isChevron) {
+                            b = if (active) 0.96f else 0.78f
+                            tint = lerp(GravityWarm, GravityCream, c / 2f)
+                        }
+                        if (isCursor && cursorPulse > b) {
+                            b = cursorPulse
+                            tint = GravityCyan
+                        }
+                        if (active && animate && c >= 3 && r < 4) {
+                            val wave = (1f - abs(c - scanCol) * 0.95f).coerceIn(0f, 1f)
+                            val rowFade = if (r == 1 || r == 2) 0.82f else 0.42f
+                            val ripple = wave * rowFade
+                            if (ripple > b) {
+                                b = ripple
+                                tint = gravitySpectrum(c / (cols - 1f))
+                            }
+                        }
+                        drawSoftLedDot(pos, r0, tint, b)
+                    }
+                }
+            }
+
+            ShellGlyphStyle.DotStream -> {
+                val cols = 7
+                val rows = 5
+                val pitch = minOf(size.width / (cols + 0.6f), size.height / (rows + 0.6f))
+                val ox = (size.width - (cols - 1) * pitch) / 2f
+                val oy = (size.height - (rows - 1) * pitch) / 2f
+                val r0 = pitch * 0.34f
+                val amp = if (active) 0.85f else 0.32f
+                val p = progress * (2f * PI.toFloat())
+                for (r in 0 until rows) {
+                    val rowFromBottom = rows - 1 - r
+                    for (c in 0 until cols) {
+                        val pos = Offset(ox + c * pitch, oy + r * pitch)
+                        drawCircle(color = dimColor, radius = r0 * 0.85f, center = pos)
+                        val u = c / (cols - 1f)
+                        val barH = 1.0f + amp * 3.4f * (0.5f + 0.5f * sin(u * PI.toFloat() * 1.9f - p))
+                        val b = (barH - rowFromBottom).coerceIn(0f, 1f) * 0.96f
+                        drawSoftLedDot(pos, r0, gravitySpectrum(u), b)
+                    }
+                }
+            }
+
+            ShellGlyphStyle.DualChevron -> {
+                val cols = 9
+                val rows = 5
+                val pitch = minOf(size.width / (cols + 0.5f), size.height / (rows + 0.6f))
+                val ox = (size.width - (cols - 1) * pitch) / 2f
+                val oy = (size.height - (rows - 1) * pitch) / 2f
+                val r0 = pitch * 0.33f
+                val shift = if (active) progress * cols else 1f
+                for (r in 0 until rows) {
+                    val dy = abs(r - 2)
+                    for (c in 0 until cols) {
+                        val pos = Offset(ox + c * pitch, oy + r * pitch)
+                        drawCircle(color = dimColor, radius = r0 * 0.85f, center = pos)
+                        var b = 0f
+                        for (offset in intArrayOf(0, 3)) {
+                            val head = (((shift + offset - dy) % cols) + cols) % cols
+                            var d = c - head
+                            if (d > cols / 2f) d -= cols
+                            if (d < -cols / 2f) d += cols
+                            val v = if (d >= 0f) (1f - d * 1.35f).coerceIn(0f, 1f) else (1f + d * 0.7f).coerceIn(0f, 1f) * if (active) 0.48f else 0.12f
+                            if (v > b) b = v
+                        }
+                        drawSoftLedDot(pos, r0, gravitySpectrum(c / (cols - 1f)), b * if (active) 0.98f else 0.78f)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val DrawerPillShape = RoundedCornerShape(7.dp)
+
+private fun drawerTintFor(seed: String, initial: String): Color {
+    val hash = (seed.ifEmpty { initial }).hashCode().let { if (it == Int.MIN_VALUE) 0 else abs(it) }
+    val stops = floatArrayOf(0.08f, 0.35f, 0.68f, 0.92f)
+    return gravitySpectrum(stops[hash % stops.size])
+}
+
+/**
+ * Renders a project tile icon in one of the 5 Gravity Drawer styles (`D1`–`D5`).
+ */
+@Composable
+fun GravityDrawerIconVisual(
+    style: DrawerIconStyle,
+    initial: String,
+    seed: String,
+    muted: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val tint = remember(seed, initial) { drawerTintFor(seed, initial) }
+    val alpha = if (muted) 0.62f else 0.95f
+    val letter = remember(initial) { initial.trim().firstOrNull()?.uppercaseChar() ?: 'P' }
+
+    if (style == DrawerIconStyle.HairlineGlass) {
+        Box(
+            modifier = modifier
+                .clip(DrawerPillShape)
+                .background(tint.copy(alpha = if (muted) 0.06f else 0.13f))
+                .border(1.dp, tint.copy(alpha = if (muted) 0.24f else 0.52f), DrawerPillShape)
+                .clearAndSetSemantics {},
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = letter.toString(),
+                color = tint.copy(alpha = alpha),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        return
+    }
+
+    val colors = OpenCodeTheme.colors
+    Box(modifier.clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            when (style) {
+                DrawerIconStyle.DotMonogram -> {
+                    val bitmap = monoBitmap5x5(letter)
+                    val cols = 5
+                    val step = size.minDimension / 6.0f
+                    val ox = (size.width - (cols - 1) * step) / 2f
+                    val oy = (size.height - (cols - 1) * step) / 2f
+                    val dotR = step * 0.33f
+                    val dimColor = colors.text.copy(alpha = 0.08f)
+                    for (r in 0 until 5) {
+                        val rowMask = bitmap[r]
+                        for (c in 0 until 5) {
+                            val on = ((rowMask shr (4 - c)) and 1) == 1
+                            val pos = Offset(ox + c * step, oy + r * step)
+                            drawCircle(
+                                color = if (on) tint.copy(alpha = alpha) else dimColor,
+                                radius = if (on) dotR else dotR * 0.72f,
+                                center = pos,
+                            )
+                        }
+                    }
+                }
+
+                DrawerIconStyle.LuminousDot -> {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val r = size.minDimension * 0.20f
+                    if (!muted) {
+                        drawCircle(color = tint.copy(alpha = 0.24f), radius = r * 2.0f, center = center)
+                        drawCircle(color = tint.copy(alpha = alpha), radius = r, center = center)
+                        drawCircle(color = Color.White.copy(alpha = 0.80f), radius = r * 0.42f, center = center)
+                    } else {
+                        drawCircle(color = tint.copy(alpha = 0.14f), radius = r * 1.4f, center = center)
+                        drawCircle(color = tint.copy(alpha = 0.72f), radius = r * 0.78f, center = center)
+                    }
+                }
+
+                DrawerIconStyle.MicroDotRing -> {
+                    val count = 10
+                    val ringRadius = size.minDimension * 0.39f
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val dotR = size.minDimension * 0.044f
+                    val dotAlpha = if (muted) 0.34f else 0.85f
+                    for (i in 0 until count) {
+                        val angle = (-Math.PI / 2.0) + (2.0 * Math.PI * i / count)
+                        drawCircle(
+                            color = tint.copy(alpha = dotAlpha),
+                            radius = dotR,
+                            center = Offset(cx + (ringRadius * cos(angle)).toFloat(), cy + (ringRadius * sin(angle)).toFloat()),
+                        )
+                    }
+                }
+
+                DrawerIconStyle.DotIdenticon -> {
+                    val hash = (seed.ifEmpty { letter.toString() }).hashCode()
+                    val step = size.minDimension / 4.2f
+                    val ox = (size.width - 2f * step) / 2f
+                    val oy = (size.height - 2f * step) / 2f
+                    val r = step * 0.32f
+                    val dimColor = colors.text.copy(alpha = 0.10f)
+                    // 3x3 pattern with horizontal symmetry on outer columns so every project looks intentional
+                    for (row in 0 until 3) {
+                        val left = ((hash shr (row * 2)) and 1) == 1
+                        val mid = ((hash shr (row * 2 + 1)) and 1) == 1 || row == 1
+                        val bits = booleanArrayOf(left, mid, left)
+                        for (col in 0 until 3) {
+                            val on = bits[col]
+                            drawCircle(
+                                color = if (on) tint.copy(alpha = alpha) else dimColor,
+                                radius = if (on) r else r * 0.70f,
+                                center = Offset(ox + col * step, oy + row * step),
+                            )
+                        }
+                    }
+                }
+
+                DrawerIconStyle.HairlineGlass -> Unit
+            }
+        }
+        if (style == DrawerIconStyle.MicroDotRing) {
+            Text(
+                text = letter.toString(),
+                color = colors.text.copy(alpha = alpha),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+private fun monoBitmap5x5(ch: Char): IntArray = when (ch) {
+    'A', 'А' -> intArrayOf(0b01110, 0b10001, 0b11111, 0b10001, 0b10001)
+    'B', 'В' -> intArrayOf(0b11110, 0b10001, 0b11110, 0b10001, 0b11110)
+    'C', 'С' -> intArrayOf(0b01111, 0b10000, 0b10000, 0b10000, 0b01111)
+    'D' -> intArrayOf(0b11110, 0b10001, 0b10001, 0b10001, 0b11110)
+    'E', 'Е' -> intArrayOf(0b11111, 0b10000, 0b11110, 0b10000, 0b11111)
+    'F' -> intArrayOf(0b11111, 0b10000, 0b11110, 0b10000, 0b10000)
+    'G' -> intArrayOf(0b01111, 0b10000, 0b10111, 0b10001, 0b01110)
+    'H', 'Н' -> intArrayOf(0b10001, 0b10001, 0b11111, 0b10001, 0b10001)
+    'I' -> intArrayOf(0b01110, 0b00100, 0b00100, 0b00100, 0b01110)
+    'J' -> intArrayOf(0b00111, 0b00010, 0b00010, 0b10010, 0b01100)
+    'K', 'К' -> intArrayOf(0b10001, 0b10010, 0b11100, 0b10010, 0b10001)
+    'L' -> intArrayOf(0b10000, 0b10000, 0b10000, 0b10000, 0b11111)
+    'M', 'М' -> intArrayOf(0b10001, 0b11011, 0b10101, 0b10001, 0b10001)
+    'N' -> intArrayOf(0b10001, 0b11001, 0b10101, 0b10011, 0b10001)
+    'O', 'О', '0' -> intArrayOf(0b01110, 0b10001, 0b10001, 0b10001, 0b01110)
+    'P', 'Р' -> intArrayOf(0b11110, 0b10001, 0b11110, 0b10000, 0b10000)
+    'Q' -> intArrayOf(0b01110, 0b10001, 0b10101, 0b10010, 0b01101)
+    'R' -> intArrayOf(0b11110, 0b10001, 0b11110, 0b10010, 0b10001)
+    'S' -> intArrayOf(0b01111, 0b10000, 0b01110, 0b00001, 0b11110)
+    'T', 'Т' -> intArrayOf(0b11111, 0b00100, 0b00100, 0b00100, 0b00100)
+    'U' -> intArrayOf(0b10001, 0b10001, 0b10001, 0b10001, 0b01110)
+    'V' -> intArrayOf(0b10001, 0b10001, 0b10001, 0b01010, 0b00100)
+    'W' -> intArrayOf(0b10001, 0b10001, 0b10101, 0b11011, 0b10001)
+    'X', 'Х' -> intArrayOf(0b10001, 0b01010, 0b00100, 0b01010, 0b10001)
+    'Y' -> intArrayOf(0b10001, 0b01010, 0b00100, 0b00100, 0b00100)
+    'Z' -> intArrayOf(0b11111, 0b00010, 0b00100, 0b01000, 0b11111)
+    'П' -> intArrayOf(0b11111, 0b10001, 0b10001, 0b10001, 0b10001)
+    'Д' -> intArrayOf(0b01110, 0b01010, 0b01010, 0b11111, 0b10001)
+    'И' -> intArrayOf(0b10001, 0b10011, 0b10101, 0b11001, 0b10001)
+    'Г' -> intArrayOf(0b11111, 0b10000, 0b10000, 0b10000, 0b10000)
+    'Л' -> intArrayOf(0b01111, 0b01001, 0b01001, 0b10001, 0b10001)
+    'Я' -> intArrayOf(0b01111, 0b10001, 0b01111, 0b01001, 0b10001)
+    '1' -> intArrayOf(0b00100, 0b01100, 0b00100, 0b00100, 0b01110)
+    '2' -> intArrayOf(0b11110, 0b00001, 0b01110, 0b10000, 0b11111)
+    '3' -> intArrayOf(0b11110, 0b00001, 0b01110, 0b00001, 0b11110)
+    '4' -> intArrayOf(0b10010, 0b10010, 0b11111, 0b00010, 0b00010)
+    '5' -> intArrayOf(0b11111, 0b10000, 0b11110, 0b00001, 0b11110)
+    '6' -> intArrayOf(0b01111, 0b10000, 0b11110, 0b10001, 0b01110)
+    '7' -> intArrayOf(0b11111, 0b00010, 0b00100, 0b01000, 0b01000)
+    '8' -> intArrayOf(0b01110, 0b10001, 0b01110, 0b10001, 0b01110)
+    '9' -> intArrayOf(0b01110, 0b10001, 0b01111, 0b00001, 0b11110)
+    else -> intArrayOf(0b01110, 0b10001, 0b10101, 0b10001, 0b01110)
+}

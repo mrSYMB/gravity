@@ -492,7 +492,7 @@ private data class BackgroundWorkModel(
         fun from(state: State) = BackgroundWorkModel(
             sessionID = state.session?.id,
             agents = state.activeSubagents,
-            shells = state.backgroundShells,
+            shells = state.capsuleShells,
             scripts = state.backgroundScripts,
             stoppingIDs = state.stoppingIDs,
             waitingSessionIDs = state.waitingSessionIDs,

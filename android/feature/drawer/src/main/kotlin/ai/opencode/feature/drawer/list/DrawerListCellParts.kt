@@ -3,6 +3,10 @@ package ai.opencode.feature.drawer.list
 import ai.opencode.core.dependencies.dependency
 import ai.opencode.core.motion.AmbientClock
 import ai.opencode.core.motion.MotionRole
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
+import ai.opencode.core.ui.DrawerIconStyle
+import ai.opencode.core.ui.GravityDrawerIconVisual
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.feature.drawer.catchup.rememberTouchExplorationEnabled
@@ -224,6 +228,8 @@ fun DrawerListProjectTile(
 ) {
     val dark = OpenCodeTheme.colors.isDark
     val palette = remember(project.icon?.color, dark) { ProjectAvatarPalette.resolve(project.icon?.color, dark) }
+    val drawerStyleId by remember { shared(SharedKeys.drawerIconStyle).flow }.collectAsState()
+    val drawerStyle = remember(drawerStyleId) { DrawerIconStyle.fromId(drawerStyleId) }
     val k = side / 20.dp
     val radius = DrawerTunables.projectIconCornerRadius * k
     val shape = RoundedCornerShape(radius)
@@ -232,9 +238,7 @@ fun DrawerListProjectTile(
     Box(
         modifier
             .size(side)
-            .graphicsLayer { alpha = if (muted) 0.65f else 1f }
-            .projectTileShadow(radius, k, depth)
-            .clip(shape)
+            .then(if (icon != null) Modifier.graphicsLayer { alpha = if (muted) 0.65f else 1f }.projectTileShadow(radius, k, depth).clip(shape) else Modifier)
             .clearAndSetSemantics {},
     ) {
         Crossfade(
@@ -261,13 +265,16 @@ fun DrawerListProjectTile(
                     ProjectTileLighting(radius, DrawerTunables.projectIconHighlight * 0.6f, if (increasedContrast) 0f else DrawerTunables.projectIconEdgeOpacity)
                 }
             } else {
-                Box(Modifier.fillMaxSize().background(palette.background), contentAlignment = Alignment.Center) {
-                    TileInitial(project.initial, palette.foreground, side)
-                    ProjectTileLighting(radius, DrawerTunables.projectIconHighlight, if (increasedContrast) 0f else DrawerTunables.projectIconEdgeOpacity)
-                }
+                GravityDrawerIconVisual(
+                    style = drawerStyle,
+                    initial = project.initial,
+                    seed = project.id,
+                    muted = muted,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
-        if (increasedContrast) Canvas(Modifier.matchParentSize()) {
+        if (increasedContrast && icon != null) Canvas(Modifier.matchParentSize()) {
             val width = 1.dp.toPx()
             val r = max(radius.toPx() - width / 2, 0f)
             drawRoundRect(

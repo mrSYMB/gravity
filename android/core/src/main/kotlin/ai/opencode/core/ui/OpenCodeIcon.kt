@@ -34,6 +34,11 @@ fun OpenCodeIcon(
     size: Dp = OpenCodeIconSize.medium,
     tint: Color = LocalContentColor.current,
 ) {
+    val dotBitmap = GravityDotIcons.bitmapFor(symbol.sfName)
+    if (dotBitmap != null) {
+        GravityDotIconCanvas(dotBitmap, contentDescription, size, tint, modifier)
+        return
+    }
     Icon(
         painter = painterResource(symbol.drawable),
         contentDescription = contentDescription,
@@ -51,6 +56,11 @@ fun OpenCodeIcon(
     size: Dp = OpenCodeIconSize.medium,
     tint: Color = LocalContentColor.current,
 ) {
+    val dotBitmap = GravityDotIcons.bitmapFor(sfName)
+    if (dotBitmap != null) {
+        GravityDotIconCanvas(dotBitmap, contentDescription, size, tint, modifier)
+        return
+    }
     Icon(
         painter = painterResource(sfSymbol(sfName)),
         contentDescription = contentDescription,

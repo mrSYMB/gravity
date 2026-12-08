@@ -219,6 +219,11 @@ object TestIsolationGuard {
         sharedProbe("Shared.raiseToTalk", SharedKeys.raiseToTalk, "false"),
         sharedProbe("Shared.defaultAgentID", SharedKeys.defaultAgentID, ""),
         sharedProbe("Shared.quotaGaugeStyle", SharedKeys.quotaGaugeStyle, "dots24"),
+        sharedProbe("Shared.workingGlyphStyle", SharedKeys.workingGlyphStyle, "w1"),
+        sharedProbe("Shared.shellGlyphStyle", SharedKeys.shellGlyphStyle, "b"),
+        sharedProbe("Shared.drawerIconStyle", SharedKeys.drawerIconStyle, "d1"),
+        sharedProbe("Shared.workingWaveSpeed", SharedKeys.workingWaveSpeed, "1.0"),
+        sharedProbe("Shared.shellWaveSpeed", SharedKeys.shellWaveSpeed, "1.0"),
     )
 }
 

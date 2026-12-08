@@ -10,13 +10,20 @@ import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.ui.AppTheme
 import ai.opencode.core.ui.AppearanceColorScheme
+import ai.opencode.core.ui.DrawerIconStyle
+import ai.opencode.core.ui.GravityDrawerIconVisual
+import ai.opencode.core.ui.GravityShellGlyphVisual
+import ai.opencode.core.ui.GravityWorkingGlyphVisual
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeRadius
+import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.QuotaGaugeStyle
 import ai.opencode.core.ui.QuotaGaugeVisual
+import ai.opencode.core.ui.ShellGlyphStyle
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.core.ui.ThemeDefinition
+import ai.opencode.core.ui.WorkingGlyphStyle
 import ai.opencode.core.ui.rememberThemeDefinition
 import ai.opencode.core.ui.ThemeSharedKeys
 import androidx.compose.animation.Crossfade
@@ -43,7 +50,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,6 +75,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import ai.opencode.core.ui.OpenCodeFonts
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -81,8 +92,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Settings → Appearance: System / Light / Dark mode override and a `Theme` row with a three-dot
@@ -96,6 +109,14 @@ fun AppearanceSettingsView(store: SettingsStore) {
     val scheme by remember { shared(ThemeSharedKeys.appearanceColorScheme).flow }.collectAsState()
     val quotaStyleId by remember { shared(SharedKeys.quotaGaugeStyle).flow }.collectAsState()
     val selectedQuotaStyle = remember(quotaStyleId) { QuotaGaugeStyle.fromId(quotaStyleId) }
+    val workingStyleId by remember { shared(SharedKeys.workingGlyphStyle).flow }.collectAsState()
+    val selectedWorkingStyle = remember(workingStyleId) { WorkingGlyphStyle.fromId(workingStyleId) }
+    val workingSpeed by remember { shared(SharedKeys.workingWaveSpeed).flow }.collectAsState()
+    val shellStyleId by remember { shared(SharedKeys.shellGlyphStyle).flow }.collectAsState()
+    val selectedShellStyle = remember(shellStyleId) { ShellGlyphStyle.fromId(shellStyleId) }
+    val shellSpeed by remember { shared(SharedKeys.shellWaveSpeed).flow }.collectAsState()
+    val drawerStyleId by remember { shared(SharedKeys.drawerIconStyle).flow }.collectAsState()
+    val selectedDrawerStyle = remember(drawerStyleId) { DrawerIconStyle.fromId(drawerStyleId) }
     val isDark = scheme.resolveIsDark(isSystemInDarkTheme())
     val send = { action: HomeSettingsFeature.Action -> store.send(SettingsFeature.Action.Settings(action)) }
     // Back from the Theme picker puts TalkBack back on the Theme row.
@@ -187,6 +208,145 @@ fun AppearanceSettingsView(store: SettingsStore) {
                 }
             }
         }
+        settingsSection(key = "working-style", header = "Working Animation") {
+            val styles = WorkingGlyphStyle.entries
+            styles.forEachIndexed { index, option ->
+                if (index > 0) SettingsDivider(inset = true)
+                SettingsRowFrame(
+                    onClick = { send(HomeSettingsFeature.Action.WorkingGlyphStyleChanged(option.id)) },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(Modifier.width(54.dp), contentAlignment = Alignment.CenterStart) {
+                            GravityWorkingGlyphVisual(
+                                style = option,
+                                speed = workingSpeed,
+                                animate = true,
+                                modifier = Modifier.size(width = 32.dp, height = 22.dp),
+                            )
+                        }
+                        Text(option.label, style = SettingsText.title, color = OpenCodeTheme.colors.text, modifier = Modifier.weight(1f))
+                        if (option == selectedWorkingStyle) {
+                            OpenCodeIcon(SFSymbol.Checkmark, contentDescription = null, size = 18.dp, tint = OpenCodeTheme.colors.selection)
+                        }
+                    }
+                }
+            }
+            SettingsDivider(inset = true)
+            SpeedSliderRow(
+                label = "Speed",
+                value = workingSpeed,
+                onValueChange = { send(HomeSettingsFeature.Action.WorkingWaveSpeedChanged(it)) },
+            )
+        }
+        settingsSection(key = "shell-style", header = "Shell Capsule Glyph") {
+            val styles = ShellGlyphStyle.entries
+            styles.forEachIndexed { index, option ->
+                if (index > 0) SettingsDivider(inset = true)
+                SettingsRowFrame(
+                    onClick = { send(HomeSettingsFeature.Action.ShellGlyphStyleChanged(option.id)) },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(Modifier.width(54.dp), contentAlignment = Alignment.CenterStart) {
+                            GravityShellGlyphVisual(
+                                style = option,
+                                speed = shellSpeed,
+                                active = true,
+                                animate = true,
+                                modifier = Modifier.size(width = if (option == ShellGlyphStyle.LedDisc) 20.dp else 26.dp, height = 18.dp),
+                            )
+                        }
+                        Text(option.label, style = SettingsText.title, color = OpenCodeTheme.colors.text, modifier = Modifier.weight(1f))
+                        if (option == selectedShellStyle) {
+                            OpenCodeIcon(SFSymbol.Checkmark, contentDescription = null, size = 18.dp, tint = OpenCodeTheme.colors.selection)
+                        }
+                    }
+                }
+            }
+            SettingsDivider(inset = true)
+            SpeedSliderRow(
+                label = "Speed",
+                value = shellSpeed,
+                onValueChange = { send(HomeSettingsFeature.Action.ShellWaveSpeedChanged(it)) },
+            )
+        }
+        settingsSection(key = "drawer-icon-style", header = "Drawer Icons") {
+            val styles = DrawerIconStyle.entries
+            styles.forEachIndexed { index, option ->
+                if (index > 0) SettingsDivider(inset = true)
+                SettingsRowFrame(
+                    onClick = { send(HomeSettingsFeature.Action.DrawerIconStyleChanged(option.id)) },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(Modifier.width(40.dp), contentAlignment = Alignment.CenterStart) {
+                            GravityDrawerIconVisual(
+                                style = option,
+                                initial = "L",
+                                seed = "preview",
+                                muted = false,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        Text(option.label, style = SettingsText.title, color = OpenCodeTheme.colors.text, modifier = Modifier.weight(1f))
+                        if (option == selectedDrawerStyle) {
+                            OpenCodeIcon(SFSymbol.Checkmark, contentDescription = null, size = 18.dp, tint = OpenCodeTheme.colors.selection)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeedSliderRow(
+    label: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+) {
+    val colors = OpenCodeTheme.colors
+    val badgeText = remember(value) { String.format(Locale.US, "%.1fx", value) }
+    SettingsRowFrame {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(label, style = SettingsText.title, color = colors.text)
+            Slider(
+                value = value.coerceIn(0.4f, 2.2f),
+                onValueChange = { raw ->
+                    val snapped = ((raw * 10f).roundToInt() / 10f).coerceIn(0.4f, 2.2f)
+                    onValueChange(snapped)
+                },
+                valueRange = 0.4f..2.2f,
+                colors = SliderDefaults.colors(
+                    thumbColor = colors.selection,
+                    activeTrackColor = colors.selection,
+                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                ),
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = badgeText,
+                style = OpenCodeTextStyles.footnote.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = colors.secondaryText,
+            )
+        }
     }
 }
 
@@ -202,6 +362,14 @@ fun ThemesSettingsView(store: SettingsStore) {
     val scheme by remember { shared(ThemeSharedKeys.appearanceColorScheme).flow }.collectAsState()
     val quotaStyleId by remember { shared(SharedKeys.quotaGaugeStyle).flow }.collectAsState()
     val selectedQuotaStyle = remember(quotaStyleId) { QuotaGaugeStyle.fromId(quotaStyleId) }
+    val workingStyleId by remember { shared(SharedKeys.workingGlyphStyle).flow }.collectAsState()
+    val selectedWorkingStyle = remember(workingStyleId) { WorkingGlyphStyle.fromId(workingStyleId) }
+    val workingSpeed by remember { shared(SharedKeys.workingWaveSpeed).flow }.collectAsState()
+    val shellStyleId by remember { shared(SharedKeys.shellGlyphStyle).flow }.collectAsState()
+    val selectedShellStyle = remember(shellStyleId) { ShellGlyphStyle.fromId(shellStyleId) }
+    val shellSpeed by remember { shared(SharedKeys.shellWaveSpeed).flow }.collectAsState()
+    val drawerStyleId by remember { shared(SharedKeys.drawerIconStyle).flow }.collectAsState()
+    val selectedDrawerStyle = remember(drawerStyleId) { DrawerIconStyle.fromId(drawerStyleId) }
     val isDark = scheme.resolveIsDark(isSystemInDarkTheme())
     val reduceMotion = rememberReduceMotion()
     val colors = OpenCodeTheme.colors

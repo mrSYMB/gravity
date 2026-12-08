@@ -56,6 +56,21 @@ object SharedKeys {
     /** Settings › Appearance: style of the header 5h/7d quota gauges (`dots24`, `dots18`, `ticks24`, `pill`, `classic`). */
     val quotaGaugeStyle = SharedKey.appStorage("quota-gauge-style", "dots24")
 
+    /** Settings › Appearance: style of the Working transcript indicator (`w1`, `w2`, `w3`, `w4`). */
+    val workingGlyphStyle = SharedKey.appStorage("working-glyph-style", "w1")
+
+    /** Settings › Appearance: style of the floating Shell capsule glyph (`a`, `b`, `c`, `d`). */
+    val shellGlyphStyle = SharedKey.appStorage("shell-glyph-style", "b")
+
+    /** Settings › Appearance: style of Drawer project icons (`d1`, `d2`, `d3`, `d4`, `d5`). */
+    val drawerIconStyle = SharedKey.appStorage("drawer-icon-style", "d1")
+
+    /** Settings › Appearance: speed multiplier (`0.4f..2.2f`) for the Working dot animation. */
+    val workingWaveSpeed = SharedKey.appStorage("working-wave-speed", 1.0f)
+
+    /** Settings › Appearance: speed multiplier (`0.4f..2.2f`) for the Shell dot animation. */
+    val shellWaveSpeed = SharedKey.appStorage("shell-wave-speed", 1.0f)
+
     /** Whether the one-time migration moving saved voice engines to GPT-Live has run on this install. */
     val voiceEngineMigratedToGPTLive = SharedKey.appStorage("voice-engine-migrated-to-gpt-live", false)
 

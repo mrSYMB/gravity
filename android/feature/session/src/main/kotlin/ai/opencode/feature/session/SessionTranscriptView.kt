@@ -11,12 +11,16 @@ import ai.opencode.core.motion.MotionRollDirection
 import ai.opencode.core.motion.MotionTransition
 import ai.opencode.core.motion.rememberReduceMotion
 import ai.opencode.core.motion.transitionBlurEffect
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
 import ai.opencode.core.store.StoreOf
 import ai.opencode.core.store.observe
+import ai.opencode.core.ui.GravityWorkingGlyphVisual
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.ProviderIcon
 import ai.opencode.core.ui.SFSymbol
+import ai.opencode.core.ui.WorkingGlyphStyle
 import ai.opencode.core.ui.appFormattingLocale
 import ai.opencode.core.ui.inContainer
 import ai.opencode.feature.composer.PastedTextViewer
@@ -71,7 +75,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -114,7 +117,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -128,9 +130,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import kotlin.math.PI
-import kotlin.math.exp
-import kotlin.math.sin
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -884,81 +883,20 @@ fun WorkingIndicator(activity: WorkingActivity, modifier: Modifier = Modifier) {
         text = activity.title(now)
         textStyle = style.copy(fontFeatureSettings = "tnum")
     }
+    val workingStyleId by remember { shared(SharedKeys.workingGlyphStyle).flow }.collectAsState()
+    val workingSpeed by remember { shared(SharedKeys.workingWaveSpeed).flow }.collectAsState()
+    val workingStyle = remember(workingStyleId) { WorkingGlyphStyle.fromId(workingStyleId) }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        GravityWorkingWave(Modifier.size(width = 30.dp, height = 22.dp), animate = !reduceMotion)
+        GravityWorkingGlyphVisual(
+            style = workingStyle,
+            speed = workingSpeed,
+            animate = !reduceMotion,
+            modifier = Modifier.size(width = 32.dp, height = 22.dp),
+        )
         if (reduceMotion) {
             Text(text, style = textStyle, color = OpenCodeTheme.colors.secondaryText)
         } else {
             ShimmeringWorkingText(text, textStyle)
-        }
-    }
-}
-
-private val GravityWaveWarm = Color(0xFFFFC68A)
-private val GravityWaveCream = Color(0xFFF5F0E8)
-private val GravityWaveCyan = Color(0xFF7DD6F5)
-private val GravityWaveCool = Color(0xFF60B2E0)
-
-private fun gravityWaveSpectrum(u: Float): Color = when {
-    u < 0.38f -> lerp(GravityWaveWarm, GravityWaveCream, u / 0.38f)
-    u < 0.72f -> lerp(GravityWaveCream, GravityWaveCyan, (u - 0.38f) / 0.34f)
-    else -> lerp(GravityWaveCyan, GravityWaveCool, (u - 0.72f) / 0.28f)
-}
-
-/** Volumetric 9x5 Gravity dot-matrix wave with soft phosphor halo and white-hot crest. */
-@Composable
-private fun GravityWorkingWave(modifier: Modifier = Modifier, animate: Boolean) {
-    val baseDimColor = OpenCodeTheme.colors.text.copy(alpha = 0.10f)
-    val phaseState = if (animate) {
-        rememberInfiniteTransition(label = "gravityWorkingWave").animateFloat(
-            initialValue = 0f,
-            targetValue = (2.0 * PI).toFloat(),
-            animationSpec = infiniteRepeatable(tween(2_000, easing = LinearEasing), RepeatMode.Restart),
-            label = "gravityWorkingPhase",
-        )
-    } else {
-        remember { mutableStateOf(0.8f) }
-    }
-    Canvas(modifier) {
-        val cols = 9
-        val rows = 5
-        val stepX = size.width / (cols + 0.6f)
-        val stepY = size.height / (rows + 0.6f)
-        val originX = (size.width - (cols - 1) * stepX) / 2f
-        val originY = (size.height - (rows - 1) * stepY) / 2f
-        val baseRadius = minOf(stepX, stepY) * 0.31f
-        val phase = phaseState.value
-
-        for (c in 0 until cols) {
-            val u = c / (cols - 1f)
-            val tint = gravityWaveSpectrum(u)
-            val crestRow = 2.0f + 1.32f * sin(u * PI.toFloat() * 1.55f - phase)
-            for (r in 0 until rows) {
-                val dist = r - crestRow
-                val intensity = exp(-dist * dist * 1.15f)
-                val center = Offset(originX + c * stepX, originY + r * stepY)
-                drawCircle(color = baseDimColor, radius = baseRadius * 0.85f, center = center)
-                if (intensity > 0.04f) {
-                    drawCircle(
-                        color = tint.copy(alpha = 0.24f * intensity),
-                        radius = baseRadius * 2.05f,
-                        center = center,
-                    )
-                    drawCircle(
-                        color = tint.copy(alpha = (0.18f + 0.82f * intensity).coerceIn(0f, 1f)),
-                        radius = baseRadius * (0.86f + 0.24f * intensity),
-                        center = center,
-                    )
-                    if (intensity > 0.62f) {
-                        val coreAlpha = ((intensity - 0.62f) / 0.38f) * 0.85f
-                        drawCircle(
-                            color = Color.White.copy(alpha = coreAlpha),
-                            radius = baseRadius * 0.45f,
-                            center = center,
-                        )
-                    }
-                }
-            }
         }
     }
 }

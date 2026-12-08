@@ -2,26 +2,23 @@ package ai.opencode.feature.session
 
 import ai.opencode.core.dependencies.dependency
 import ai.opencode.core.motion.rememberReduceMotion
-import ai.opencode.core.ui.OpenCodeTheme
-import ai.opencode.feature.session.agentactivity.GyroCell
-import ai.opencode.feature.session.agentactivity.GyroField
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
+import ai.opencode.core.ui.GravityShellGlyphVisual
+import ai.opencode.core.ui.ShellGlyphStyle
 import ai.opencode.feature.session.agentactivity.ShellGlyphModels
-import ai.opencode.feature.session.agentactivity.drawAgentActivityOrb
 import ai.opencode.server.OpenCodeClient
 import ai.opencode.server.OpenCodeClientError
 import ai.opencode.server.retry.RetryPolicy
 import ai.opencode.server.retry.withRetryPolicy
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
@@ -71,32 +68,25 @@ fun ShellGlyph(
     val still = rememberReduceMotion() || rememberTouchExplorationEnabled()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val active = !isPaused && lifecycle.isAtLeast(Lifecycle.State.RESUMED) && !still
-    val dark = OpenCodeTheme.colors.isDark
+    val styleId by remember { shared(SharedKeys.shellGlyphStyle).flow }.collectAsState()
+    val speed by remember { shared(SharedKeys.shellWaveSpeed).flow }.collectAsState()
+    val style = remember(styleId) { ShellGlyphStyle.fromId(styleId) }
     val currentIDs by rememberUpdatedState(shellIDs)
-    var tick by remember { mutableLongStateOf(0L) }
-    val field = remember(model) { arrayOfNulls<GyroField>(1) }
 
     LaunchedEffect(model, active, still) {
-        fun draw(now: Double) {
-            field[0] = model.advance(now, currentIDs, still)
-            tick += 1
-        }
         if (!active) {
-            // Held (or Reduce Motion's still prompt): redrawn only when the shells change.
-            snapshotFlow { currentIDs }.collect { draw(AgentActivityClock.now()) }
+            snapshotFlow { currentIDs }.collect { model.advance(AgentActivityClock.now(), currentIDs, still) }
             return@LaunchedEffect
         }
-        var lastDrawn = Double.NEGATIVE_INFINITY
-        while (true) {
-            withFrameNanos { }
+        while (isActive) {
             val now = AgentActivityClock.now()
-            if (now - lastDrawn < GLYPH_FRAME_INTERVAL - 0.002) continue
-            lastDrawn = now
             val seen = model.meter.growth.value
-            draw(now)
+            model.advance(now, currentIDs, still)
             if (model.isResting(now, currentIDs)) {
                 val ids = currentIDs
                 merge(model.meter.growth.filter { it != seen }, snapshotFlow { currentIDs }.filter { it != ids }).first()
+            } else {
+                delay(120)
             }
         }
     }
@@ -123,8 +113,12 @@ fun ShellGlyph(
         }
     }
 
-    Canvas(modifier.size(size).clearAndSetSemantics { }) {
-        tick
-        drawAgentActivityOrb(field[0], cells = GyroCell.seven, dark = dark)
-    }
+    val width = if (style == ShellGlyphStyle.LedDisc) size else size * 1.35f
+    GravityShellGlyphVisual(
+        style = style,
+        speed = speed,
+        active = shellIDs.isNotEmpty(),
+        animate = !still && !isPaused && lifecycle.isAtLeast(Lifecycle.State.RESUMED),
+        modifier = modifier.size(width = width, height = size).clearAndSetSemantics { },
+    )
 }

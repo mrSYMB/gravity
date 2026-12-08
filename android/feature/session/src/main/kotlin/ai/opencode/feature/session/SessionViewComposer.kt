@@ -486,7 +486,7 @@ internal data class ComposerSnapshot(
                 modelShortName = state.currentModelShortName,
                 chipLevelLabel = chipLevelLabel(state),
                 backgroundAgents = state.activeSubagents.size,
-                backgroundShells = state.backgroundShells.size,
+                backgroundShells = state.capsuleShells.size,
                 backgroundScripts = state.backgroundScripts.size,
                 queuedMessages = state.queuedInputRows.filter { it.waitsInQueuedPill },
                 settledRequestLoadError = state.settledRequestLoadError,

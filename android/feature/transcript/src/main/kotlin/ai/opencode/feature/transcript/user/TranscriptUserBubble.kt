@@ -9,6 +9,10 @@ import ai.opencode.core.haptics.Haptic
 import ai.opencode.core.haptics.HapticsClient
 import ai.opencode.core.motion.Motion
 import ai.opencode.core.motion.rememberReduceMotion
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
+import ai.opencode.core.ui.ChatBubbleStyle
+import ai.opencode.core.ui.GravityLedPalette
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
@@ -32,6 +36,7 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.boundsInWindow
@@ -72,7 +77,10 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -93,6 +101,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -424,25 +433,32 @@ private fun UserBubbleFoldView(
 @Composable
 private fun UserBubbleText(text: String, maxLines: Int, modifier: Modifier) {
     val colors = OpenCodeTheme.colors
+    val chatBubbleStyleId by remember { shared(SharedKeys.chatBubbleStyle).flow }.collectAsState()
+    val bubbleStyle = remember(chatBubbleStyleId) { ChatBubbleStyle.fromId(chatBubbleStyleId) }
+    val textStyle = if (bubbleStyle == ChatBubbleStyle.TerminalMono) {
+        UserBubbleTextStyle.copy(fontFamily = FontFamily.Monospace, fontSize = 14.5.sp, lineHeight = 23.sp)
+    } else {
+        UserBubbleTextStyle
+    }
     val marked = remember(text) { SessionLink.marked(text) }
     // Android lays out every line past maxLines unless it ellipsizes; the ellipsis sits under the fold.
     val overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis
     if (marked == null) {
-        Text(text, style = UserBubbleTextStyle, color = colors.text, overflow = overflow, maxLines = maxLines, modifier = modifier)
+        Text(text, style = textStyle, color = colors.text, overflow = overflow, maxLines = maxLines, modifier = modifier)
         return
     }
     val style = currentMarkdownStyle()
     val density = LocalDensity.current
     val targets = LocalSessionLinks.current.targets
     val listener = rememberLinkListener()
-    val presented = remember(marked, targets, colors, density) {
+    val presented = remember(marked, targets, colors, density, textStyle) {
         MarkdownPresentation.present(
             marked,
-            PresentationOptions(foreground = colors.text, textSize = UserBubbleTextStyle.fontSize, tonesBody = false),
+            PresentationOptions(foreground = colors.text, textSize = textStyle.fontSize, tonesBody = false),
             style, targets, density, listener, siteIcon = null,
         )
     }
-    ArrivingText(presented, emptyList(), UserBubbleTextStyle, colors.text, modifier, overflow = overflow, maxLines = maxLines)
+    ArrivingText(presented, emptyList(), textStyle, colors.text, modifier, overflow = overflow, maxLines = maxLines)
     ReportsSessionLinks(presented.sessionIDs)
 }
 
@@ -634,21 +650,58 @@ internal fun Modifier.voiceMessageBackground(
     val fillAlpha by animateFloatAsState(if (isPending) 0.55f else 1f, PromotionMotion.animation(reduceMotion, LocalPromotionMorph.current), label = "fill")
     val shape = RoundedCornerShape(topStart = full, topEnd = topEnd, bottomEnd = bottomEnd, bottomStart = full)
     val increased = colors.highContrast
+    val chatBubbleStyleId by remember { shared(SharedKeys.chatBubbleStyle).flow }.collectAsState()
+    val chatBubbleStyle = remember(chatBubbleStyleId) { ChatBubbleStyle.fromId(chatBubbleStyleId) }
+    val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
+    val ledPalette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
+    val ledAccent = remember(ledPalette, colors.isDark) { ledPalette.accent(colors.isDark) }
     return drawBehind {
         val outline = shape.createOutline(size, layoutDirection, this)
         val resting = reveal == AgentMessageReveal.Frame.rest
         val body = reveal.body.toFloat()
         when (style) {
-            VoiceMessageStyle.Standard -> if (resting) {
-                drawOutline(outline, colors.userBubble.copy(alpha = colors.userBubble.alpha * fillAlpha))
-            } else {
-                // One layer, so the body's fade-in doesn't let the fill show through the light.
-                drawIntoCanvas { canvas ->
-                    canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint().apply { alpha = body })
-                    drawOutline(outline, colors.userBubble.copy(alpha = colors.userBubble.alpha * fillAlpha))
-                    // Clipped to the bubble's shape, as iOS clips the light (`clipShape`).
-                    clipPath(Path().apply { addOutline(outline) }) { with(glow.value) { draw(reveal.light, corners, colors.isDark) } }
-                    canvas.restore()
+            VoiceMessageStyle.Standard -> {
+                val fillColor = when (chatBubbleStyle) {
+                    ChatBubbleStyle.Classic -> colors.userBubble.copy(alpha = colors.userBubble.alpha * fillAlpha)
+                    ChatBubbleStyle.OledHairline -> colors.userBubble.copy(alpha = 0.25f * fillAlpha)
+                    ChatBubbleStyle.TerminalMono -> colors.userBubble.copy(alpha = 0.72f * fillAlpha)
+                }
+                if (resting) {
+                    drawOutline(outline, fillColor)
+                } else {
+                    // One layer, so the body's fade-in doesn't let the fill show through the light.
+                    drawIntoCanvas { canvas ->
+                        canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint().apply { alpha = body })
+                        drawOutline(outline, fillColor)
+                        // Clipped to the bubble's shape, as iOS clips the light (`clipShape`).
+                        clipPath(Path().apply { addOutline(outline) }) { with(glow.value) { draw(reveal.light, corners, colors.isDark) } }
+                        canvas.restore()
+                    }
+                }
+                when (chatBubbleStyle) {
+                    ChatBubbleStyle.Classic -> Unit
+                    ChatBubbleStyle.OledHairline -> {
+                        drawOutline(
+                            outline,
+                            SolidColor(ledAccent),
+                            alpha = 0.50f * fillAlpha * body,
+                            style = Stroke(1.dp.toPx()),
+                        )
+                    }
+                    ChatBubbleStyle.TerminalMono -> {
+                        drawOutline(
+                            outline,
+                            SolidColor(colors.border),
+                            alpha = fillAlpha * body,
+                            style = Stroke(1.dp.toPx()),
+                        )
+                        drawRoundRect(
+                            color = ledAccent.copy(alpha = 0.85f * fillAlpha * body),
+                            topLeft = Offset(5.dp.toPx(), 10.dp.toPx()),
+                            size = Size(2.5.dp.toPx(), (size.height - 20.dp.toPx()).coerceAtLeast(8f)),
+                            cornerRadius = CornerRadius(2.dp.toPx()),
+                        )
+                    }
                 }
             }
             VoiceMessageStyle.Outlined -> {

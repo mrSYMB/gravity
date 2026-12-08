@@ -83,6 +83,12 @@ object SharedKeys {
     /** Settings › Appearance: where the 5h/7d quota gauges are shown (`header`, `drawer`, `hidden`). */
     val quotaPlacement = SharedKey.appStorage("gravity-quota-placement", "header")
 
+    /** Settings › Appearance: user chat bubble style (`classic`, `oled-hairline`, `terminal-mono`). */
+    val chatBubbleStyle = SharedKey.appStorage("gravity-chat-bubble-style", "classic")
+
+    /** Settings › Appearance: drawer connection hero mode (`wave`, `compact`, `hidden`). */
+    val connectionHeroMode = SharedKey.appStorage("gravity-connection-hero-mode", "wave")
+
     /** Whether the one-time migration moving saved voice engines to GPT-Live has run on this install. */
     val voiceEngineMigratedToGPTLive = SharedKey.appStorage("voice-engine-migrated-to-gpt-live", false)
 

@@ -228,6 +228,8 @@ object TestIsolationGuard {
         sharedProbe("Shared.ledPalette", SharedKeys.ledPalette, "gravity"),
         sharedProbe("Shared.sendButtonStyle", SharedKeys.sendButtonStyle, "squircle"),
         sharedProbe("Shared.quotaPlacement", SharedKeys.quotaPlacement, "header"),
+        sharedProbe("Shared.chatBubbleStyle", SharedKeys.chatBubbleStyle, "classic"),
+        sharedProbe("Shared.connectionHeroMode", SharedKeys.connectionHeroMode, "wave"),
     )
 }
 

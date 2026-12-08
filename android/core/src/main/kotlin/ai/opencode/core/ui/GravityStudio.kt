@@ -108,6 +108,30 @@ enum class QuotaPlacement(val id: String, val label: String) {
     }
 }
 
+/** Visual surface & typography style for user chat bubbles. */
+enum class ChatBubbleStyle(val id: String, val label: String, val subtitle: String) {
+    Classic("classic", "Classic Fill", "Soft filled bubble"),
+    OledHairline("oled-hairline", "OLED Hairline", "Dark surface · LED outline"),
+    TerminalMono("terminal-mono", "Terminal Mono", "LED bar · Monospace text"),
+    ;
+
+    companion object {
+        fun fromId(id: String): ChatBubbleStyle = entries.firstOrNull { it.id == id } ?: Classic
+    }
+}
+
+/** Layout mode for the Drawer Connection Hero above the search bar. */
+enum class ConnectionHeroMode(val id: String, val label: String) {
+    Wave("wave", "Live Wave"),
+    Compact("compact", "Compact"),
+    Hidden("hidden", "Hidden"),
+    ;
+
+    companion object {
+        fun fromId(id: String): ConnectionHeroMode = entries.firstOrNull { it.id == id } ?: Wave
+    }
+}
+
 /** Complete 1-tap aesthetic preset in Gravity Studio. */
 data class GravityVibePreset(
     val id: String,
@@ -122,6 +146,8 @@ data class GravityVibePreset(
     val drawerStyle: DrawerIconStyle,
     val composerChipStyle: ComposerChipStyle,
     val sendButtonStyle: SendButtonStyle,
+    val chatBubbleStyle: ChatBubbleStyle = ChatBubbleStyle.Classic,
+    val connectionHeroMode: ConnectionHeroMode = ConnectionHeroMode.Wave,
 )
 
 object GravityVibes {
@@ -139,6 +165,8 @@ object GravityVibes {
             drawerStyle = DrawerIconStyle.DotMonogram,
             composerChipStyle = ComposerChipStyle.CleanAccent,
             sendButtonStyle = SendButtonStyle.Squircle,
+            chatBubbleStyle = ChatBubbleStyle.Classic,
+            connectionHeroMode = ConnectionHeroMode.Wave,
         ),
         GravityVibePreset(
             id = "nothing-pure",
@@ -153,6 +181,8 @@ object GravityVibes {
             drawerStyle = DrawerIconStyle.DotMonogram,
             composerChipStyle = ComposerChipStyle.StatusDotPill,
             sendButtonStyle = SendButtonStyle.Outline,
+            chatBubbleStyle = ChatBubbleStyle.OledHairline,
+            connectionHeroMode = ConnectionHeroMode.Wave,
         ),
         GravityVibePreset(
             id = "phosphor-terminal",
@@ -167,6 +197,8 @@ object GravityVibes {
             drawerStyle = DrawerIconStyle.MatrixPill,
             composerChipStyle = ComposerChipStyle.LedBars,
             sendButtonStyle = SendButtonStyle.Accent,
+            chatBubbleStyle = ChatBubbleStyle.TerminalMono,
+            connectionHeroMode = ConnectionHeroMode.Wave,
         ),
         GravityVibePreset(
             id = "cyber-telemetry",
@@ -181,6 +213,8 @@ object GravityVibes {
             drawerStyle = DrawerIconStyle.LedBadge,
             composerChipStyle = ComposerChipStyle.UnifiedCapsule,
             sendButtonStyle = SendButtonStyle.Circle,
+            chatBubbleStyle = ChatBubbleStyle.OledHairline,
+            connectionHeroMode = ConnectionHeroMode.Compact,
         ),
         GravityVibePreset(
             id = "stealth-minimal",
@@ -195,6 +229,8 @@ object GravityVibes {
             drawerStyle = DrawerIconStyle.HairlineGlass,
             composerChipStyle = ComposerChipStyle.MonoPill,
             sendButtonStyle = SendButtonStyle.Outline,
+            chatBubbleStyle = ChatBubbleStyle.OledHairline,
+            connectionHeroMode = ConnectionHeroMode.Compact,
         ),
     )
 
@@ -217,6 +253,8 @@ object GravityVibes {
             drawerStyle = DrawerIconStyle.entries.random(),
             composerChipStyle = ComposerChipStyle.entries.random(),
             sendButtonStyle = SendButtonStyle.entries.random(),
+            chatBubbleStyle = ChatBubbleStyle.entries.random(),
+            connectionHeroMode = listOf(ConnectionHeroMode.Wave, ConnectionHeroMode.Compact).random(),
         )
     }
 }

@@ -10,7 +10,9 @@ import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.ui.AppTheme
 import ai.opencode.core.ui.AppearanceColorScheme
+import ai.opencode.core.ui.ChatBubbleStyle
 import ai.opencode.core.ui.ComposerChipStyle
+import ai.opencode.core.ui.ConnectionHeroMode
 import ai.opencode.core.ui.DrawerIconStyle
 import ai.opencode.core.ui.GravityComposerChipPreview
 import ai.opencode.core.ui.GravityDrawerIconVisual
@@ -136,11 +138,30 @@ fun AppearanceSettingsView(store: SettingsStore) {
     val selectedSendButtonStyle = remember(sendStyleId) { SendButtonStyle.fromId(sendStyleId) }
     val quotaPlacementId by remember { shared(SharedKeys.quotaPlacement).flow }.collectAsState()
     val selectedQuotaPlacement = remember(quotaPlacementId) { QuotaPlacement.fromId(quotaPlacementId) }
+    val chatBubbleStyleId by remember { shared(SharedKeys.chatBubbleStyle).flow }.collectAsState()
+    val selectedChatBubbleStyle = remember(chatBubbleStyleId) { ChatBubbleStyle.fromId(chatBubbleStyleId) }
+    val heroModeId by remember { shared(SharedKeys.connectionHeroMode).flow }.collectAsState()
+    val selectedHeroMode = remember(heroModeId) { ConnectionHeroMode.fromId(heroModeId) }
     val isDark = scheme.resolveIsDark(isSystemInDarkTheme())
     val send = { action: HomeSettingsFeature.Action -> store.send(SettingsFeature.Action.Settings(action)) }
     val modeHeader = stringResource(R.string.settings_appearance_mode_header)
 
     SettingsPageScaffold(title = stringResource(R.string.settings_appearance_title), store = store) {
+        settingsSection(key = "live-preview", header = "Live Preview") {
+            StudioLivePreviewCard(
+                isDark = isDark,
+                ledPalette = selectedLedPalette,
+                quotaStyle = selectedQuotaStyle,
+                quotaPlacement = selectedQuotaPlacement,
+                chatBubbleStyle = selectedChatBubbleStyle,
+                workingStyle = selectedWorkingStyle,
+                workingSpeed = workingSpeed,
+                shellStyle = selectedShellStyle,
+                shellSpeed = shellSpeed,
+                composerChipStyle = selectedComposerChipStyle,
+                sendButtonStyle = selectedSendButtonStyle,
+            )
+        }
         settingsSection(key = "gravity-vibes", header = "Gravity Studio · Vibes") {
             VibesPresetStrip(
                 isDark = isDark,
@@ -398,6 +419,233 @@ fun AppearanceSettingsView(store: SettingsStore) {
                     }
                 }
             }
+        }
+        settingsSection(key = "chat-bubble-style", header = "Chat Bubbles") {
+            ChatBubbleStyle.entries.forEachIndexed { index, option ->
+                if (index > 0) SettingsDivider(inset = true)
+                SettingsRowFrame(
+                    onClick = { send(HomeSettingsFeature.Action.ChatBubbleStyleChanged(option.id)) },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ChatBubbleStyleMiniPreview(style = option, ledPalette = selectedLedPalette, isDark = isDark)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(option.label, style = SettingsText.title, color = OpenCodeTheme.colors.text)
+                            Text(option.subtitle, style = SettingsText.summary, color = OpenCodeTheme.colors.secondaryText)
+                        }
+                        if (option == selectedChatBubbleStyle) {
+                            OpenCodeIcon(SFSymbol.Checkmark, contentDescription = null, size = 18.dp, tint = OpenCodeTheme.colors.selection)
+                        }
+                    }
+                }
+            }
+        }
+        settingsSection(key = "connection-hero-mode", header = "Connection Hero") {
+            SettingsSegmentedControl(
+                options = ConnectionHeroMode.entries,
+                selected = selectedHeroMode,
+                title = { it.label },
+                onSelect = { send(HomeSettingsFeature.Action.ConnectionHeroModeChanged(it.id)) },
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun StudioLivePreviewCard(
+    isDark: Boolean,
+    ledPalette: GravityLedPalette,
+    quotaStyle: QuotaGaugeStyle,
+    quotaPlacement: QuotaPlacement,
+    chatBubbleStyle: ChatBubbleStyle,
+    workingStyle: WorkingGlyphStyle,
+    workingSpeed: Float,
+    shellStyle: ShellGlyphStyle,
+    shellSpeed: Float,
+    composerChipStyle: ComposerChipStyle,
+    sendButtonStyle: SendButtonStyle,
+) {
+    val colors = OpenCodeTheme.colors
+    val accent = ledPalette.accent(isDark)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.canvas)
+            .border(1.dp, colors.border, RoundedCornerShape(16.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                "Session",
+                style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.text,
+            )
+            if (quotaPlacement == QuotaPlacement.Header) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    QuotaGaugeVisual(style = quotaStyle, label = "5h", progress = 0.84f, tint = colors.text)
+                    QuotaGaugeVisual(style = quotaStyle, label = "7d", progress = 0.62f, tint = colors.text)
+                }
+            } else {
+                Text(
+                    "Quota · ${quotaPlacement.label}",
+                    style = OpenCodeTextStyles.caption2.copy(fontFamily = FontFamily.Monospace),
+                    color = colors.secondaryText,
+                )
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            ChatBubbleSample(
+                text = "Ship Gravity Studio Phase 2",
+                style = chatBubbleStyle,
+                ledPalette = ledPalette,
+                isDark = isDark,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            GravityWorkingGlyphVisual(
+                style = workingStyle,
+                speed = workingSpeed,
+                animate = true,
+                modifier = Modifier.size(width = 28.dp, height = 18.dp),
+            )
+            Text("Working", style = OpenCodeTextStyles.caption1, color = colors.secondaryText)
+            Spacer(Modifier.width(6.dp))
+            GravityShellGlyphVisual(
+                style = shellStyle,
+                speed = shellSpeed,
+                active = true,
+                animate = true,
+                modifier = Modifier.size(width = if (shellStyle == ShellGlyphStyle.LedDisc) 18.dp else 22.dp, height = 16.dp),
+            )
+            Text("Shell", style = OpenCodeTextStyles.caption1, color = colors.secondaryText)
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(colors.groupedCard)
+                .border(1.dp, accent.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            GravityComposerChipPreview(style = composerChipStyle)
+            SendButtonStylePreview(style = sendButtonStyle, ledPalette = ledPalette, isDark = isDark)
+        }
+    }
+}
+
+@Composable
+private fun ChatBubbleSample(
+    text: String,
+    style: ChatBubbleStyle,
+    ledPalette: GravityLedPalette,
+    isDark: Boolean,
+) {
+    val colors = OpenCodeTheme.colors
+    val accent = ledPalette.accent(isDark)
+    val shape = RoundedCornerShape(topStart = 14.dp, topEnd = 6.dp, bottomEnd = 14.dp, bottomStart = 14.dp)
+    when (style) {
+        ChatBubbleStyle.Classic -> {
+            Box(
+                modifier = Modifier
+                    .clip(shape)
+                    .background(colors.userBubble)
+                    .padding(horizontal = 11.dp, vertical = 7.dp),
+            ) {
+                Text(text, style = OpenCodeTextStyles.caption1, color = colors.text)
+            }
+        }
+        ChatBubbleStyle.OledHairline -> {
+            Box(
+                modifier = Modifier
+                    .clip(shape)
+                    .background(colors.userBubble.copy(alpha = 0.25f))
+                    .border(1.dp, accent.copy(alpha = 0.52f), shape)
+                    .padding(horizontal = 11.dp, vertical = 7.dp),
+            ) {
+                Text(text, style = OpenCodeTextStyles.caption1, color = colors.text)
+            }
+        }
+        ChatBubbleStyle.TerminalMono -> {
+            Row(
+                modifier = Modifier
+                    .clip(shape)
+                    .background(colors.userBubble.copy(alpha = 0.72f))
+                    .border(1.dp, colors.border, shape)
+                    .padding(start = 8.dp, end = 11.dp, top = 7.dp, bottom = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(2.5.dp)
+                        .height(14.dp)
+                        .clip(CircleShape)
+                        .background(accent),
+                )
+                Text(
+                    text,
+                    style = OpenCodeTextStyles.caption1.copy(fontFamily = FontFamily.Monospace),
+                    color = colors.text,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatBubbleStyleMiniPreview(
+    style: ChatBubbleStyle,
+    ledPalette: GravityLedPalette,
+    isDark: Boolean,
+) {
+    val colors = OpenCodeTheme.colors
+    val accent = ledPalette.accent(isDark)
+    val shape = RoundedCornerShape(9.dp)
+    Box(
+        modifier = Modifier
+            .size(width = 44.dp, height = 28.dp)
+            .clip(shape)
+            .background(
+                when (style) {
+                    ChatBubbleStyle.Classic -> colors.userBubble
+                    ChatBubbleStyle.OledHairline -> colors.userBubble.copy(alpha = 0.25f)
+                    ChatBubbleStyle.TerminalMono -> colors.userBubble.copy(alpha = 0.72f)
+                },
+            )
+            .then(
+                when (style) {
+                    ChatBubbleStyle.Classic -> Modifier
+                    ChatBubbleStyle.OledHairline -> Modifier.border(1.dp, accent.copy(alpha = 0.55f), shape)
+                    ChatBubbleStyle.TerminalMono -> Modifier.border(1.dp, colors.border, shape)
+                },
+            )
+            .padding(horizontal = 7.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (style == ChatBubbleStyle.TerminalMono) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.width(2.dp).height(12.dp).clip(CircleShape).background(accent))
+                Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(colors.secondaryText.copy(alpha = 0.65f)))
+            }
+        } else {
+            Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(colors.secondaryText.copy(alpha = 0.65f)))
         }
     }
 }

@@ -101,6 +101,10 @@ class HomeSettingsFeature : Reducer<HomeSettingsFeature.State, HomeSettingsFeatu
         data class SendButtonStyleChanged(val styleId: String) : Action
         /** Settings › Appearance: selected quota indicator placement (`header`, `drawer`, `hidden`). */
         data class QuotaPlacementChanged(val placementId: String) : Action
+        /** Settings › Appearance: selected user chat bubble style (`classic`, `oled-hairline`, `terminal-mono`). */
+        data class ChatBubbleStyleChanged(val styleId: String) : Action
+        /** Settings › Appearance: selected Drawer Connection Hero mode (`wave`, `compact`, `hidden`). */
+        data class ConnectionHeroModeChanged(val modeId: String) : Action
         /** Settings › Appearance: applies an entire Gravity Studio 1-tap vibe preset. */
         data class VibePresetApplied(val preset: GravityVibePreset) : Action
         /** Settings › Appearance: Working animation speed multiplier (`0.4f..2.2f`). */
@@ -251,6 +255,10 @@ class HomeSettingsFeature : Reducer<HomeSettingsFeature.State, HomeSettingsFeatu
                 if (setShared(SharedKeys.sendButtonStyle, action.styleId)) haptics.play(Haptic.selection)
             is Action.QuotaPlacementChanged ->
                 if (setShared(SharedKeys.quotaPlacement, action.placementId)) haptics.play(Haptic.selection)
+            is Action.ChatBubbleStyleChanged ->
+                if (setShared(SharedKeys.chatBubbleStyle, action.styleId)) haptics.play(Haptic.selection)
+            is Action.ConnectionHeroModeChanged ->
+                if (setShared(SharedKeys.connectionHeroMode, action.modeId)) haptics.play(Haptic.selection)
             is Action.VibePresetApplied -> {
                 val p = action.preset
                 setShared(ThemeSharedKeys.appTheme, p.theme)
@@ -262,6 +270,8 @@ class HomeSettingsFeature : Reducer<HomeSettingsFeature.State, HomeSettingsFeatu
                 setShared(SharedKeys.drawerIconStyle, p.drawerStyle.id)
                 setShared(SharedKeys.composerChipStyle, p.composerChipStyle.id)
                 setShared(SharedKeys.sendButtonStyle, p.sendButtonStyle.id)
+                setShared(SharedKeys.chatBubbleStyle, p.chatBubbleStyle.id)
+                setShared(SharedKeys.connectionHeroMode, p.connectionHeroMode.id)
                 haptics.play(Haptic.selection)
             }
             is Action.WorkingWaveSpeedChanged ->

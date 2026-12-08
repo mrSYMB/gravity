@@ -4,9 +4,11 @@ import ai.opencode.core.R as CoreR
 import ai.opencode.core.motion.AmbientTimeline
 import ai.opencode.core.motion.MotionRole
 import ai.opencode.core.motion.rememberReduceMotion
+import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.store.StoreOf
 import ai.opencode.core.store.observe
+import ai.opencode.core.ui.ConnectionHeroMode
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
@@ -256,6 +258,10 @@ fun DrawerConnectionHero(
     onManage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val heroModeId by remember { shared(SharedKeys.connectionHeroMode).flow }.collectAsState()
+    val heroMode = remember(heroModeId) { ConnectionHeroMode.fromId(heroModeId) }
+    if (heroMode == ConnectionHeroMode.Hidden) return
+
     val current by store.observe { it.server }
     val status by store.observe { it.connection.displayedStatus }
     val switchingTo by store.observe { it.switchingTo }
@@ -291,13 +297,15 @@ fun DrawerConnectionHero(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        GravityConnectionWaveView(
-            monitor = monitor,
-            isHidden = !isDrawerVisible,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(DrawerHeroWaveHeight),
-        )
+        if (heroMode == ConnectionHeroMode.Wave) {
+            GravityConnectionWaveView(
+                monitor = monitor,
+                isHidden = !isDrawerVisible,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(DrawerHeroWaveHeight),
+            )
+        }
         Box(Modifier.fillMaxWidth()) {
             var expanded by rememberSaveable { mutableStateOf(false) }
             val interaction = remember { MutableInteractionSource() }

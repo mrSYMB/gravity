@@ -36,14 +36,11 @@ git remote add origin https://github.com/mrSYMB/gravity.git
 
 ```powershell
 git switch main
-git merge --ff-only feature/gravity-identity
+git merge --ff-only feat/gravity-connection-hero
 git push -u origin main
 ```
 
-Ветка с последней работой — `feature/gravity-identity`. Она содержит identity,
-pairing, квоты и новый чат. Если fast-forward не проходит, сначала разберите
-расхождение, не делайте force-push. Тег релиза ставьте на коммит, который
-содержит эту работу.
+Ветка с последней работой — `feat/gravity-connection-hero`. Если fast-forward не проходит, сначала разберите расхождение, не делайте force-push. Тег релиза ставьте на коммит, который содержит эту работу.
 
 Если Git попросит вход, авторизуйтесь в своём аккаунте. Токен доступа не вставляйте
 в URL репозитория, команду или README. Если `origin` уже существует, сначала
@@ -63,13 +60,13 @@ pairing, квоты и новый чат. Если fast-forward не прохо�
 
 В репозитории откройте **Releases → Draft a new release**:
 
-- Создайте тег `v0.9.1-gravity.3` на загруженной ветке с исходниками этого выпуска.
-- Название: `Gravity 0.9.1 — quotes, fresh chat and background shells`.
+- Создайте тег `v0.9.1-gravity.4` на загруженной ветке с исходниками этого выпуска.
+- Название: `Gravity 0.9.1-gravity.4 — Gravity Studio, Unified Bricks & Quotes, Micro Dot`.
 - Описание: скопируйте содержимое
-  [примечаний к выпуску](releases/v0.9.1-gravity.3.md).
+  [примечаний к выпуску](releases/v0.9.1-gravity.4.md).
 
 Прикрепите ровно эти пять готовых файлов из локальной папки
-`artifacts/v0.9.1-gravity.3/`:
+`artifacts/v0.9.1-gravity.4/`:
 
 | Файл | Для чего |
 | --- | --- |
@@ -111,6 +108,14 @@ https://github.com/mrSYMB/gravity/releases/latest/download/Gravity-Setup-windows
 Сохраняйте upstream-уведомления и статус проверки лицензий из [NOTICE.md](../NOTICE.md)
 и [LICENSE-REVIEW.md](LICENSE-REVIEW.md). Весь Gravity не объявляется MIT.
 Личные токены, логи, разговоры и signing key не публикуются даже в private repo.
+
+## Перевод репозитория из Private в Public
+
+1. **Смержите и отправьте `main`:** переключитесь на `main`, сделайте `git merge --ff-only feat/gravity-connection-hero` и `git push -u origin main`.
+2. **Оцените историю Git:** текущий `HEAD` санитизирован, но старые коммиты в ветке всё ещё содержат прежние локальные пути и имена файлов из ранних тестов/логов; при желании убрать их из истории полностью выполните squash/rewrite истории до переключения видимости.
+3. **Переключите видимость на GitHub:** откройте **Settings → General → Danger Zone → Change repository visibility → Make public**.
+4. **Включите отчёты об уязвимостях:** в **Settings → Code security → Private vulnerability reporting** включите приватную отправку уязвимостей (соответствует `SECURITY.md`).
+5. **Опубликуйте релиз `v0.9.1-gravity.4`:** соберите Windows-комплект (`scripts/New-GravityRelease.ps1`), загрузите 5 ассетов и скопируйте описание из [releases/v0.9.1-gravity.4.md](releases/v0.9.1-gravity.4.md).
 
 Первичные инструкции GitHub: [создание репозитория](https://docs.github.com/en/repositories/creating-and-managing-repositories/quickstart-for-repositories),
 [выпуски и доступ](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).

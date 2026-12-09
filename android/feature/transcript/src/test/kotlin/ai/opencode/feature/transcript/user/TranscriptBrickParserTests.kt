@@ -81,21 +81,21 @@ class TranscriptBrickParserTests {
     @Test
     fun `strips gateway attachment footer extracts file size and preserves nested parens`() {
         val raw = """
-            [Brick 1 — Image #1 (1000112553.jpg), Image #2 (1000110731.jpg), File #3 (Bloodborne project - The Beast Presence at Dark Souls 3 Nexus - Mods and Community (1).pdf)]
+            [Brick 1 — Image #1 (1000112553.jpg), Image #2 (1000110731.jpg), File #3 (Project Spec - Architecture Notes and Benchmarks (1).pdf)]
             Проверка блока.
 
             [Brick 2]
             Тестовый блок без медиа
 
             📎 附件（已上传到本机，可直接读取）：
-            - C:/Users/Vladislav/.gemini/antigravity/brain/196aa4eb/uploaded_media_2_1796766120183.pdf (pdf, 2.3 MB)
+            - C:/tmp/uploads/uploaded_media_2_1796766120183.pdf (pdf, 2.3 MB)
         """.trimIndent()
         val parsed = parseTranscriptBricks(raw)
         assertNotNull(parsed)
         requireNotNull(parsed)
         assertEquals(2, parsed.bricks.size)
         assertEquals(
-            listOf("Bloodborne project - The Beast Presence at Dark Souls 3 Nexus - Mods and Community (1).pdf"),
+            listOf("Project Spec - Architecture Notes and Benchmarks (1).pdf"),
             parsed.bricks[0].fileLabels,
         )
         assertEquals(listOf("2.3 MB"), parsed.bricks[0].fileSizes)
@@ -129,18 +129,18 @@ class TranscriptBrickParserTests {
             [Brick 1 — Image #1 (1000112971.jpg)]
             Test1
 
-            [Brick 2 — File #2 (ROADMAP_The_Beast_Presence_2026-10-31.md)]
+            [Brick 2 — File #2 (ROADMAP_Sample_Project_2026-10-31.md)]
             Test
 
             📎 附件（已上传到本机，可直接读取）：
-            - C:/Users/Vladislav/.gemini/antigravity/brain/196aa4eb/uploaded_media_1_1796767387907.md (md, 32 KB)
+            - C:/tmp/uploads/uploaded_media_1_1796767387907.md (md, 32 KB)
         """.trimIndent()
         val parsed = parseTranscriptBricks(raw)
         assertNotNull(parsed)
         requireNotNull(parsed)
         assertEquals(2, parsed.bricks.size)
         assertEquals("Test1", parsed.bricks[0].body)
-        assertEquals(listOf("ROADMAP_The_Beast_Presence_2026-10-31.md"), parsed.bricks[1].fileLabels)
+        assertEquals(listOf("ROADMAP_Sample_Project_2026-10-31.md"), parsed.bricks[1].fileLabels)
         assertEquals(listOf("32 KB"), parsed.bricks[1].fileSizes)
         assertEquals("Test", parsed.bricks[1].body)
         assertEquals("", parsed.trailingText)
@@ -149,7 +149,7 @@ class TranscriptBrickParserTests {
     @Test
     fun `resolves image indices accurately when files precede images`() {
         val rawSingle = """
-            [Brick 1 — File #1 (Сравнение шрифтов — Мебиум.pdf), Image #2 (1000112974.jpg)]
+            [Brick 1 — File #1 (Сравнение шрифтов — Образец.pdf), Image #2 (1000112974.jpg)]
             Текст блока 1
         """.trimIndent()
         val parsedSingle = parseTranscriptBricks(rawSingle)

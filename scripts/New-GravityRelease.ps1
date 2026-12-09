@@ -43,7 +43,7 @@ $manifest = [ordered]@{
     gatewayVersion = $release.gateway.version; androidVersion = $release.android.version
     androidPackage = $release.android.package; androidVersionCode = $release.android.versionCode
     androidCertificateSha256 = $release.android.certificateSha256
-    publicationStatus = 'private personal build; Android code MIT; Antigravity artwork/trademark review pending'
+    publicationStatus = $release.publicationStatus
     files = $files
 }
 $utf8 = New-Object Text.UTF8Encoding($false)

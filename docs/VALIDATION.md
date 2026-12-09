@@ -1,5 +1,23 @@
 # Проверка локального релизного комплекта
 
+## Android 0.9.1-gravity.50 (89) — Public release prep, 9 декабря 2026
+
+- Добавлена политика безопасности `SECURITY.md`, санитизированы тестовые
+  фикстуры (`TranscriptBrickParserTests.kt`, `MgyApiTest.kt`) и журналы
+  (`docs/VALIDATION.md`, `docs/releases/v0.9.1-gravity.2.md`), обновлены
+  `README.md`, `NOTICE.md`, `release.json`, `scripts/New-GravityRelease.ps1`,
+  `docs/README.md`, `docs/PUBLISH.md` и добавлен `docs/releases/v0.9.1-gravity.4.md`.
+- Целевые Android unit-тесты (`:feature:transcript:testDebugUnitTest --tests "*TranscriptBrickParserTests*"`,
+  `:server:testDebugUnitTest --tests "*MgyApiTest*"`,
+  `:feature:session:testDebugUnitTest --tests "*RunErrorTests*" --tests "*MediaReferenceTests*"`,
+  `:feature:composer:testDebugUnitTest --tests "*BrickAndQuoteReducerTests*"`):
+  `BUILD SUCCESSFUL` (52 s).
+- Тест установщика `tests/Test-Installer.ps1`: 36 assertions passed (exit 0).
+- Аудит приватности (`git grep` по личным путям, именам хостов/устройств и паттернам токенов): 0 совпадений.
+- Gateway Go-тесты в этой сессии не запускались (`go` отсутствует в `PATH`);
+  APK заново не пересобирался (актуальный подписанный `0.9.1-gravity.50` / code 89,
+  SHA-256 `C93EED4640EC9EE7C523D21DA9245E9B0D4F20267CCAF356BF319573AEFE2FEC`).
+
 ## Android 0.9.1-gravity.38 (77) — Brick footer/pending fix, 9 декабря 2026
 
 - Применён `gravity-brick-footer-and-pending-fix.patch` (коммит `e971b41`)
@@ -126,14 +144,14 @@
 - Собран из `gateway/` (`7a699fc`) командой
   `go build -trimpath -o gravity-1.3.3-gravity.2.exe ./cmd/gateway`;
   SHA-256 `3C4829EC…000136`, 31 243 264 байт.
-- Установлен в `C:\Users\Hellmire\.local\bin\gravity.exe` вместо
+- Установлен в `%USERPROFILE%\.local\bin\gravity.exe` вместо
   `1.3.3-gravity.1`; прежний бинарник сохранён в
   `~/.gravity/install-backups/manual-20261208-194706`.
 - Штатный `gravity service stop` / `service start`; задача `GravityGateway`
   Running, `/healthz` отдаёт `1.3.3-gravity.2`.
 - `GET /gateway/orchestrator-config` — 200, конфигурация Orchestrator/Executor
   возвращается.
-- `gravity.exe` отправлен на `desktop-4r4rg81` через Taildrop, exit 0.
+- `gravity.exe` отправлен на `secondary-windows-host` через Taildrop, exit 0.
 - APK `0.9.1-gravity.30` (69) остаётся текущей тестовой сборкой Android.
 
 ## Android 0.9.1-gravity.30 (69) — Orchestrator settings, 8 декабря 2026
@@ -432,7 +450,7 @@
   и принимает `Basic <user>:<device token>` от файлового загрузчика Android.
   Раньше телефон присылал Basic, gateway видел `missing_token` и отвечал 401.
   Go-тесты `TestHandleFsReadCompat*` и `TestExtractTokenBasic*` проходят;
-  реальный `personal_effects.cpp` через HTTPS `:8444` вернул 200 и 41 911 байт.
+  реальный `sample_file.cpp` через HTTPS `:8444` вернул 200 и 41 911 байт.
   Gateway установлен и healthy.
 - Tray `1.1.0` не менялся; его SHA-256 совпадает с прежним kit. Установка
   release-варианта поверх 0.9.0 и pairing после неё ещё требуют отдельной

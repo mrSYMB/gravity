@@ -1,15 +1,15 @@
 {
     "schemaVersion":  1,
     "product":  "Gravity",
-    "tag":  "v0.9.1-gravity.3",
-    "prepared":  "2026-12-06",
-    "publicationStatus":  "private personal build; Android code MIT; Antigravity artwork/trademark review pending",
+    "tag":  "v0.9.1-gravity.4",
+    "prepared":  "2026-12-09",
+    "publicationStatus":  "public release candidate; original Gravity artwork; upstream MIT notices retained; unofficial client",
     "android":  {
-                    "version":  "0.9.1-gravity.9",
-                    "versionCode":  48,
+                    "version":  "0.9.1-gravity.50",
+                    "versionCode":  89,
                     "package":  "app.gravity.mobile",
                     "certificateSha256":  "2491ebd8de6fa51e390ba92ddaa4b58b87421730fa12e084a1b9fcf6e8f30edb",
-                    "sha256":  "D54F0311C797625267512408544AA873DA3C7D21B09081D244C515363F49B5C8"
+                    "sha256":  "C93EED4640EC9EE7C523D21DA9245E9B0D4F20267CCAF356BF319573AEFE2FEC"
                 },
     "gateway":  {
                     "version":  "1.3.3-gravity.2",

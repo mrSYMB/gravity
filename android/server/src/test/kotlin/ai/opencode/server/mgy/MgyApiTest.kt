@@ -1012,7 +1012,7 @@ class MgyApiTest {
                 MgyMessage(
                     id = "step-1",
                     type = "user",
-                    quotes = listOf(MgyQuote("Taildrop: отправлен на pixel-5-1:")),
+                    quotes = listOf(MgyQuote("Taildrop: sent to test-device:")),
                     text = "@[Quote]Большое спасибо, уже установил)\n\n[Brick 1]\nПроверка пустого брика",
                 ),
             ),
@@ -1020,7 +1020,7 @@ class MgyApiTest {
         val items = MgyMapping.transcript(update)
         val userText = items.single() as ai.opencode.server.model.OpenCodeTranscriptItem.UserText
         assertEquals(1, userText.quotes.size)
-        assertEquals("Taildrop: отправлен на pixel-5-1:", userText.quotes.single().text)
+        assertEquals("Taildrop: sent to test-device:", userText.quotes.single().text)
         assertEquals("Большое спасибо, уже установил)", userText.quotes.single().comment)
         assertEquals("[Brick 1]\nПроверка пустого брика", userText.text)
     }

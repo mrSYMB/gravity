@@ -1,11 +1,15 @@
 <p align="center">
-  <img src="docs/gravity-orb.png" width="150" alt="Gravity">
+  <img src="docs/gravity-orb.png" width="144" alt="Gravity">
 </p>
 
 <h1 align="center">Gravity</h1>
 
 <p align="center">
-  Неофициальный Android-клиент и Windows-шлюз для работы с локальным Antigravity через Tailscale.
+  <b>English</b> · <a href="README.ru.md">Русский</a>
+</p>
+
+<p align="center">
+  Unofficial Android client &amp; Windows Tailscale gateway for working with local Antigravity Desktop.
 </p>
 
 <p align="center">
@@ -18,25 +22,29 @@
 </p>
 
 <p align="center">
-  <a href="#быстрый-старт">Быстрый старт</a> ·
-  <a href="#возможности">Возможности</a> ·
-  <a href="#архитектура">Архитектура</a> ·
-  <a href="#безопасность">Безопасность</a> ·
-  <a href="#документация">Документация</a> ·
-  <a href="#происхождение-и-лицензии">Происхождение и лицензии</a>
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#security">Security</a> ·
+  <a href="#documentation">Documentation</a> ·
+  <a href="#origin-and-licensing">Origin &amp; Licensing</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/mrSYMB/gravity/releases"><b>Все выпуски (Releases)</b></a> ·
-  <a href="https://github.com/mrSYMB/gravity/releases/latest/download/Gravity.apk"><b>Скачать Gravity.apk</b></a> ·
-  <a href="https://github.com/mrSYMB/gravity/releases/latest/download/Gravity-Setup-windows-x64.zip"><b>Скачать Gravity-Setup-windows-x64.zip</b></a>
+  <a href="https://github.com/mrSYMB/gravity/releases"><b>All Releases</b></a> ·
+  <a href="https://github.com/mrSYMB/gravity/releases/latest/download/Gravity.apk"><b>Download Gravity.apk</b></a> ·
+  <a href="https://github.com/mrSYMB/gravity/releases/latest/download/Gravity-Setup-windows-x64.zip"><b>Download Gravity-Setup-windows-x64.zip</b></a>
+</p>
+
+<p align="center">
+  <img src="docs/images/showcase-hero.png" width="100%" alt="Gravity — OLED LED-Dot-Matrix UI, Model Picker & Gravity Studio">
 </p>
 
 ---
 
-## Архитектура
+## Architecture
 
-Gravity связывает телефон и ваш домашний/рабочий ПК напрямую внутри вашей приватной сети Tailscale — без облачных прокси и без открытия портов в публичный интернет:
+Gravity connects your Android phone directly to your Windows workstation inside your private Tailscale tailnet — with no cloud relays and no public internet ports exposed:
 
 ```mermaid
 flowchart LR
@@ -47,91 +55,95 @@ flowchart LR
 
 ---
 
-## Возможности
+## Features
 
 ### Gravity Studio & LED-Dot-Matrix UI
-- **OLED-дизайн и палитры:** чистый тёмный интерфейс с 5 LED-палитрами (`Gravity Prism`, `Pure Mono`, `Nothing`, `Amber`, `Cyan`), переключением в один тап (**1-tap Vibes + Shuffle**) и настройкой скорости анимации.
-- **Живые глифы:** объёмная 9×5 Working-волна, анимированный Connection Hero в настройках подключения и дот-матричные индикаторы квот Gemini (`5h` / `7d`).
-- **Настраиваемый чип модели (`Composer Model Chip`):** 11 стилей (`S1–S8` однострочные и `C1–C3` двухстрочные, включая деликатный `3×5 Micro Dot`) и отдельный выбор оттенка уровня рассуждения (**Level Tint**: `Bright`, `Model`, `LED Gradient`, `LED Accent`, `Effort`).
+- **Pure OLED palette:** clean `#09090b` dark surface with hairline borders and 5 LED palettes (`Gravity Prism`, `Pure Mono`, `Nothing`, `Amber`, `Cyan`), **1-tap Vibes + Shuffle**, and adjustable glow speed.
+- **Live dot-matrix glyphs:** volumetric 9×5 Working wave, animated Connection Hero card, and dot-matrix Gemini quota rings (`5h` / `7d`).
+- **Composer Model Chip & Level Tint:** 11 chip styles (`S1–S8` single-line and `C1–C3` two-line, including delicate `3×5 Micro Dot`) plus dedicated **Level Tint** modes (`Bright`, `Model`, `LED Gradient`, `LED Accent`, `Effort`).
 
-### Управление агентом, Bricks & Quotes
-- **Bricks & Quotes как единая сущность:** структурированные блоки с изображениями, файлами, голосовой диктовкой и цитатами в одном аккуратном пузыре с непрерывной нумерацией `BRICK 01`, `BRICK 02` и т.д.
-- **Queue Strip v2 & Steer:** отменяемая очередь при занятом агенте (`01`–`03` + сворачиваемый спойлер для 4+), мгновенное продвижение в `Steer` и возврат отменённого сообщения обратно в композер.
-- **Надёжный `Revert to Here`:** откат истории сессии с восстановлением текста и доступных вложений обратно в черновик, без зависания состояния и с долгим нажатием на карточки Bricks/Quotes.
-- **Model Picker & Permission Modes:** группировка моделей по reasoning/effort, настройки Orchestrator/Executor и быстрая панель режимов разрешений агента (`Strict | Default | Auto | Turbo`) прямо внутри пикера моделей.
+<p align="center">
+  <img src="docs/images/showcase-palettes.png" width="100%" alt="Gravity Studio — 5 LED-Dot-Matrix Palettes">
+</p>
 
-### Инструменты и multi-PC
-- **Фоновые шеллы и превью:** капсула фоновых команд с живым выводом и кнопкой `Stop`, встроенный Android WebView-превьюер для HTML/SVG-артефактов.
-- **Несколько компьютеров:** отдельные сохранённые подключения на телефоне с быстрым переключением.
-- **Windows Tray (`1.1.0`):** тихий автозапуск при входе в Windows, управление шлюзом (`Start / Stop / Restart / Exit`) и QR-код подключения телефона в один клик.
+### Agent Control, Bricks & Quotes
+- **Unified Bricks & Quotes:** structured prompt blocks with images, files, voice dictation, and quoted snippets rendered inside one shared bubble with continuous `BRICK 01`, `BRICK 02`, ... numbering.
+- **Queue Strip v2 & Steer:** cancellable pending queue while the agent is busy (`01`–`03` + collapsible spoiler for 4+), instant `Steer` promotion without duplicate/ghost rows, and cancelled draft restoration back into the composer.
+- **Reliable `Revert to Here`:** rolls back session history and restores text + available attachments into the composer without hanging `isUndoingLastMessage`, including long-press menus on Brick/Quote cards.
+- **Model Picker & Permission Modes:** effort-grouped models, Orchestrator/Executor configuration, and an inline 4-mode permission bar (`Strict | Default | Auto | Turbo`) inside the model picker.
+
+### Tools & Multi-PC
+- **Background Shells & HTML Preview:** live background command capsule with streaming output and `Stop`, plus a built-in Android WebView previewer for HTML/SVG artifacts.
+- **Multiple Workstations:** per-PC saved connections on Android with fast switching.
+- **Windows Tray (`1.1.0`):** silent startup on Windows sign-in, gateway lifecycle controls (`Start / Stop / Restart / Exit`), and one-click QR phone pairing.
 
 ---
 
-## Быстрый старт
+## Quick Start
 
-1. **Подготовьте ПК и телефон:** установите и запустите Antigravity на Windows, подключите оба устройства к одной сети **Tailscale**.
-2. **Скачайте релиз:** откройте [Releases](https://github.com/mrSYMB/gravity/releases/latest) и скачайте `Gravity-Setup-windows-x64.zip` и `Gravity.apk`.
-3. **Установите Windows-комплект:** распакуйте ZIP, откройте **PowerShell от имени администратора** в распакованной папке и выполните:
+1. **Prepare PC & Phone:** install and run Antigravity Desktop on Windows, and connect both devices to your **Tailscale** tailnet.
+2. **Download Release:** open [Releases](https://github.com/mrSYMB/gravity/releases/latest) and download `Gravity-Setup-windows-x64.zip` and `Gravity.apk`.
+3. **Install Windows Kit:** extract the ZIP, open **PowerShell as Administrator** inside the extracted folder, and run:
    ```powershell
    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
    ```
-   *(Для работы готового комплекта не нужны Git, Go, JDK или Android SDK.)*
-4. **Подключите телефон:** установите `Gravity.apk` (при обновлении поверх старой версии удалять приложение не нужно), кликните правой кнопкой на значок Gravity в трее → **Подключить телефон…** и отсканируйте QR-код из приложения.
+   *(No Git, Go, JDK, or Android SDK required for the prebuilt kit.)*
+4. **Pair Your Phone:** install `Gravity.apk` (updates install cleanly in-place over older versions), right-click the Gravity tray icon → **Connect Phone…**, and scan the QR code from the app.
 
-Подробная инструкция — в [docs/QUICKSTART.md](docs/QUICKSTART.md). Известные ограничения и статус проверок — в [docs/CAPABILITIES.md](docs/CAPABILITIES.md) и [docs/VALIDATION.md](docs/VALIDATION.md).
+See [docs/QUICKSTART.md](docs/QUICKSTART.md) for detailed setup, [docs/CAPABILITIES.md](docs/CAPABILITIES.md) for current scope/limits, and [docs/VALIDATION.md](docs/VALIDATION.md) for test logs.
 
 ---
 
-## Что в релизе
+## Release Assets
 
-В каждом выпуске (**Releases → Assets**) публикуются 5 проверенных файлов:
+Each release (**Releases → Assets**) includes 5 verified files:
 
-| Файл | Назначение |
+| File | Purpose |
 | --- | --- |
-| `Gravity.apk` | Приложение для Android 13+ (`app.gravity.mobile`) |
-| `Gravity-Setup-windows-x64.zip` | Автономный установочный комплект для Windows x64 (шлюз + трей + скрипты) |
-| `Gravity-Setup-windows-x64.zip.sha256` | Контрольная сумма установочного ZIP |
-| `SHA256SUMS` | Контрольные суммы `Gravity.apk` и `Gravity-Setup-windows-x64.zip` |
-| `release-manifest.json` | Версии компонентов, список файлов и их SHA-256 |
+| `Gravity.apk` | Android 13+ application (`app.gravity.mobile`) |
+| `Gravity-Setup-windows-x64.zip` | Standalone Windows x64 installer kit (gateway + tray + scripts) |
+| `Gravity-Setup-windows-x64.zip.sha256` | SHA-256 checksum for the setup ZIP |
+| `SHA256SUMS` | SHA-256 checksums for `Gravity.apk` and `Gravity-Setup-windows-x64.zip` |
+| `release-manifest.json` | Component versions, file inventory, and SHA-256 hashes |
 
 ---
 
-## Безопасность
+## Security
 
-- **Только Tailscale:** шлюз на порту `58900` закрыт правилом Windows Firewall для всех адресов вне диапазона Tailscale (`100.64.0.0/10`) и loopback.
-- **Разделённые токены:** привязка телефона идёт по одноразовому короткоживущему QR-коду и выдаёт отдельный отзываемый токен устройства (не `admin_token`).
-- **Никаких секретов в Git:** ключи подписи APK, токены, `auth_salt` и локальные логи никогда не попадают в репозиторий и релизные архивы.
+- **Tailscale-only boundary:** gateway port `58900` is restricted by Windows Firewall rules to Tailscale (`100.64.0.0/10`) and loopback addresses.
+- **Scoped device tokens:** QR pairing uses single-use short-TTL codes and issues a revocable per-device token instead of sharing `admin_token`.
+- **No secrets in Git:** signing keystores, tokens, `auth_salt`, and local logs are strictly excluded from the repository and release bundles.
 
-Подробнее и контакты для приватного сообщения об уязвимостях — в [SECURITY.md](SECURITY.md).
+See [SECURITY.md](SECURITY.md) for architecture details and private vulnerability reporting.
 
 ---
 
-## Документация
+## Documentation
 
-| Документ | Содержание |
+| Document | Contents |
 | --- | --- |
-| [docs/QUICKSTART.md](docs/QUICKSTART.md) | Установка и подключение первого или второго ПК |
-| [docs/OFFLINE-INSTALL.md](docs/OFFLINE-INSTALL.md) | Автономный комплект, обновление, автозапуск и удаление |
-| [docs/PAIRING.md](docs/PAIRING.md) | QR, pairing-ссылка, токены устройств и отзыв доступа |
-| [docs/TRAY.md](docs/TRAY.md) | Устройство Windows-трея и управление шлюзом |
-| [docs/CAPABILITIES.md](docs/CAPABILITIES.md) | Возможности приложения и текущие ограничения |
-| [docs/BUILD.md](docs/BUILD.md) | Сборка Android, шлюза и трея из исходников |
-| [docs/VALIDATION.md](docs/VALIDATION.md) | Журнал проверок и прогона тестов |
-| [docs/PUBLISH.md](docs/PUBLISH.md) | Инструкция по публикации релизов и переводу в Public |
-| [docs/LICENSE-REVIEW.md](docs/LICENSE-REVIEW.md) | Статус проверки лицензий, арта и товарных знаков |
-| [SECURITY.md](SECURITY.md) | Архитектура безопасности и политика раскрытия уязвимостей |
+| [docs/QUICKSTART.md](docs/QUICKSTART.md) | Installing and pairing your first or second PC |
+| [docs/OFFLINE-INSTALL.md](docs/OFFLINE-INSTALL.md) | Offline bundle, updates, autostart, and uninstall |
+| [docs/PAIRING.md](docs/PAIRING.md) | QR codes, pairing links, per-device tokens, and revocation |
+| [docs/TRAY.md](docs/TRAY.md) | Windows Tray architecture and gateway controls |
+| [docs/CAPABILITIES.md](docs/CAPABILITIES.md) | Supported features and known limitations |
+| [docs/BUILD.md](docs/BUILD.md) | Building Android, gateway, and tray from source |
+| [docs/VALIDATION.md](docs/VALIDATION.md) | Verification and test run log |
+| [docs/PUBLISH.md](docs/PUBLISH.md) | Release publishing guide |
+| [docs/LICENSE-REVIEW.md](docs/LICENSE-REVIEW.md) | License, artwork, and trademark review status |
+| [SECURITY.md](SECURITY.md) | Security architecture and vulnerability disclosure policy |
 
 ---
 
-## Происхождение и лицензии
+## Origin and Licensing
 
-Gravity — **неофициальный производный проект**, созданный поверх двух открытых upstream-баз с сохранением их уведомлений и добавлением собственных компонентов:
+Gravity is an **unofficial derivative project** built on top of two open-source upstreams with retained copyright notices and original Gravity components:
 
-| Компонент | Происхождение | Лицензия |
+| Component | Upstream | License |
 | --- | --- | --- |
-| `android/` | Форк [`anomalyco/opencode-android`](https://github.com/anomalyco/opencode-android) (`v0.8.15`, `a99673e4`) | MIT (добавлена upstream 2026-12-02 в [`895c6dd`](https://github.com/anomalyco/opencode-android/commit/895c6ddd77afbf5b189229dc5b8e4ec9e16fdd77); см. [NOTICE.md](NOTICE.md)) |
-| `gateway/` | Форк [`GHSaiMo/antigravity-mobile`](https://github.com/GHSaiMo/antigravity-mobile) (`12188a1`) | MIT ([`gateway/LICENSE`](gateway/LICENSE), [`licenses/Gateway-MIT.txt`](licenses/Gateway-MIT.txt)) |
-| `desktop/Gravity.Tray/`, `scripts/`, арт Gravity | Оригинальные компоненты Gravity | Оригинальная графика и системная обвязка; см. [NOTICE.md](NOTICE.md) |
-| Шрифты Inter / OpenMono | Встроенные шрифты | OFL (`licenses/Inter-OFL.txt`, `licenses/OpenMono-OFL.txt`) |
+| `android/` | Fork of [`anomalyco/opencode-android`](https://github.com/anomalyco/opencode-android) (`v0.8.15`, `a99673e4`) | MIT (added upstream 2026-12-02 in [`895c6dd`](https://github.com/anomalyco/opencode-android/commit/895c6ddd77afbf5b189229dc5b8e4ec9e16fdd77); see [NOTICE.md](NOTICE.md)) |
+| `gateway/` | Fork of [`GHSaiMo/antigravity-mobile`](https://github.com/GHSaiMo/antigravity-mobile) (`12188a1`) | MIT ([`gateway/LICENSE`](gateway/LICENSE), [`licenses/Gateway-MIT.txt`](licenses/Gateway-MIT.txt)) |
+| `desktop/Gravity.Tray/`, `scripts/`, Gravity artwork | Original Gravity components | Original code & artwork; see [NOTICE.md](NOTICE.md) |
+| Inter / OpenMono fonts | Bundled fonts | OFL (`licenses/Inter-OFL.txt`, `licenses/OpenMono-OFL.txt`) |
 
-> **Дисклеймер:** Gravity не является официальным продуктом Google, Anomaly или Multigravity и не аффилирован с ними. Подключение к локально установленному Antigravity Desktop регулируется соответствующими условиями использования Google Antigravity. Подробности — в [NOTICE.md](NOTICE.md), [upstreams.json](upstreams.json) и [docs/LICENSE-REVIEW.md](docs/LICENSE-REVIEW.md).
+> **Disclaimer:** Gravity is not an official Google, Anomaly, or Multigravity product and is not affiliated with them. Connecting to a locally installed Antigravity Desktop instance is subject to Google's Antigravity Terms of Service. See [NOTICE.md](NOTICE.md), [upstreams.json](upstreams.json), and [docs/LICENSE-REVIEW.md](docs/LICENSE-REVIEW.md).

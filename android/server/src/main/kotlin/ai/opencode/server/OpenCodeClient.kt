@@ -190,6 +190,8 @@ data class OpenCodeClient(
     val runningShells: suspend (server: OpenCodeServer, directory: String) -> List<OpenCodeShell>,
     /** Lists shells on demand instead of streaming shell events, so the session re-lists them as it polls. */
     val listsRunningShells: Boolean = false,
+    /** Whether `stageRevert` commits immediately on the server instead of staging a soft revert boundary. */
+    val commitsRevertImmediately: Boolean = false,
     /** The session's running background jobs, its descendants' included (`GET /api/experimental/job`). */
     val runningJobs: suspend (server: OpenCodeServer, sessionID: String) -> List<OpenCodeJob>,
     /** Cancels a running job and the work it started; one already finished is a no-op. */

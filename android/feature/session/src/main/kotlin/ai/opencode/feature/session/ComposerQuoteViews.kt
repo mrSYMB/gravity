@@ -6,24 +6,20 @@ import ai.opencode.core.motion.MotionPhase
 import ai.opencode.core.motion.MotionPose
 import ai.opencode.core.motion.MotionRole
 import ai.opencode.core.motion.rememberReduceMotion
-import ai.opencode.core.sharing.SharedKeys
-import ai.opencode.core.sharing.shared
 import ai.opencode.core.store.StoreOf
 import ai.opencode.core.store.observe
-import ai.opencode.core.ui.GravityLedPalette
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeMinTapTarget
 import ai.opencode.core.ui.OpenCodeSurfaces
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
-import ai.opencode.core.ui.ThemeSharedKeys
 import ai.opencode.feature.composer.ComposerQuote
 import ai.opencode.feature.composer.DictationClient
 import ai.opencode.feature.composer.DictationEnd
 import ai.opencode.feature.transcript.R as TranscriptR
-import ai.opencode.feature.transcript.user.QuoteCard
 import ai.opencode.feature.transcript.user.QuotePreview
+import ai.opencode.feature.transcript.user.quoteLine
 import ai.opencode.server.model.OpenCodeOutgoingAttachment
 import android.app.Activity
 import android.content.Context
@@ -51,7 +47,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -83,7 +78,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -148,38 +142,51 @@ internal fun ComposerQuoteCard(
 ) {
     val host = LocalSessionComposerHost.current
     val isEditing = host?.commentingQuoteID == quote.id
-    val scheme by remember { shared(ThemeSharedKeys.appearanceColorScheme).flow }.collectAsState()
-    val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
-    val isDark = scheme.resolveIsDark(isSystemInDarkTheme())
-    val ledPalette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
-    val accent = remember(ledPalette, isDark) { ledPalette.accent(isDark) }
     val colors = OpenCodeTheme.colors
 
-    if (quote.isBrick) {
-        val numberText = remember(brickNumber) {
-            String.format(Locale.US, "BRICK %02d", brickNumber.coerceAtLeast(1))
+    val numberText = remember(brickNumber) {
+        String.format(Locale.US, "BRICK %02d", brickNumber.coerceAtLeast(1))
+    }
+    val hasQuoteText = quote.text.isNotBlank()
+    val suffixText = when {
+        hasQuoteText -> " · QUOTE"
+        quote.attachments.isNotEmpty() -> " · ${quote.attachments.size} MEDIA"
+        else -> ""
+    }
+    val commentPreview = quote.comment?.trim()?.takeIf { it.isNotEmpty() }
+    val quotePreview = if (commentPreview == null && hasQuoteText) quoteLine(quote.text).takeIf { it.isNotEmpty() } else null
+    val firstAttachment = quote.attachments.firstOrNull()
+    val attachmentPreview = if (commentPreview == null && quotePreview == null && quote.attachments.isNotEmpty()) {
+        firstAttachment?.name?.takeIf { it.isNotBlank() } ?: "${quote.attachments.size} attached"
+    } else {
+        null
+    }
+    val preview = commentPreview ?: quotePreview ?: attachmentPreview ?: "Empty brick"
+    val previewColor = when {
+        commentPreview != null -> colors.text
+        quotePreview != null || attachmentPreview != null -> colors.secondaryText
+        else -> colors.tertiaryText
+    }
+    val borderColor = if (isEditing) colors.text.copy(alpha = 0.36f) else colors.border
+    val shape = RoundedCornerShape(radius)
+
+    Row(
+        modifier = Modifier
+            .widthIn(min = 124.dp, max = 196.dp)
+            .heightIn(min = 42.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .border(1.dp, borderColor, shape)
+            .clickable(role = Role.Button, onClick = onOpen)
+            .padding(start = 10.dp, end = 26.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (firstAttachment != null) {
+            MiniAttachmentThumb(firstAttachment, extraCount = quote.attachments.size - 1)
         }
-        val preview = quote.comment?.trim()?.takeIf { it.isNotEmpty() } ?: "Empty block"
-        val firstAttachment = quote.attachments.firstOrNull()
-        val borderColor = if (isEditing) colors.text.copy(alpha = 0.34f) else colors.border
-        Row(
-            modifier = Modifier
-                .widthIn(min = 108.dp, max = 188.dp)
-                .heightIn(min = 38.dp)
-                .clip(RoundedCornerShape(radius))
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                .border(1.dp, borderColor, RoundedCornerShape(radius))
-                .clickable(role = Role.Button, onClick = onOpen)
-                .padding(start = 8.dp, end = 24.dp, top = 5.dp, bottom = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            if (firstAttachment != null) {
-                MiniAttachmentThumb(firstAttachment, extraCount = quote.attachments.size - 1)
-            } else {
-                BrickDotGlyph(ledPalette = ledPalette, isDark = isDark)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     numberText,
                     style = OpenCodeTextStyles.caption2.copy(
@@ -192,65 +199,28 @@ internal fun ComposerQuoteCard(
                     color = if (isEditing) colors.text else colors.secondaryText,
                     maxLines = 1,
                 )
-                Text(
-                    preview,
-                    style = OpenCodeTextStyles.caption1,
-                    color = if (quote.comment.isNullOrBlank()) colors.tertiaryText else colors.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (suffixText.isNotEmpty()) {
+                    Text(
+                        suffixText,
+                        style = OpenCodeTextStyles.caption2.copy(
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 0.4.sp,
+                        ),
+                        color = colors.tertiaryText,
+                        maxLines = 1,
+                    )
+                }
             }
-        }
-        return
-    }
-
-    val cardComment = if (quote.attachments.isEmpty()) {
-        quote.comment
-    } else {
-        buildString {
-            append("${quote.attachments.size} media")
-            quote.comment?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                append(" · ")
-                append(it)
-            }
-        }
-    }
-    QuoteCard(
-        quote.text,
-        cardComment,
-        offersComment = true,
-        onOpen = onOpen,
-        // The × sits over the top trailing corner.
-        titleEndPadding = 26.dp,
-        modifier = Modifier
-            .clip(RoundedCornerShape(radius))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .then(if (isEditing) Modifier.border(1.dp, colors.text.copy(alpha = 0.34f), RoundedCornerShape(radius)) else Modifier),
-    )
-}
-
-@Composable
-private fun BrickDotGlyph(
-    ledPalette: GravityLedPalette,
-    isDark: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    Canvas(modifier.size(width = 16.dp, height = 10.dp)) {
-        val cols = 3
-        val rows = 2
-        val dotR = 1.4.dp.toPx()
-        val dx = (size.width - dotR * 2f) / (cols - 1).coerceAtLeast(1)
-        val dy = (size.height - dotR * 2f) / (rows - 1).coerceAtLeast(1)
-        for (r in 0 until rows) {
-            for (c in 0 until cols) {
-                val u = (c + r * 0.5f) / 2.5f
-                val color = ledPalette.spectrum(u.coerceIn(0f, 1f), isDark)
-                drawCircle(
-                    color = color,
-                    radius = dotR,
-                    center = Offset(dotR + c * dx, dotR + r * dy),
-                )
-            }
+            Text(
+                preview,
+                style = OpenCodeTextStyles.caption1,
+                color = previewColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -330,11 +300,7 @@ internal fun QuoteCommentOverlay(store: StoreOf<SessionFeature.State, SessionFea
     val quotes by store.observe { it.pendingQuotes }
     val openedID = host.commentingQuoteID
     val quote = quotes.firstOrNull { it.id == openedID }
-    val brickNumber = if (quote?.isBrick == true) {
-        quotes.takeWhile { it.id != quote.id }.count { it.isBrick } + 1
-    } else {
-        0
-    }
+    val brickNumber = if (quote != null) quotes.indexOfFirst { it.id == quote.id } + 1 else 0
     LaunchedEffect(openedID, quote == null) {
         if (openedID != null && quote == null) host.commentingQuoteID = null
     }
@@ -406,11 +372,6 @@ private fun QuoteCommentPanel(
         val statusBarTop = WindowInsets.statusBars.getTop(density)
         val scope = rememberCoroutineScope()
         val dictation = remember { dependency(DictationClient) }
-        val scheme by remember { shared(ThemeSharedKeys.appearanceColorScheme).flow }.collectAsState()
-        val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
-        val isDark = scheme.resolveIsDark(isSystemInDarkTheme())
-        val ledPalette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
-        val accent = remember(ledPalette, isDark) { ledPalette.accent(isDark) }
 
         val field = remember(current.id) { TextFieldState(current.comment.orEmpty()).apply { edit { placeCursorAtEnd() } } }
         val open = quote != null
@@ -616,39 +577,47 @@ private fun QuoteCommentPanel(
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    if (current.isBrick) {
-                        val headerText = remember(brickNumber) {
-                            String.format(Locale.US, "BRICK %02d", brickNumber.coerceAtLeast(1))
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        ) {
-                            BrickDotGlyph(ledPalette = ledPalette, isDark = isDark)
+                    val headerText = remember(brickNumber) {
+                        String.format(Locale.US, "BRICK %02d", brickNumber.coerceAtLeast(1))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            headerText,
+                            style = OpenCodeTextStyles.caption1.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontFeatureSettings = "tnum",
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.8.sp,
+                            ),
+                            color = colors.text,
+                        )
+                        if (current.text.isNotBlank()) {
                             Text(
-                                headerText,
-                                style = OpenCodeTextStyles.caption1.copy(
+                                "· QUOTE",
+                                style = OpenCodeTextStyles.caption2.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = colors.secondaryText,
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        if (current.attachments.isNotEmpty()) {
+                            Text(
+                                "${current.attachments.size} MEDIA",
+                                style = OpenCodeTextStyles.caption2.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontFeatureSettings = "tnum",
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 0.8.sp,
                                 ),
-                                color = colors.text,
+                                color = colors.secondaryText,
                             )
-                            Spacer(Modifier.weight(1f))
-                            if (current.attachments.isNotEmpty()) {
-                                Text(
-                                    "${current.attachments.size} MEDIA",
-                                    style = OpenCodeTextStyles.caption2.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontFeatureSettings = "tnum",
-                                    ),
-                                    color = accent,
-                                )
-                            }
                         }
-                    } else {
+                    }
+                    if (current.text.isNotBlank()) {
                         QuotePreview(current.text, Modifier, maxLines = 3)
                     }
 
@@ -664,7 +633,6 @@ private fun QuoteCommentPanel(
                             BlockAttachmentStrip(
                                 attachments = current.attachments,
                                 loadingCount = loadingMediaCount,
-                                accentColor = accent,
                                 onRemove = { attID -> onRemoveAttachment(current.id, attID) },
                             )
                         }
@@ -689,7 +657,6 @@ private fun QuoteCommentPanel(
                     BlockActionToolbar(
                         isRecording = recordingPress != null,
                         canAddMoreMedia = current.attachments.size < 10,
-                        accentColor = accent,
                         saveLabel = when {
                             current.comment?.isNotBlank() == true -> stringResource(CoreR.string.common_save)
                             field.text.isNotBlank() || current.attachments.isNotEmpty() -> stringResource(TranscriptR.string.transcript_quote_add_comment)
@@ -722,7 +689,6 @@ private fun QuoteCommentPanel(
 private fun BlockAttachmentStrip(
     attachments: List<OpenCodeOutgoingAttachment>,
     loadingCount: Int,
-    accentColor: Color,
     onRemove: (String) -> Unit,
 ) {
     val colors = OpenCodeTheme.colors
@@ -805,7 +771,6 @@ private fun BlockAttachmentStrip(
 private fun BlockActionToolbar(
     isRecording: Boolean,
     canAddMoreMedia: Boolean,
-    accentColor: Color,
     saveLabel: String,
     onPickPhotos: () -> Unit,
     onPickFiles: () -> Unit,

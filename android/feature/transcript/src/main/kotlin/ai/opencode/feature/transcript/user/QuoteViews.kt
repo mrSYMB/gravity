@@ -3,7 +3,7 @@ package ai.opencode.feature.transcript.user
 import ai.opencode.core.R as CoreR
 import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
-import ai.opencode.core.ui.GravityLedPalette
+import ai.opencode.core.ui.ChatBubbleStyle
 import ai.opencode.core.ui.OpenCodeAlertDialog
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeTextStyles
@@ -11,13 +11,11 @@ import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.feature.media.TranscriptMetrics
 import ai.opencode.feature.transcript.R
-import ai.opencode.core.ui.drawerPanHorizontalScroller
 import ai.opencode.server.model.OpenCodeQuote
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,10 +26,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -47,9 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -202,94 +199,179 @@ private fun QuoteDialog(quote: OpenCodeQuote, onDismiss: () -> Unit) {
 }
 
 @Composable
-internal fun TranscriptQuoteCards(quotes: List<OpenCodeQuote>, trailingCorners: UserSurfaceCorners, modifier: Modifier = Modifier) {
+internal fun TranscriptQuoteCards(
+    quotes: List<OpenCodeQuote>,
+    trailingCorners: UserSurfaceCorners,
+    modifier: Modifier = Modifier,
+    standalone: Boolean = true,
+    isPending: Boolean = false,
+    onCopy: (String) -> Unit = {},
+    onRevertToHere: (() -> Unit)? = null,
+) {
     var opened by remember { mutableStateOf<OpenCodeQuote?>(null) }
+    var menu by remember { mutableStateOf(false) }
     opened?.let { QuoteDialog(it, onDismiss = { opened = null }) }
     val colors = OpenCodeTheme.colors
-    val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
-    val ledPalette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
+    val chatBubbleStyleId by remember { shared(SharedKeys.chatBubbleStyle).flow }.collectAsState()
+    val bubbleStyle = remember(chatBubbleStyleId) { ChatBubbleStyle.fromId(chatBubbleStyleId) }
     val dotColor = colors.text.copy(alpha = 0.05f)
+    val copyText = remember(quotes) {
+        quotes.joinToString("\n\n") { quote ->
+            val comment = quote.comment?.replace(Regex("""^@\[Quote\]\s*"""), "")?.trim().orEmpty()
+            if (comment.isNotEmpty()) "${quote.text.trim()}\n$comment" else quote.text.trim()
+        }
+    }
+    val hasMenu = !isPending && (copyText.isNotEmpty() || onRevertToHere != null)
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(TranscriptMetrics.clustered),
-    ) {
-        for ((index, quote) in quotes.withIndex()) {
-            val corners = if (index == quotes.lastIndex) trailingCorners else UserSurfaceCorners.round
-            val cardShape = corners.shape(12.dp)
-            val cleanedComment = quote.comment?.replace(Regex("""^@\[Quote\]\s*"""), "")?.trim().orEmpty()
-            Column(
-                modifier = Modifier
-                    .widthIn(min = 160.dp, max = 312.dp)
-                    .clip(cardShape)
-                    .background(colors.canvas.copy(alpha = 0.42f))
-                    .border(1.dp, colors.border.copy(alpha = 0.72f), cardShape)
-                    .drawBehind {
-                        val step = 8.dp.toPx()
-                        val dotRadius = 0.75.dp.toPx()
-                        var y = step / 2f
-                        while (y < size.height) {
-                            var x = step / 2f
-                            while (x < size.width) {
-                                drawCircle(color = dotColor, radius = dotRadius, center = Offset(x, y))
-                                x += step
-                            }
-                            y += step
-                        }
-                    }
-                    .clickable { opened = quote }
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    Canvas(Modifier.size(width = 14.dp, height = 9.dp)) {
-                        val cols = 3
-                        val rows = 2
-                        val dotR = 1.25.dp.toPx()
-                        val dx = (size.width - dotR * 2f) / (cols - 1).coerceAtLeast(1)
-                        val dy = (size.height - dotR * 2f) / (rows - 1).coerceAtLeast(1)
-                        for (r in 0 until rows) {
-                            for (c in 0 until cols) {
-                                val u = (c + r * 0.5f) / 2.5f
-                                drawCircle(
-                                    color = ledPalette.spectrum(u.coerceIn(0f, 1f), colors.isDark),
-                                    radius = dotR,
-                                    center = Offset(dotR + c * dx, dotR + r * dy),
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        text = if (quotes.size > 1) String.format(Locale.US, "BRICK %02d · QUOTE", index + 1) else "BRICK · QUOTE",
-                        style = OpenCodeTextStyles.caption2.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontFeatureSettings = "tnum",
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.7.sp,
-                        ),
-                        color = colors.secondaryText,
-                    )
+    @Composable
+    fun QuoteCardsStack(innerModifier: Modifier = Modifier) {
+        Column(
+            modifier = innerModifier,
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            for ((index, quote) in quotes.withIndex()) {
+                val cardShape = if (standalone) {
+                    RoundedCornerShape(12.dp)
+                } else {
+                    (if (index == quotes.lastIndex) trailingCorners else UserSurfaceCorners.round).shape(12.dp)
                 }
-                Text(
-                    text = quote.text,
-                    style = OpenCodeTextStyles.footnote,
-                    color = colors.secondaryText,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (cleanedComment.isNotEmpty()) {
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(colors.text.copy(alpha = 0.12f)))
-                    Text(
-                        text = cleanedComment,
-                        style = UserBubbleTextStyle.copy(fontSize = 14.sp, lineHeight = 20.sp),
-                        color = colors.text,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                val cleanedComment = quote.comment?.replace(Regex("""^@\[Quote\]\s*"""), "")?.trim().orEmpty()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(cardShape)
+                        .background(colors.canvas.copy(alpha = 0.42f))
+                        .border(1.dp, colors.border.copy(alpha = 0.72f), cardShape)
+                        .drawBehind {
+                            val step = 8.dp.toPx()
+                            val dotRadius = 0.75.dp.toPx()
+                            var y = step / 2f
+                            while (y < size.height) {
+                                var x = step / 2f
+                                while (x < size.width) {
+                                    drawCircle(color = dotColor, radius = dotRadius, center = Offset(x, y))
+                                    x += step
+                                }
+                                y += step
+                            }
+                        }
+                        .combinedClickable(
+                            onClick = { opened = quote },
+                            onLongClick = if (hasMenu) ({ menu = true }) else null,
+                        )
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = String.format(Locale.US, "BRICK %02d", index + 1),
+                            style = OpenCodeTextStyles.caption2.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontFeatureSettings = "tnum",
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.7.sp,
+                            ),
+                            color = colors.text,
+                        )
+                        Text(
+                            text = "· QUOTE",
+                            style = OpenCodeTextStyles.caption2.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            color = colors.secondaryText,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .width(2.dp)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(1.dp))
+                                .background(colors.border),
+                        )
+                        Text(
+                            text = quote.text.trim(),
+                            style = OpenCodeTextStyles.footnote,
+                            color = colors.secondaryText,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (cleanedComment.isNotEmpty()) {
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.text.copy(alpha = 0.12f)))
+                        val textStyle = if (bubbleStyle == ChatBubbleStyle.TerminalMono) {
+                            UserBubbleTextStyle.copy(fontFamily = FontFamily.Monospace, fontSize = 13.5.sp, lineHeight = 19.sp)
+                        } else {
+                            UserBubbleTextStyle.copy(fontSize = 14.sp, lineHeight = 20.sp)
+                        }
+                        Text(
+                            text = cleanedComment,
+                            style = textStyle,
+                            color = colors.text,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+        Box {
+            if (standalone) {
+                val outerShape = RoundedCornerShape(topStart = 20.dp, topEnd = 8.dp, bottomEnd = 20.dp, bottomStart = 20.dp)
+                val fillColor = when (bubbleStyle) {
+                    ChatBubbleStyle.Classic -> colors.userBubble
+                    ChatBubbleStyle.OledHairline -> colors.userBubble.copy(alpha = 0.25f)
+                    ChatBubbleStyle.TerminalMono -> colors.userBubble.copy(alpha = 0.72f)
+                }
+                val borderColor = when (bubbleStyle) {
+                    ChatBubbleStyle.Classic -> Color.Transparent
+                    ChatBubbleStyle.OledHairline -> colors.text.copy(alpha = 0.22f)
+                    ChatBubbleStyle.TerminalMono -> colors.border
+                }
+                Row(
+                    modifier = Modifier
+                        .widthIn(min = 160.dp, max = 312.dp)
+                        .clip(outerShape)
+                        .background(fillColor)
+                        .then(if (borderColor != Color.Transparent) Modifier.border(1.dp, borderColor, outerShape) else Modifier)
+                        .then(if (hasMenu) Modifier.combinedClickable(onClick = {}, onLongClick = { menu = true }) else Modifier)
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (bubbleStyle == ChatBubbleStyle.TerminalMono) {
+                        Box(
+                            modifier = Modifier
+                                .width(2.5.dp)
+                                .height(28.dp)
+                                .clip(CircleShape)
+                                .background(colors.text.copy(alpha = 0.45f)),
+                        )
+                    }
+                    QuoteCardsStack(Modifier.weight(1f, fill = false))
+                }
+            } else {
+                QuoteCardsStack(Modifier.widthIn(min = 160.dp, max = 312.dp))
+            }
+            if (hasMenu) {
+                UserMessageMenu(menu, { menu = false }) {
+                    val dismiss = { menu = false }
+                    if (copyText.isNotEmpty()) {
+                        UserMenuItem(stringResource(CoreR.string.common_copy), "square.on.square", dismiss) { onCopy(copyText) }
+                    }
+                    if (onRevertToHere != null) {
+                        UserMenuItem(stringResource(R.string.transcript_message_revert_to_here), "arrow.uturn.backward", dismiss, onClick = onRevertToHere)
+                    }
                 }
             }
         }

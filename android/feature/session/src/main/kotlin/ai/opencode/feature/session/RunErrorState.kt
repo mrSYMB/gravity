@@ -6,6 +6,7 @@ import ai.opencode.core.dependencies.dependency
 import ai.opencode.core.store.Effect
 import ai.opencode.feature.session.SessionFeature.State
 import ai.opencode.feature.composer.ComposerFileAttachment
+import ai.opencode.feature.composer.ComposerQuote
 import ai.opencode.feature.media.MediaReferenceClient
 import ai.opencode.feature.transcript.TranscriptEntry
 import ai.opencode.feature.transcript.rows.RunErrorState as TranscriptRunErrorState
@@ -13,6 +14,7 @@ import ai.opencode.feature.voice.VoiceHandoff
 import ai.opencode.server.model.OpenCodeImageAttachment
 import ai.opencode.server.model.OpenCodeOutgoingAttachment
 import ai.opencode.server.model.OpenCodePromptSource
+import ai.opencode.server.model.OpenCodeQuote
 import ai.opencode.server.model.OpenCodeRunError
 import ai.opencode.server.model.OpenCodeTranscriptFile
 import ai.opencode.server.model.OpenCodeTranscriptItem
@@ -95,6 +97,7 @@ fun State.restoredPrompt(messageID: String, uuid: UuidClient = dependency(UuidCl
     var images: List<OpenCodeImageAttachment> = emptyList()
     var files: List<OpenCodeTranscriptFile> = emptyList()
     var source: OpenCodePromptSource? = null
+    var quotes: List<OpenCodeQuote> = emptyList()
     for (item in visible) {
         if (TranscriptEntry.promptID(item) != messageID) continue
         matched = true
@@ -102,6 +105,7 @@ fun State.restoredPrompt(messageID: String, uuid: UuidClient = dependency(UuidCl
             is OpenCodeTranscriptItem.UserText -> {
                 text = item.text
                 source = item.source
+                quotes = item.quotes
             }
             is OpenCodeTranscriptItem.UserImages -> images = item.images
             is OpenCodeTranscriptItem.UserFiles -> files = item.files
@@ -110,13 +114,13 @@ fun State.restoredPrompt(messageID: String, uuid: UuidClient = dependency(UuidCl
     }
     if (!matched || source != null || VoiceHandoff.parse(text) != null) return null
     // A `media:<hash>` image or file restores from the memory cache, or empty with its hash for
-    // `stageRevert` to load; one the server no longer has can't come back.
+    // `stageRevert` to load; unavailable images are skipped so the rest of the message can still revert.
     val mediaReferences = dependency(MediaReferenceClient)
     val attachments = ArrayList<OpenCodeOutgoingAttachment>()
     for (image in images) {
-        if (image.isUnavailable) return null
+        if (image.isUnavailable) continue
         val data = if (image.data.isEmpty()) image.mediaHash?.let(mediaReferences.cachedData) ?: ByteArray(0) else image.data
-        if (data.isEmpty() && image.mediaHash == null) return null
+        if (data.isEmpty() && image.mediaHash == null) continue
         attachments += OpenCodeOutgoingAttachment(
             id = uuid.next().toString(), data = data, mime = image.mime ?: imageMIME(data),
             name = image.name, mediaHash = image.mediaHash, byteCount = image.byteCount,
@@ -149,7 +153,10 @@ fun State.restoredPrompt(messageID: String, uuid: UuidClient = dependency(UuidCl
             else -> return null
         }
     }
-    return PendingPrompt(messageID = messageID, text = text, attachments = attachments, files = composerFiles, requestEpoch = 0)
+    val restoredQuotes = quotes.map {
+        ComposerQuote(id = uuid.next().toString(), text = it.text, comment = it.comment, isBrick = it.isBrick, attachments = it.attachments)
+    }
+    return PendingPrompt(messageID = messageID, text = text, attachments = attachments, files = composerFiles, quotes = restoredQuotes, requestEpoch = 0)
 }
 
 private fun OpenCodeOutgoingAttachment.withMediaHash(hash: String?): OpenCodeOutgoingAttachment =

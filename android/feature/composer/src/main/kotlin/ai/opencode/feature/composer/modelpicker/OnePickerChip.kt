@@ -179,25 +179,19 @@ fun OnePickerChip(
             if (scale != null && !besideAgent && OnePickerTunables.CHIP_SHOWS_LEVEL_WORD && levelLabel != null) {
                 OnePickerChipRoll(levelLabel, animates, reduceMotion, label = "onePickerLevel") { word ->
                     when (chipStyle) {
-                        ComposerChipStyle.TwoLineAccent -> Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            GravityLedEffortStrip(litCount = ledCount, isBar = false)
-                            Text(
-                                word,
-                                style = OpenCodeTextStyles.caption1.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 11.5.sp,
-                                    lineHeight = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                                color = colors.secondaryText,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
+                        ComposerChipStyle.TwoLineAccent -> Text(
+                            word,
+                            style = OpenCodeTextStyles.caption1.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.5.sp,
+                                lineHeight = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                            color = accentColor,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                         ComposerChipStyle.TwoLineLedBar -> Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -272,21 +266,20 @@ fun OnePickerChip(
                 OnePickerChipRoll(levelLabel, animates, reduceMotion, label = "onePickerLevel") { word ->
                     when (chipStyle) {
                         ComposerChipStyle.CleanAccent -> Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text("·", style = ChipTextStyle, color = colors.tertiaryText)
-                            GravityLedEffortStrip(litCount = ledCount, isBar = false)
                             Text(
                                 word,
                                 style = OpenCodeTextStyles.caption1.copy(
                                     fontFamily = FontFamily.Monospace,
-                                    fontSize = 12.sp,
+                                    fontSize = 12.5.sp,
                                     lineHeight = 14.sp,
-                                    fontWeight = FontWeight.Medium,
+                                    fontWeight = FontWeight.SemiBold,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
-                                color = colors.secondaryText,
+                                color = accentColor,
                                 maxLines = 1,
                                 softWrap = false,
                             )
@@ -324,10 +317,10 @@ fun OnePickerChip(
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 12.sp,
                                     lineHeight = 14.sp,
-                                    fontWeight = FontWeight.Medium,
+                                    fontWeight = FontWeight.SemiBold,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
-                                color = colors.secondaryText,
+                                color = accentColor,
                                 maxLines = 1,
                                 softWrap = false,
                             )

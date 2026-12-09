@@ -21,6 +21,7 @@ import ai.opencode.server.OpenCodeClientError
 import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.model.OpenCodeOutgoingAttachment
 import ai.opencode.server.model.PastedText
+import kotlinx.coroutines.CancellationException
 import java.util.UUID
 
 // A send's draft back in the composer, and reverts.
@@ -80,13 +81,24 @@ internal fun SessionFeature.stageRevert(
         Effect.run<Action> { send ->
             try {
                 client.stageRevert(server, sessionID, messageID)
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: OpenCodeClientError) {
                 send(Action.MessageReverted(sessionID, messageID, restoring, error))
+                return@run
+            } catch (error: Exception) {
+                send(Action.MessageReverted(sessionID, messageID, restoring, OpenCodeClientError(error.message?.ifBlank { null } ?: "Revert failed")))
                 return@run
             }
             // A `media:<hash>` attachment comes back without its bytes: load them so Edit's
             // composer shows the image (or Pasted Text card) again.
-            val hydrated = restoring.copy(attachments = restoring.attachments.map { attachment -> hydrated(attachment, server, references) })
+            val hydrated = try {
+                restoring.copy(attachments = restoring.attachments.map { attachment -> hydrated(attachment, server, references) })
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                restoring
+            }
             send(Action.MessageReverted(sessionID, messageID, hydrated, null))
         }.cancellable(SessionFeature.CancelID.Revert, cancelInFlight = true),
     )

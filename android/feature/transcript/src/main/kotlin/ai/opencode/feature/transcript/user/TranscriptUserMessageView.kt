@@ -208,6 +208,10 @@ private fun UserMessage(
                             displayQuotes,
                             trailingCorners = corners(Surface.Quotes),
                             modifier = Modifier.graphicsLayer { alpha = dim },
+                            standalone = bubbleText.isEmpty() && effectiveBricks == null,
+                            isPending = isPending,
+                            onCopy = onCopy,
+                            onRevertToHere = onRevertToHere,
                         )
                     }
                     message.location?.let {
@@ -221,6 +225,9 @@ private fun UserMessage(
                             isPending = isPending,
                             onPreviewImage = onPreviewImage,
                             modifier = Modifier.graphicsLayer { alpha = dim },
+                            rawText = message.displayText,
+                            onCopy = onCopy,
+                            onRevertToHere = onRevertToHere,
                         )
                     } else if (bubbleText.isNotEmpty()) {
                         TranscriptUserBubble(

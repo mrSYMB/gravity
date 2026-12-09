@@ -1,19 +1,21 @@
 package ai.opencode.feature.transcript.user
 
+import ai.opencode.core.R as CoreR
 import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.ui.ChatBubbleStyle
-import ai.opencode.core.ui.GravityLedPalette
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.feature.media.TranscriptImagePreview
+import ai.opencode.feature.transcript.R
 import ai.opencode.server.model.OpenCodeImageAttachment
 import ai.opencode.server.model.OpenCodeQuote
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +25,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -32,15 +33,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -218,12 +220,14 @@ internal fun TranscriptBrickBubble(
     isPending: Boolean,
     onPreviewImage: (TranscriptImagePreview) -> Unit,
     modifier: Modifier = Modifier,
+    rawText: String = "",
+    onCopy: (String) -> Unit = {},
+    onRevertToHere: (() -> Unit)? = null,
 ) {
     val colors = OpenCodeTheme.colors
-    val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
-    val ledPalette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
     val chatBubbleStyleId by remember { shared(SharedKeys.chatBubbleStyle).flow }.collectAsState()
     val bubbleStyle = remember(chatBubbleStyleId) { ChatBubbleStyle.fromId(chatBubbleStyleId) }
+    var menu by remember { mutableStateOf(false) }
 
     val outerShape = RoundedCornerShape(topStart = 20.dp, topEnd = 8.dp, bottomEnd = 20.dp, bottomStart = 20.dp)
     val fillColor = when (bubbleStyle) {
@@ -236,54 +240,77 @@ internal fun TranscriptBrickBubble(
         ChatBubbleStyle.OledHairline -> colors.text.copy(alpha = 0.22f)
         ChatBubbleStyle.TerminalMono -> colors.border
     }
+    val hasMenu = !isPending && (rawText.isNotEmpty() || onRevertToHere != null)
 
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-        Row(
-            modifier = Modifier
-                .widthIn(min = 160.dp, max = 312.dp)
-                .clip(outerShape)
-                .background(fillColor)
-                .then(if (borderColor != Color.Transparent) Modifier.border(1.dp, borderColor, outerShape) else Modifier)
-                .padding(10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (bubbleStyle == ChatBubbleStyle.TerminalMono) {
-                Box(
-                    modifier = Modifier
-                        .width(2.5.dp)
-                        .height(28.dp)
-                        .clip(CircleShape)
-                        .background(colors.text.copy(alpha = 0.45f)),
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f, fill = false),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
+        Box {
+            Row(
+                modifier = Modifier
+                    .widthIn(min = 160.dp, max = 312.dp)
+                    .clip(outerShape)
+                    .background(fillColor)
+                    .then(if (borderColor != Color.Transparent) Modifier.border(1.dp, borderColor, outerShape) else Modifier)
+                    .then(
+                        if (hasMenu) {
+                            Modifier.combinedClickable(
+                                onClick = {},
+                                onLongClick = { menu = true },
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .padding(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                for (brick in parsed.bricks) {
-                    val brickImages = parsed.resolvedImageIndices(brick).mapNotNull { allImages.getOrNull(it) }
-                    CompactBrickSection(
-                        messageID = messageID,
-                        brick = brick,
-                        images = brickImages,
-                        ledPalette = ledPalette,
-                        bubbleStyle = bubbleStyle,
-                        isPending = isPending,
-                        onPreviewImage = onPreviewImage,
+                if (bubbleStyle == ChatBubbleStyle.TerminalMono) {
+                    Box(
+                        modifier = Modifier
+                            .width(2.5.dp)
+                            .height(28.dp)
+                            .clip(CircleShape)
+                            .background(colors.text.copy(alpha = 0.45f)),
                     )
                 }
-                if (parsed.trailingText.isNotEmpty()) {
-                    TranscriptBrickDottedLine(colors.text.copy(alpha = 0.14f))
-                    val textStyle = if (bubbleStyle == ChatBubbleStyle.TerminalMono) {
-                        UserBubbleTextStyle.copy(fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 21.sp)
-                    } else {
-                        UserBubbleTextStyle.copy(fontSize = 15.sp, lineHeight = 22.sp)
+                Column(
+                    modifier = Modifier.weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    for (brick in parsed.bricks) {
+                        val brickImages = parsed.resolvedImageIndices(brick).mapNotNull { allImages.getOrNull(it) }
+                        CompactBrickSection(
+                            messageID = messageID,
+                            brick = brick,
+                            images = brickImages,
+                            bubbleStyle = bubbleStyle,
+                            isPending = isPending,
+                            onPreviewImage = onPreviewImage,
+                        )
                     }
-                    Text(
-                        text = parsed.trailingText,
-                        style = textStyle,
-                        color = colors.text,
-                    )
+                    if (parsed.trailingText.isNotEmpty()) {
+                        TranscriptBrickDottedLine(colors.text.copy(alpha = 0.14f))
+                        val textStyle = if (bubbleStyle == ChatBubbleStyle.TerminalMono) {
+                            UserBubbleTextStyle.copy(fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 21.sp)
+                        } else {
+                            UserBubbleTextStyle.copy(fontSize = 15.sp, lineHeight = 22.sp)
+                        }
+                        Text(
+                            text = parsed.trailingText,
+                            style = textStyle,
+                            color = colors.text,
+                        )
+                    }
+                }
+            }
+            if (hasMenu) {
+                UserMessageMenu(menu, { menu = false }) {
+                    val dismiss = { menu = false }
+                    if (rawText.isNotEmpty()) {
+                        UserMenuItem(stringResource(CoreR.string.common_copy), "square.on.square", dismiss) { onCopy(rawText) }
+                    }
+                    if (onRevertToHere != null) {
+                        UserMenuItem(stringResource(R.string.transcript_message_revert_to_here), "arrow.uturn.backward", dismiss, onClick = onRevertToHere)
+                    }
                 }
             }
         }
@@ -296,7 +323,6 @@ private fun CompactBrickSection(
     messageID: String?,
     brick: ParsedTranscriptBrick,
     images: List<OpenCodeImageAttachment>,
-    ledPalette: GravityLedPalette,
     bubbleStyle: ChatBubbleStyle,
     isPending: Boolean,
     onPreviewImage: (TranscriptImagePreview) -> Unit,
@@ -342,7 +368,7 @@ private fun CompactBrickSection(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
-                        BrickCardHeader(number = brick.number, badge = "IMG", ledPalette = ledPalette)
+                        BrickCardHeader(number = brick.number, badge = "IMG")
                         if (brick.body.isNotEmpty()) {
                             Text(
                                 text = brick.body,
@@ -369,7 +395,7 @@ private fun CompactBrickSection(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    BrickCardHeader(number = brick.number, badge = "TEXT", ledPalette = ledPalette)
+                    BrickCardHeader(number = brick.number, badge = "TEXT")
                     if (brick.body.isNotEmpty()) {
                         Text(
                             text = brick.body,
@@ -389,7 +415,6 @@ private fun CompactBrickSection(
                         BrickCardHeader(
                             number = brick.number,
                             badge = brickSummaryBadge(images.size, brick.fileLabels.size),
-                            ledPalette = ledPalette,
                         )
                         if (brick.body.isNotEmpty()) {
                             Text(
@@ -460,30 +485,12 @@ private fun CompactBrickSection(
 private fun BrickCardHeader(
     number: Int,
     badge: String,
-    ledPalette: GravityLedPalette,
 ) {
     val colors = OpenCodeTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Canvas(Modifier.size(width = 14.dp, height = 9.dp)) {
-            val cols = 3
-            val rows = 2
-            val dotR = 1.25.dp.toPx()
-            val dx = (size.width - dotR * 2f) / (cols - 1).coerceAtLeast(1)
-            val dy = (size.height - dotR * 2f) / (rows - 1).coerceAtLeast(1)
-            for (r in 0 until rows) {
-                for (c in 0 until cols) {
-                    val u = (c + r * 0.5f) / 2.5f
-                    drawCircle(
-                        color = ledPalette.spectrum(u.coerceIn(0f, 1f), colors.isDark),
-                        radius = dotR,
-                        center = Offset(dotR + c * dx, dotR + r * dy),
-                    )
-                }
-            }
-        }
         Text(
             text = String.format(Locale.US, "BRICK %02d", number),
             style = OpenCodeTextStyles.caption2.copy(

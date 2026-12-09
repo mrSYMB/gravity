@@ -938,4 +938,71 @@ class MgyApiTest {
         assertEquals(orchestrator.ref("medium"), indexed.toGroupedRef("orch-neon-medium"))
     }
 
+    @Test
+    fun stageRevertPaginatesAndRejectsUnsafeTrailingDigitsInUuid() = runBlocking {
+        val gateway = MockWebServer()
+        // Page 1 has no match and advertises hasMore=true, nextOffset=120.
+        gateway.enqueue(MockResponse().setBody("""{"messages":[{"id":"step-9","type":"agent","stepIndex":9}],"hasMore":true,"nextOffset":120}"""))
+        // Page 2 has the target user message on stepIndex=2.
+        gateway.enqueue(MockResponse().setBody("""{"messages":[{"id":"step-2","type":"user","clientMessageId":"client-abc-999","stepIndex":2}],"hasMore":false,"nextOffset":0}"""))
+        gateway.enqueue(MockResponse().setBody("""{"status":"ok","cascadeId":"ses-1","targetStepIndex":1}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "unused", "token")
+            val client = MgyOpenCodeClient.liveValue
+            assertTrue(client.commitsRevertImmediately)
+            client.stageRevert(server, "ses-1", "client-abc-999")
+            assertEquals("/gateway/cascade/messages?cascadeId=ses-1&limit=120", gateway.takeRequest().path)
+            assertEquals("/gateway/cascade/messages?cascadeId=ses-1&limit=120&offset=120", gateway.takeRequest().path)
+            val revertReq = gateway.takeRequest()
+            assertEquals("/gateway/cascade/revert/execute", revertReq.path)
+            val body = kotlinx.serialization.json.Json.parseToJsonElement(revertReq.body.readUtf8()).jsonObject
+            assertEquals(2, body["stepIndex"]?.jsonPrimitive?.content?.toInt())
+        } finally {
+            gateway.shutdown()
+        }
+
+        val badIdGateway = MockWebServer()
+        badIdGateway.enqueue(MockResponse().setBody("""{"messages":[],"hasMore":false,"nextOffset":0}"""))
+        badIdGateway.start()
+        try {
+            val server = OpenCodeServer(badIdGateway.url("/").toString(), "unused", "token")
+            var threw = false
+            try {
+                MgyOpenCodeClient.liveValue.stageRevert(server, "ses-1", "550e8400-e29b-41d4-a716-446655440000")
+            } catch (_: OpenCodeClientError) {
+                threw = true
+            }
+            assertTrue("Must not parse trailing digits of a UUID as stepIndex", threw)
+        } finally {
+            badIdGateway.shutdown()
+        }
+    }
+
+    @Test
+    fun setPendingInputDeliveryAliasesReplacementIdInTranscript() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"queuedMessages":[{"id":"queue-1","clientMessageId":"orig-queued-id","text":"Queued text"}]}"""))
+        gateway.enqueue(MockResponse().setBody("""{}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "unused", "token")
+            val client = MgyOpenCodeClient.liveValue
+            client.setPendingInputDelivery(server, "ses-1", "orig-queued-id", ai.opencode.server.model.OpenCodeDelivery.Steer)
+
+            gateway.takeRequest() // messages(1)
+            val sendReq = gateway.takeRequest()
+            val replacementId = sendReq.getHeader("X-Client-Message-Id")!!
+            assertTrue(replacementId.isNotBlank() && replacementId != "orig-queued-id")
+            assertEquals("orig-queued-id", sendReq.getHeader("X-Supersedes-Client-Message-Id"))
+
+            gateway.enqueue(MockResponse().setBody("""{"messages":[{"id":"step-4","type":"user","text":"Queued text","clientMessageId":"$replacementId","stepIndex":4}],"status":"CASCADE_RUN_STATUS_IDLE"}"""))
+            val items = client.transcript(server, "ses-1", 50)
+            val userText = items.single() as ai.opencode.server.model.OpenCodeTranscriptItem.UserText
+            assertEquals("orig-queued-id", userText.id)
+        } finally {
+            gateway.shutdown()
+        }
+    }
+
 }

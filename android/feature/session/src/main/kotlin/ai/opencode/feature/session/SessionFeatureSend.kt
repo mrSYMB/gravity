@@ -179,8 +179,12 @@ internal fun SessionFeature.reduceSending(state: State, action: Action): Reduced
                             val error = try {
                                 client.stageRevert(server, session.id, message.id)
                                 null
+                            } catch (error: CancellationException) {
+                                throw error
                             } catch (error: OpenCodeClientError) {
                                 error
+                            } catch (error: Exception) {
+                                OpenCodeClientError(error.message?.ifBlank { null } ?: "Undo failed")
                             }
                             send(Action.LastMessageUndone(session.id, message.id, message.text, error))
                         }.cancellable(SessionFeature.CancelID.Revert, cancelInFlight = true),
@@ -200,19 +204,34 @@ internal fun SessionFeature.reduceSending(state: State, action: Action): Reduced
                 haptics.play(Haptic.error)
                 return Reduced(appendInfo(next, localized(R.string.session_undo_message_failed, error.message)))
             }
+            val prompt = PendingPrompt(messageID = action.messageID, text = action.text, attachments = emptyList(), requestEpoch = 0)
+            if (openCodeClient.commitsRevertImmediately) {
+                next = next.setRevertMessageID(action.messageID).dropUndone().setRevertMessageID(null)
+                next = returnToComposer(prompt, next, appendText = true, preferReturnedLocation = true)
+                return Reduced(
+                    next,
+                    Effect.merge(
+                        publishCache(next),
+                        Effect.send(Action.RefreshRequested(RefreshReason.Invalidation)),
+                    ),
+                )
+            }
             next = next.setRevertMessageID(action.messageID)
-            next = fillComposerDraft(
-                PendingPrompt(messageID = action.messageID, text = action.text, attachments = emptyList(), requestEpoch = 0),
-                next,
-                focus = false,
-            )
+            next = fillComposerDraft(prompt, next, focus = false)
             return Reduced(next, publishCache(next))
         }
 
         is Action.RevertToHereTapped -> {
             val session = state.session
-            if (state.isRunning || state.isUndoingLastMessage || session == null) return Reduced(state)
-            val restored = state.restoredPrompt(action.messageID, uuid) ?: return Reduced(state)
+            if (state.isRunning || state.isUndoingLastMessage || session == null) {
+                AppLog.send.notice { "revert skipped: running=${state.isRunning} undoing=${state.isUndoingLastMessage} hasSession=${session != null}" }
+                return Reduced(state)
+            }
+            val restored = state.restoredPrompt(action.messageID, uuid)
+            if (restored == null) {
+                AppLog.send.notice { "revert skipped: restoredPrompt returned null for messageID=${action.messageID}" }
+                return Reduced(state)
+            }
             haptics.play(Haptic.confirm)
             return stageRevert(action.messageID, session.id, restored, state)
         }
@@ -222,6 +241,18 @@ internal fun SessionFeature.reduceSending(state: State, action: Action): Reduced
             if (state.isRunning || !state.isUndoingLastMessage) return Reduced(state.copy(isUndoingLastMessage = false))
             var next = state.copy(isUndoingLastMessage = false)
             action.error?.let { return reportRevertError(it, next) }
+            if (openCodeClient.commitsRevertImmediately) {
+                next = next.setRevertMessageID(action.messageID).dropUndone().setRevertMessageID(null)
+                next = returnToComposer(action.restored, next, appendText = true, preferReturnedLocation = true)
+                if (next.parkedComposer == null) next = next.copy(composerFocusRequest = next.composerFocusRequest + 1)
+                return Reduced(
+                    next,
+                    Effect.merge(
+                        publishCache(next),
+                        Effect.send(Action.RefreshRequested(RefreshReason.Invalidation)),
+                    ),
+                )
+            }
             next = next.setRevertMessageID(action.messageID)
             next = fillComposerDraft(action.restored, next)
             return Reduced(next, publishCache(next))
@@ -239,8 +270,12 @@ internal fun SessionFeature.reduceSending(state: State, action: Action): Reduced
                     val error = try {
                         client.clearRevert(server, session.id)
                         null
+                    } catch (error: CancellationException) {
+                        throw error
                     } catch (error: OpenCodeClientError) {
                         error
+                    } catch (error: Exception) {
+                        OpenCodeClientError(error.message?.ifBlank { null } ?: "Redo failed")
                     }
                     send(Action.Redone(session.id, error))
                 }.cancellable(SessionFeature.CancelID.Revert, cancelInFlight = true),

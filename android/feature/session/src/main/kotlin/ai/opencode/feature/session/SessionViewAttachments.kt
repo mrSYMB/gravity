@@ -775,7 +775,7 @@ fun PendingAttachmentsRow(
                 modifier = itemMotion(key),
             ) {
                 Box(Modifier.height(rowHeight), contentAlignment = Alignment.TopStart) {
-                    val brickNumber = if (quote.isBrick) quotes.takeWhile { it.id != quote.id }.count { it.isBrick } + 1 else 0
+                    val brickNumber = quotes.indexOfFirst { it.id == quote.id } + 1
                     ComposerQuoteCard(quote, radius = radius, brickNumber = brickNumber, onOpen = { onOpenQuote(quote.id) })
                 }
             }

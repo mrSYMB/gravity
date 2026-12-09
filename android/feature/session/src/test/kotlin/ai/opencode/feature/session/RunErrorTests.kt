@@ -951,6 +951,85 @@ class RunErrorTests {
         assertEquals("", store.state.draft)
     }
 
+    @Test fun restoredPromptSkipsUnavailableImagesAndRestoresTextAndAvailableImages() = sessionTest { h ->
+        val items = listOf(
+            OpenCodeTranscriptItem.UserImages(
+                id = "msg_img-images",
+                images = listOf(
+                    OpenCodeImageAttachment(id = "img_gone", isUnavailable = true),
+                    OpenCodeImageAttachment(id = "img_empty", data = ByteArray(0), mediaHash = null),
+                    OpenCodeImageAttachment(id = "img_ok", data = pngData, mime = "image/png"),
+                ),
+            ),
+            OpenCodeTranscriptItem.UserText(id = "msg_img", text = "Keep this text"),
+            OpenCodeTranscriptItem.AssistantMarkdown(id = "msg_reply-text-0", text = "Reply"),
+        )
+        val initial = h.state(items)
+        val restored = assertNotNullValue(initial.restoredPrompt("msg_img", UuidClient.incrementing()))
+        assertEquals("Keep this text", restored.text)
+        assertEquals(1, restored.attachments.size)
+        assertEquals(pngData.toList(), restored.attachments.single().data.toList())
+    }
+
+    @Test fun stageRevertNonClientExceptionResetsUndoingFlagAndShowsError() = sessionTest { h ->
+        val haptics = HapticsRecorder()
+        val store = h.store(h.state(failedTurn, draft = "Untouched")) {
+            this[HapticsClient] = haptics.client
+            this[UuidClient] = UuidClient.incrementing()
+            this[OpenCodeClient] = this[OpenCodeClient].copy(
+                stageRevert = { _, _, _ -> throw IllegalStateException("Unexpected JSON failure") },
+            )
+        }
+
+        store.send(Action.RevertToHereTapped("msg_earlier")) { it.copy(isUndoingLastMessage = true) }
+        store.receive(Action.MessageReverted::class) {
+            it.copy(
+                isUndoingLastMessage = false,
+                items = it.items + OpenCodeTranscriptItem.Info(
+                    id = "info-00000000-0000-0000-0000-000000000000",
+                    text = "Couldn’t revert: Unexpected JSON failure",
+                ),
+            )
+        }
+        assertEquals(listOf("confirm", "error"), haptics.log.map { it.name })
+        store.finish()
+    }
+
+    @Test fun immediateCommitRevertClearsHistoryKeepsDraftAcrossNullSnapshotAndRefreshes() = sessionTest { h ->
+        val items = listOf(
+            OpenCodeTranscriptItem.UserText(id = "msg_earlier", text = "First prompt"),
+            OpenCodeTranscriptItem.AssistantMarkdown(id = "msg_hello-text-0", text = "Hello"),
+            OpenCodeTranscriptItem.UserText(id = "msg_ask", text = "Second prompt"),
+            OpenCodeTranscriptItem.AssistantMarkdown(id = "msg_reply-text-0", text = "On it"),
+        )
+        val store = h.store(h.state(items, draft = "Existing")) {
+            this[UuidClient] = UuidClient.incrementing()
+            this[OpenCodeClient] = this[OpenCodeClient].copy(
+                commitsRevertImmediately = true,
+                stageRevert = { _, _, _ -> },
+                getSession = { _, _ -> chatSession.copy(revertMessageID = null) },
+                transcript = { _, _, _ -> items.take(2) },
+                runningShells = { _, _ -> emptyList() },
+                familyPendingRequests = { _, _, _ -> OpenCodePendingRequests(permissions = emptyList(), forms = emptyList()) },
+                pendingInputs = { _, _ -> emptyList() },
+            )
+        }
+        store.exhaustive = false
+
+        store.send(Action.RevertToHereTapped("msg_ask")) { it.copy(isUndoingLastMessage = true) }
+        store.receive(Action.MessageReverted::class)
+        assertFalse(store.state.isUndoingLastMessage)
+        assertNull(store.state.session?.revertMessageID)
+        assertNull(store.state.undoSnapshot)
+        assertEquals("Existing\n\nSecond prompt", store.state.draft)
+        assertEquals(listOf("msg_earlier", "msg_hello-text-0"), store.state.items.map { it.id })
+
+        val snapshotWithNullRevert = store.state.session!!.copy(revertMessageID = null)
+        store.send(Action.SessionSnapshotUpdated(snapshotWithNullRevert))
+        assertEquals("Existing\n\nSecond prompt", store.state.draft)
+        h.skipInFlightEffects()
+    }
+
     private fun <T : Any> assertNotNullValue(value: T?): T {
         assertNotNull(value)
         return value!!

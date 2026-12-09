@@ -36,6 +36,33 @@ internal object MgyOpenCodeClient {
     /** Seeds a new stream; each collector owns its subsequent diff baseline. */
     private val latestSnapshots = ConcurrentHashMap<String, Map<String, MgyTrajectorySummary>>()
 
+    /** Maps replacement clientMessageIds created by Queue->Steer promotion back to the original queued inputID. */
+    private val promotedInputAliases = ConcurrentHashMap<String, String>()
+    private val aliasToActualClientID = ConcurrentHashMap<String, String>()
+
+    private fun recordPromotedAlias(originalInputID: String, replacementID: String) {
+        if (promotedInputAliases.size > 256) promotedInputAliases.clear()
+        if (aliasToActualClientID.size > 256) aliasToActualClientID.clear()
+        promotedInputAliases[replacementID] = originalInputID
+        aliasToActualClientID[originalInputID] = replacementID
+    }
+
+    private fun canonicalizePromotedIDs(update: MgyStreamUpdate): MgyStreamUpdate {
+        if (promotedInputAliases.isEmpty()) return update
+        var changed = false
+        val mapped = update.messages.map { message ->
+            val cid = message.clientMessageId
+            val original = if (cid != null) promotedInputAliases[cid] else null
+            if (original != null && original != cid) {
+                changed = true
+                message.copy(clientMessageId = original)
+            } else {
+                message
+            }
+        }
+        return if (changed) update.copy(messages = mapped) else update
+    }
+
     internal suspend fun activityGraph(server: OpenCodeServer, sessionID: String) = api(server).activityGraph(sessionID)
 
     /** The real cascade behind a client-generated new session id, so retries don't duplicate it. */
@@ -149,10 +176,10 @@ internal object MgyOpenCodeClient {
             }
         },
         transcript = { server, sessionID, limit ->
-            MgyMapping.transcript(api(server).messages(sessionID, limit, includeImages = true))
+            MgyMapping.transcript(canonicalizePromotedIDs(api(server).messages(sessionID, limit, includeImages = true)))
         },
         message = { server, sessionID, messageID ->
-            val items = MgyMapping.transcript(api(server).messages(sessionID, 80, includeImages = true))
+            val items = MgyMapping.transcript(canonicalizePromotedIDs(api(server).messages(sessionID, 80, includeImages = true)))
             items.filter { it.id == messageID || it.id.startsWith("$messageID-") }
                 .ifEmpty { throw OpenCodeClientError("Message not found", statusCode = 404) }
         },
@@ -206,7 +233,7 @@ internal object MgyOpenCodeClient {
         },
         isSessionActive = { server, sessionID -> runningNow(server, sessionID) },
         runMessages = { server, sessionID, cursor ->
-            val update = api(server).messages(sessionID, 80, cursor?.toIntOrNull())
+            val update = canonicalizePromotedIDs(api(server).messages(sessionID, 80, cursor?.toIntOrNull()))
             OpenCodeRunMessagesPage(update.messages.map { message ->
                 OpenCodeRunMessage(
                     id = message.clientMessageId ?: message.id,
@@ -297,14 +324,22 @@ internal object MgyOpenCodeClient {
                     }
                 }
                 val strategy = if (delivery == OpenCodeDelivery.Queue) 2 else DELIVERY_NEXT_INVOCATION
-                mgy.sendMessage(
-                    cascadeId = sessionID,
-                    text = queued.text,
-                    model = resolvedSendModel(server, sessionID),
-                    clientMessageId = ai.opencode.server.ServerIDClient.currentMessageID(),
-                    deliveryStrategy = strategy,
-                    extraHeaders = extraHeaders,
-                )
+                val replacementID = ai.opencode.server.ServerIDClient.currentMessageID()
+                recordPromotedAlias(inputID, replacementID)
+                try {
+                    mgy.sendMessage(
+                        cascadeId = sessionID,
+                        text = queued.text,
+                        model = resolvedSendModel(server, sessionID),
+                        clientMessageId = replacementID,
+                        deliveryStrategy = strategy,
+                        extraHeaders = extraHeaders,
+                    )
+                } catch (error: Throwable) {
+                    promotedInputAliases.remove(replacementID, inputID)
+                    aliasToActualClientID.remove(inputID, replacementID)
+                    throw error
+                }
                 if (queued.id.isNotBlank() && !queued.id.startsWith("queue-")) {
                     runCatching {
                         mgy.rpc("DeleteAgentMessage", buildJsonObject {
@@ -359,6 +394,7 @@ internal object MgyOpenCodeClient {
             api(server).backgroundTasks().tasks.map(MgyMapping::shell)
         },
         listsRunningShells = true,
+        commitsRevertImmediately = true,
         shell = { server, _, shellID ->
             val (sessionID, taskID) = MgyMapping.shellRef(shellID)
                 ?: throw OpenCodeClientError("Unknown Gravity shell", statusCode = 404)
@@ -413,12 +449,26 @@ internal object MgyOpenCodeClient {
         },
         stageRevert = { server, sessionID, messageID ->
             val mgy = api(server)
-            val update = mgy.messages(sessionID, 120)
-            val target = update.messages.firstOrNull {
-                it.id == messageID || it.clientMessageId == messageID || (it.id.isNotBlank() && messageID.startsWith("${it.id}-"))
+            val actualID = aliasToActualClientID[messageID]
+            fun matchesTarget(message: MgyMessage): Boolean =
+                message.id == messageID ||
+                    message.clientMessageId == messageID ||
+                    (actualID != null && message.clientMessageId == actualID) ||
+                    (message.id.isNotBlank() && messageID.startsWith("${message.id}-"))
+
+            var matched: MgyMessage? = null
+            var offset: Int? = null
+            for (page in 0 until 10) {
+                val update = mgy.messages(sessionID, 120, offset)
+                matched = update.messages.firstOrNull { it.type == "user" && matchesTarget(it) }
+                    ?: update.messages.firstOrNull(::matchesTarget)
+                if (matched != null) break
+                val next = update.nextOffset.takeIf { update.hasMore } ?: break
+                if (offset != null && next <= offset) break
+                offset = next
             }
-            val stepIndex = target?.stepIndex
-                ?: Regex("""(\d+)$""").find(messageID)?.groupValues?.get(1)?.toIntOrNull()
+            val stepIndex = matched?.stepIndex
+                ?: Regex("""^step-(\d+)(?:-.*)?$""").matchEntire(messageID)?.groupValues?.get(1)?.toIntOrNull()
                 ?: throw OpenCodeClientError("Could not locate step index for this message.")
             mgy.executeRevert(sessionID, stepIndex)
         },
@@ -447,7 +497,7 @@ internal object MgyOpenCodeClient {
             MgyMapping.export(sessionID, summary, pages.asReversed().flatten().distinctBy { it.id })
         },
         historyPage = { server, sessionID, cursor ->
-            val update = api(server).messages(sessionID, 80, cursor?.toIntOrNull(), includeImages = true)
+            val update = canonicalizePromotedIDs(api(server).messages(sessionID, 80, cursor?.toIntOrNull(), includeImages = true))
             OpenCodeTranscriptPage(MgyMapping.transcript(update), if (update.hasMore) update.nextOffset.toString() else null)
         },
         serverCapabilities = { server ->

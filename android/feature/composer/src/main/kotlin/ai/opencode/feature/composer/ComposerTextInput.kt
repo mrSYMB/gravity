@@ -45,6 +45,7 @@ import androidx.compose.foundation.text.input.placeCursorAtEnd
 import androidx.compose.foundation.text.input.then
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -94,6 +95,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
@@ -129,7 +131,7 @@ private const val INHERITED_KEYS_SETTLE_MILLIS = 1_000L
 private const val SELECTION_RESTORE_MILLIS = 1_000L
 
 /** How long keys must stay hidden before they count as having left the focused field. */
-private const val KEYS_LEFT_SETTLE_MILLIS = 250L
+private const val KEYS_LEFT_SETTLE_MILLIS = 450L
 
 /**
  * The field's selection, saved across an activity recreation. Restored only in the same
@@ -606,6 +608,7 @@ fun ComposerTextInput(
     focusRequest: Int = 0,
     onEdit: ((String, ComposerAutocompleteAction.CaretUpdate) -> Unit)? = null,
     isCovered: Boolean = false,
+    placeholder: String? = null,
 ) {
     // A dark/light or language switch recreates the activity, where iOS's text view keeps
     // its selection (and rotation, handled in place, keeps it here): the caret or selection comes
@@ -708,7 +711,7 @@ fun ComposerTextInput(
     }
 
     // Focus follows `isFocused`, settled after the update (iOS dispatches it to the next turn).
-    LaunchedEffect(isFocused, canTakeFocus) {
+    LaunchedEffect(isFocused, canTakeFocus, focusRequest) {
         awaitFrame()
         if (isFocused && !hasFocus && canTakeFocus && currentRefusesFocus?.invoke() != true) {
             focusRequester.requestFocus()
@@ -885,54 +888,14 @@ fun ComposerTextInput(
     // While the field is covered it reads as in an unfocused window, which hides them (the field
     // keeps its focus and keyboard); a hidden caret handle stays hidden until the next tap.
     val covered by rememberUpdatedState(isCovered || held)
-    // A tap's drop handle that would hang below the field sits over the control row (+, the
-    // model chip, Send) and takes the next tap meant for them. iOS shows no caret handle; this
-    // hides that one the same way, for two frames, so it stays hidden until the next tap.
-    var hidesCaretHandle by remember { mutableStateOf(false) }
     val coverableWindowInfo = remember(windowInfo) {
         object : WindowInfo by windowInfo {
-            override val isWindowFocused: Boolean get() = windowInfo.isWindowFocused && !covered && !hidesCaretHandle
+            override val isWindowFocused: Boolean get() = windowInfo.isWindowFocused && !covered
         }
     }
-    val caretHandleHeightPx = with(density) { 25.dp.toPx() }
     // The + menu or the drawer taking the interaction ends the text toolbar (iOS's edit
     // menu, Android's own fields), rather than just hiding it until it comes back over what moved in.
     val toolbar = remember(windowInfo) { CoverDismissedTextToolbar({ covered }, { windowInfo.isWindowFocused }) }
-
-    /** Whether a caret's drop handle would hang past the bottom of the field's [viewportHeight] (px). */
-    fun caretHandleHangsOut(viewportHeight: Float): Boolean {
-        val selection = state.selection
-        if (!selection.collapsed || state.text.isEmpty()) return false
-        val layout = controller.layout ?: return false
-        val offset = selection.end.coerceIn(0, layout.layoutInput.text.length)
-        val caret = runCatching { layout.getCursorRect(offset) }.getOrNull() ?: return false
-        return caret.bottom + currentInsetPx - scroll.value + caretHandleHeightPx > viewportHeight
-    }
-
-    /** Hides a caret handle that would hang below the field, once the field has settled. */
-    suspend fun hideCaretHandleIfItHangsOut(viewportHeight: () -> Float) {
-        awaitFrame()
-        awaitFrame()
-        if (!caretHandleHangsOut(viewportHeight())) return
-        hidesCaretHandle = true
-        try {
-            awaitFrame()
-            awaitFrame()
-        } finally {
-            hidesCaretHandle = false
-        }
-    }
-
-    // The keyboard rising squeezes a field: a handle that fit can end up hanging out.
-    // Checked once the field has settled and scrolled its caret back into view.
-    LaunchedEffect(scroll) {
-        snapshotFlow { scroll.viewportSize }.collectLatest { viewport ->
-            if (!hasFocus || viewport <= 0) return@collectLatest
-            delay(300)
-            snapshotFlow { scroll.isScrollInProgress }.first { !it }
-            hideCaretHandleIfItHangsOut { scroll.viewportSize.toFloat() }
-        }
-    }
 
     fun focusKeyboard() {
         if (controller.isFocusingFromSwipe) return
@@ -1153,9 +1116,6 @@ fun ComposerTextInput(
                         if (event.changes.size > 1 || (change.position - down.position).getDistance() > tapSlopPx) isTap = false
                         if (isTap && !change.pressed) {
                             noteTap(down.position, down.uptimeMillis, change.uptimeMillis, size.height.toFloat())
-                            // The field places the caret and shows its handle on this up.
-                            val viewportHeight = size.height.toFloat()
-                            settleScope.launch { hideCaretHandleIfItHangsOut { viewportHeight } }
                         }
                         tracker.addPosition(change.uptimeMillis, change.position)
                         controller.swipeLatestUptime = change.uptimeMillis
@@ -1259,7 +1219,7 @@ fun ComposerTextInput(
             inputTransformation = inputTransformation,
             outputTransformation = autocompleteBridge?.takeIf { styling != null }?.outputTransformation,
             textStyle = textStyle.copy(color = OpenCodeTheme.colors.text),
-            cursorBrush = SolidColor(OpenCodeTheme.colors.accent),
+            cursorBrush = SolidColor(OpenCodeTheme.colors.text),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Sentences,
                 imeAction = if (returnKeySends) ImeAction.Send else ImeAction.Default,
@@ -1291,6 +1251,15 @@ fun ComposerTextInput(
             },
             decorator = { innerTextField ->
                 Box {
+                    if (!placeholder.isNullOrEmpty() && state.text.isEmpty()) {
+                        Text(
+                            placeholder,
+                            style = textStyle,
+                            color = OpenCodeTheme.colors.tertiaryText,
+                            maxLines = 1,
+                            modifier = Modifier.clearAndSetSemantics { },
+                        )
+                    }
                     innerTextField()
                     if (autocompleteBridge != null) AutocompleteInlineChips(autocompleteBridge)
                 }

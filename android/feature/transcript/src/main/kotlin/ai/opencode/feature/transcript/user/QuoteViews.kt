@@ -13,6 +13,7 @@ import ai.opencode.feature.media.TranscriptMetrics
 import ai.opencode.feature.transcript.R
 import ai.opencode.core.ui.drawerPanHorizontalScroller
 import ai.opencode.server.model.OpenCodeQuote
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -207,9 +208,7 @@ internal fun TranscriptQuoteCards(quotes: List<OpenCodeQuote>, trailingCorners: 
     val colors = OpenCodeTheme.colors
     val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
     val ledPalette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
-    val ledAccent = remember(ledPalette, colors.isDark) { ledPalette.accent(colors.isDark) }
-    val dotColor = colors.text.copy(alpha = 0.065f)
-    val badgeShape = RoundedCornerShape(4.dp)
+    val dotColor = colors.text.copy(alpha = 0.05f)
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -238,27 +237,34 @@ internal fun TranscriptQuoteCards(quotes: List<OpenCodeQuote>, trailingCorners: 
                             }
                             y += step
                         }
-                        val barX = 10.dp.toPx()
-                        val barInsetY = 8.dp.toPx()
-                        val barWidth = 3.dp.toPx()
-                        val barHeight = (size.height - barInsetY * 2f).coerceAtLeast(8.dp.toPx())
-                        drawRoundRect(
-                            color = ledAccent,
-                            topLeft = Offset(barX, barInsetY),
-                            size = Size(barWidth, barHeight),
-                            cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
-                        )
                     }
                     .clickable { opened = quote }
-                    .padding(start = 20.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
+                    Canvas(Modifier.size(width = 14.dp, height = 9.dp)) {
+                        val cols = 3
+                        val rows = 2
+                        val dotR = 1.25.dp.toPx()
+                        val dx = (size.width - dotR * 2f) / (cols - 1).coerceAtLeast(1)
+                        val dy = (size.height - dotR * 2f) / (rows - 1).coerceAtLeast(1)
+                        for (r in 0 until rows) {
+                            for (c in 0 until cols) {
+                                val u = (c + r * 0.5f) / 2.5f
+                                drawCircle(
+                                    color = ledPalette.spectrum(u.coerceIn(0f, 1f), colors.isDark),
+                                    radius = dotR,
+                                    center = Offset(dotR + c * dx, dotR + r * dy),
+                                )
+                            }
+                        }
+                    }
                     Text(
-                        text = if (quotes.size > 1) String.format(Locale.US, "QUOTE %02d", index + 1) else "QUOTE",
+                        text = if (quotes.size > 1) String.format(Locale.US, "BRICK %02d · QUOTE", index + 1) else "BRICK · QUOTE",
                         style = OpenCodeTextStyles.caption2.copy(
                             fontFamily = FontFamily.Monospace,
                             fontFeatureSettings = "tnum",
@@ -266,19 +272,6 @@ internal fun TranscriptQuoteCards(quotes: List<OpenCodeQuote>, trailingCorners: 
                             letterSpacing = 0.7.sp,
                         ),
                         color = colors.secondaryText,
-                    )
-                    Text(
-                        text = "QUOTE",
-                        style = OpenCodeTextStyles.caption2.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = ledAccent,
-                        modifier = Modifier
-                            .clip(badgeShape)
-                            .background(ledAccent.copy(alpha = 0.14f))
-                            .border(0.75.dp, ledAccent.copy(alpha = 0.42f), badgeShape)
-                            .padding(horizontal = 5.dp, vertical = 1.dp),
                     )
                 }
                 Text(

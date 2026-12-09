@@ -97,13 +97,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -169,6 +173,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -1236,122 +1241,136 @@ private fun SessionComposerEnv.QueuedActivity(hasQueued: Boolean) {
     val colors = OpenCodeTheme.colors
     val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
     val ledPalette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
-    val ledAccent = remember(ledPalette, colors.isDark) { ledPalette.accent(colors.isDark) }
+    val ledEmission = remember(ledPalette, colors.isDark) { ledPalette.spectrum(0.72f, colors.isDark) }
+    val visibleLimit = 3
     var expandedAll by remember { mutableStateOf(false) }
-    if (s.queuedMessages.size <= 1 && expandedAll) expandedAll = false
+    var expandedRowIds by remember { mutableStateOf(emptySet<String>()) }
+    if (s.queuedMessages.size <= visibleLimit && expandedAll) expandedAll = false
 
     AnimatedVisibility(
         visible = hasQueued,
         enter = if (reducedMotion) fadeIn(composerColumnAnimation(opening = true)) else scaleIn(composerColumnAnimation(opening = true), initialScale = 0.96f) + fadeIn(composerColumnAnimation(opening = true)),
         exit = if (reducedMotion) fadeOut(composerColumnAnimation(opening = false)) else slideOutVertically(composerColumnAnimation(opening = false)) { -it } + fadeOut(composerColumnAnimation(opening = false)),
     ) {
-        val visibleItems = if (expandedAll && s.queuedMessages.size > 1) s.queuedMessages else s.queuedMessages.take(1)
-        val stripShape = RoundedCornerShape(12.dp)
-        val badgeShape = RoundedCornerShape(4.dp)
-        val dotColor = colors.text.copy(alpha = 0.065f)
+        val hasOverflow = s.queuedMessages.size > visibleLimit
+        val visibleItems = if (expandedAll && hasOverflow) s.queuedMessages else s.queuedMessages.take(visibleLimit)
+        val hiddenCount = (s.queuedMessages.size - visibleLimit).coerceAtLeast(0)
+        val cardShape = RoundedCornerShape(14.dp)
+        val rowsScrollState = rememberScrollState()
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
+                .clip(cardShape)
+                .background(colors.canvas.copy(alpha = 0.55f))
+                .border(1.dp, colors.border.copy(alpha = 0.72f), cardShape)
                 .passesDragsToTranscript(host.borrowedDrag)
                 .semantics { testTag = "queued-messages" },
-            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            visibleItems.forEachIndexed { index, item ->
-                val preview = ai.opencode.feature.transcript.user.VoiceHandoff.parse(item.text)?.displayText ?: item.text
+            Column(
+                modifier = if (expandedAll && hasOverflow) {
+                    Modifier.fillMaxWidth().heightIn(max = 200.dp).verticalScroll(rowsScrollState)
+                } else {
+                    Modifier.fillMaxWidth()
+                },
+            ) {
+                visibleItems.forEachIndexed { index, item ->
+                    if (index > 0) {
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border.copy(alpha = 0.45f)))
+                    }
+                    val isFirst = index == 0
+                    val isExpanded = item.id in expandedRowIds
+                    val preview = ai.opencode.feature.transcript.user.VoiceHandoff.parse(item.text)?.displayText ?: item.text
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable {
+                                    expandedRowIds = if (isExpanded) expandedRowIds - item.id else expandedRowIds + item.id
+                                }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = if (isExpanded) Alignment.Top else Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                modifier = if (isExpanded) Modifier.padding(top = 4.dp) else Modifier,
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(5.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isFirst) ledEmission else colors.text.copy(alpha = 0.24f)),
+                                )
+                                Text(
+                                    text = String.format(Locale.US, "%02d", index + 1),
+                                    style = OpenCodeTextStyles.caption2.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontFeatureSettings = "tnum",
+                                        fontWeight = if (isFirst) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                    color = if (isFirst) colors.text else colors.secondaryText,
+                                )
+                            }
+                            Text(
+                                text = preview,
+                                style = OpenCodeTextStyles.footnote,
+                                color = if (isExpanded) colors.text else colors.text.copy(alpha = 0.88f),
+                                maxLines = if (isExpanded) Int.MAX_VALUE else 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { store.send(Action.PendingInputSendNowTapped(item.id)) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            OpenCodeIcon(SFSymbol.ArrowUp, contentDescription = "Send now", size = 15.dp, tint = colors.text.copy(alpha = 0.85f))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { store.send(Action.PendingInputCancelTapped(item.id)) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            OpenCodeIcon(SFSymbol.ArrowUturnBackward, contentDescription = "Return to composer", size = 15.dp, tint = colors.text.copy(alpha = 0.85f))
+                        }
+                    }
+                }
+            }
+            if (hasOverflow) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border.copy(alpha = 0.55f)))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(stripShape)
-                        .background(colors.canvas.copy(alpha = 0.45f))
-                        .border(1.dp, colors.border.copy(alpha = 0.72f), stripShape)
-                        .drawBehind {
-                            val step = 8.dp.toPx()
-                            val dotRadius = 0.75.dp.toPx()
-                            var y = step / 2f
-                            while (y < size.height) {
-                                var x = step / 2f
-                                while (x < size.width) {
-                                    drawCircle(color = dotColor, radius = dotRadius, center = Offset(x, y))
-                                    x += step
-                                }
-                                y += step
-                            }
-                            val barX = 9.dp.toPx()
-                            val barInsetY = 7.dp.toPx()
-                            val barWidth = 3.dp.toPx()
-                            val barHeight = (size.height - barInsetY * 2f).coerceAtLeast(8.dp.toPx())
-                            drawRoundRect(
-                                color = ledAccent,
-                                topLeft = Offset(barX, barInsetY),
-                                size = Size(barWidth, barHeight),
-                                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
-                            )
-                        }
-                        .padding(start = 18.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+                        .clickable { expandedAll = !expandedAll }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "Q${index + 1}",
-                        style = OpenCodeTextStyles.caption2.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = ledAccent,
-                        modifier = Modifier
-                            .clip(badgeShape)
-                            .background(ledAccent.copy(alpha = 0.14f))
-                            .border(0.75.dp, ledAccent.copy(alpha = 0.42f), badgeShape)
-                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                        text = if (expandedAll) "Свернуть очередь" else "Ещё +$hiddenCount в очереди",
+                        style = OpenCodeTextStyles.caption2.copy(fontFamily = FontFamily.Monospace),
+                        color = colors.secondaryText,
                     )
-                    Text(
-                        text = preview,
-                        style = OpenCodeTextStyles.footnote,
-                        color = colors.text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { store.send(Action.PendingInputCancelTapped(item.id)) },
+                    OpenCodeIcon(
+                        symbol = if (expandedAll) SFSymbol.ChevronUp else SFSymbol.ChevronDown,
+                        contentDescription = null,
+                        size = 12.dp,
+                        tint = colors.secondaryText,
                     )
-                    if (index == 0 && s.queuedMessages.size > 1) {
-                        val moreShape = RoundedCornerShape(6.dp)
-                        Text(
-                            text = if (expandedAll) "▾" else "+${s.queuedMessages.size - 1}",
-                            style = OpenCodeTextStyles.caption2.copy(fontFamily = FontFamily.Monospace),
-                            color = colors.secondaryText,
-                            modifier = Modifier
-                                .clip(moreShape)
-                                .background(colors.text.copy(alpha = 0.06f))
-                                .border(0.75.dp, colors.border, moreShape)
-                                .clickable { expandedAll = !expandedAll }
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                    }
-                    val btnShape = RoundedCornerShape(8.dp)
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(btnShape)
-                            .background(colors.text.copy(alpha = 0.05f))
-                            .border(0.75.dp, colors.border, btnShape)
-                            .clickable { store.send(Action.PendingInputSendNowTapped(item.id)) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        OpenCodeIcon(SFSymbol.ArrowUp, contentDescription = null, size = 14.dp, tint = colors.text)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(btnShape)
-                            .background(colors.text.copy(alpha = 0.05f))
-                            .border(0.75.dp, colors.border, btnShape)
-                            .clickable { store.send(Action.PendingInputCancelTapped(item.id)) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        OpenCodeIcon(SFSymbol.ArrowUturnBackward, contentDescription = null, size = 14.dp, tint = colors.text)
-                    }
                 }
             }
         }
@@ -2106,17 +2125,6 @@ private fun SessionComposerEnv.ComposerInput(expanded: Boolean, recording: Boole
         val bounds = coordinates.boundsInRoot()
         view.textFieldBounds = if (surface == Rect.Zero) Rect.Zero else bounds
     }) {
-        if (s.draftShape.isEmpty) {
-            Text(
-                placeholder,
-                style = ComposerTunables.textStyle.textStyle,
-                color = OpenCodeTheme.colors.tertiaryText,
-                maxLines = 1,
-                modifier = Modifier
-                    .padding(top = ComposerTunables.expandedTopInset.dp * (topInsetFraction ?: if (expanded) 1f else 0f))
-                    .clearAndSetSemantics { },
-            )
-        }
         val takesPaste = s.takesPasteAttachments
         ComposerTextInput(
             text = draft,
@@ -2160,6 +2168,7 @@ private fun SessionComposerEnv.ComposerInput(expanded: Boolean, recording: Boole
             refusesFocus = { host.modelPanels?.onePicker?.isOpen == true },
             // The + menu draws over the field, which keeps the keyboard.
             isCovered = host.isAttachmentMenuOpen,
+            placeholder = placeholder,
         )
     }
 }

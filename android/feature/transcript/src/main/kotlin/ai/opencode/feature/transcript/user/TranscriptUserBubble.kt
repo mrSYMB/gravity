@@ -683,8 +683,8 @@ internal fun Modifier.voiceMessageBackground(
                     ChatBubbleStyle.OledHairline -> {
                         drawOutline(
                             outline,
-                            SolidColor(ledAccent),
-                            alpha = 0.50f * fillAlpha * body,
+                            SolidColor(colors.text.copy(alpha = 0.22f)),
+                            alpha = fillAlpha * body,
                             style = Stroke(1.dp.toPx()),
                         )
                     }
@@ -696,7 +696,7 @@ internal fun Modifier.voiceMessageBackground(
                             style = Stroke(1.dp.toPx()),
                         )
                         drawRoundRect(
-                            color = ledAccent.copy(alpha = 0.85f * fillAlpha * body),
+                            color = colors.text.copy(alpha = 0.45f * fillAlpha * body),
                             topLeft = Offset(5.dp.toPx(), 10.dp.toPx()),
                             size = Size(2.5.dp.toPx(), (size.height - 20.dp.toPx()).coerceAtLeast(8f)),
                             cornerRadius = CornerRadius(2.dp.toPx()),

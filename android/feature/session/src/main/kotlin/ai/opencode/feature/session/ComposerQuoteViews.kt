@@ -161,7 +161,7 @@ internal fun ComposerQuoteCard(
         }
         val preview = quote.comment?.trim()?.takeIf { it.isNotEmpty() } ?: "Empty block"
         val firstAttachment = quote.attachments.firstOrNull()
-        val borderColor = if (isEditing) accent.copy(alpha = 0.72f) else colors.border
+        val borderColor = if (isEditing) colors.text.copy(alpha = 0.34f) else colors.border
         Row(
             modifier = Modifier
                 .widthIn(min = 108.dp, max = 188.dp)
@@ -189,7 +189,7 @@ internal fun ComposerQuoteCard(
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.6.sp,
                     ),
-                    color = if (isEditing) accent else colors.secondaryText,
+                    color = if (isEditing) colors.text else colors.secondaryText,
                     maxLines = 1,
                 )
                 Text(
@@ -225,7 +225,7 @@ internal fun ComposerQuoteCard(
         modifier = Modifier
             .clip(RoundedCornerShape(radius))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .then(if (isEditing) Modifier.border(1.dp, accent.copy(alpha = 0.72f), RoundedCornerShape(radius)) else Modifier),
+            .then(if (isEditing) Modifier.border(1.dp, colors.text.copy(alpha = 0.34f), RoundedCornerShape(radius)) else Modifier),
     )
 }
 
@@ -788,13 +788,13 @@ private fun BlockAttachmentStrip(
                     .size(44.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                    .border(1.dp, accentColor.copy(alpha = 0.4f), RoundedCornerShape(10.dp)),
+                    .border(1.dp, colors.border, RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(16.dp),
                     strokeWidth = 2.dp,
-                    color = accentColor,
+                    color = colors.secondaryText,
                 )
             }
         }
@@ -874,14 +874,13 @@ private fun BlockActionToolbar(
         Box(
             Modifier
                 .clip(RoundedCornerShape(9.dp))
-                .background(accentColor.copy(alpha = 0.16f))
-                .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
+                .background(colors.text)
                 .clickable(role = Role.Button, onClickLabel = saveLabel, onClick = onSave)
                 .padding(horizontal = 12.dp, vertical = 6.dp)
                 .semantics { contentDescription = saveLabel },
             contentAlignment = Alignment.Center,
         ) {
-            OpenCodeIcon(SFSymbol.Checkmark, contentDescription = null, size = 16.dp, tint = accentColor)
+            OpenCodeIcon(SFSymbol.Checkmark, contentDescription = null, size = 16.dp, tint = colors.canvas)
         }
     }
 }

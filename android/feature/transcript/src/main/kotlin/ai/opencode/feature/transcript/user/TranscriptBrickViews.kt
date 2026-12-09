@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -221,7 +222,6 @@ internal fun TranscriptBrickBubble(
     val colors = OpenCodeTheme.colors
     val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
     val ledPalette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
-    val ledAccent = remember(ledPalette, colors.isDark) { ledPalette.accent(colors.isDark) }
     val chatBubbleStyleId by remember { shared(SharedKeys.chatBubbleStyle).flow }.collectAsState()
     val bubbleStyle = remember(chatBubbleStyleId) { ChatBubbleStyle.fromId(chatBubbleStyleId) }
 
@@ -233,7 +233,7 @@ internal fun TranscriptBrickBubble(
     }
     val borderColor = when (bubbleStyle) {
         ChatBubbleStyle.Classic -> Color.Transparent
-        ChatBubbleStyle.OledHairline -> ledAccent.copy(alpha = 0.50f)
+        ChatBubbleStyle.OledHairline -> colors.text.copy(alpha = 0.22f)
         ChatBubbleStyle.TerminalMono -> colors.border
     }
 
@@ -253,7 +253,7 @@ internal fun TranscriptBrickBubble(
                         .width(2.5.dp)
                         .height(28.dp)
                         .clip(CircleShape)
-                        .background(ledAccent.copy(alpha = 0.85f)),
+                        .background(colors.text.copy(alpha = 0.45f)),
                 )
             }
             Column(
@@ -266,7 +266,7 @@ internal fun TranscriptBrickBubble(
                         messageID = messageID,
                         brick = brick,
                         images = brickImages,
-                        ledAccent = ledAccent,
+                        ledPalette = ledPalette,
                         bubbleStyle = bubbleStyle,
                         isPending = isPending,
                         onPreviewImage = onPreviewImage,
@@ -296,14 +296,14 @@ private fun CompactBrickSection(
     messageID: String?,
     brick: ParsedTranscriptBrick,
     images: List<OpenCodeImageAttachment>,
-    ledAccent: Color,
+    ledPalette: GravityLedPalette,
     bubbleStyle: ChatBubbleStyle,
     isPending: Boolean,
     onPreviewImage: (TranscriptImagePreview) -> Unit,
 ) {
     val colors = OpenCodeTheme.colors
     val cardShape = RoundedCornerShape(12.dp)
-    val dotColor = colors.text.copy(alpha = 0.065f)
+    val dotColor = colors.text.copy(alpha = 0.05f)
     val textStyle = if (bubbleStyle == ChatBubbleStyle.TerminalMono) {
         UserBubbleTextStyle.copy(fontFamily = FontFamily.Monospace, fontSize = 13.5.sp, lineHeight = 19.sp)
     } else {
@@ -328,18 +328,8 @@ private fun CompactBrickSection(
                     }
                     y += step
                 }
-                val barX = 10.dp.toPx()
-                val barInsetY = 8.dp.toPx()
-                val barWidth = 3.dp.toPx()
-                val barHeight = (size.height - barInsetY * 2f).coerceAtLeast(8.dp.toPx())
-                drawRoundRect(
-                    color = ledAccent,
-                    topLeft = Offset(barX, barInsetY),
-                    size = Size(barWidth, barHeight),
-                    cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
-                )
             }
-            .padding(start = 20.dp, end = 9.dp, top = 8.dp, bottom = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
     ) {
         when {
             images.size == 1 && brick.fileLabels.isEmpty() -> {
@@ -352,7 +342,7 @@ private fun CompactBrickSection(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
-                        BrickCardHeader(number = brick.number, badge = "IMG", ledAccent = ledAccent)
+                        BrickCardHeader(number = brick.number, badge = "IMG", ledPalette = ledPalette)
                         if (brick.body.isNotEmpty()) {
                             Text(
                                 text = brick.body,
@@ -379,7 +369,7 @@ private fun CompactBrickSection(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    BrickCardHeader(number = brick.number, badge = "TEXT", ledAccent = ledAccent)
+                    BrickCardHeader(number = brick.number, badge = "TEXT", ledPalette = ledPalette)
                     if (brick.body.isNotEmpty()) {
                         Text(
                             text = brick.body,
@@ -399,7 +389,7 @@ private fun CompactBrickSection(
                         BrickCardHeader(
                             number = brick.number,
                             badge = brickSummaryBadge(images.size, brick.fileLabels.size),
-                            ledAccent = ledAccent,
+                            ledPalette = ledPalette,
                         )
                         if (brick.body.isNotEmpty()) {
                             Text(
@@ -440,7 +430,7 @@ private fun CompactBrickSection(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
-                                OpenCodeIcon(SFSymbol.Doc, contentDescription = null, size = 12.dp, tint = ledAccent)
+                                OpenCodeIcon(SFSymbol.Doc, contentDescription = null, size = 12.dp, tint = colors.secondaryText)
                                 Text(
                                     text = name,
                                     style = OpenCodeTextStyles.caption2.copy(fontFamily = FontFamily.Monospace),
@@ -470,14 +460,30 @@ private fun CompactBrickSection(
 private fun BrickCardHeader(
     number: Int,
     badge: String,
-    ledAccent: Color,
+    ledPalette: GravityLedPalette,
 ) {
     val colors = OpenCodeTheme.colors
-    val badgeShape = RoundedCornerShape(4.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
+        Canvas(Modifier.size(width = 14.dp, height = 9.dp)) {
+            val cols = 3
+            val rows = 2
+            val dotR = 1.25.dp.toPx()
+            val dx = (size.width - dotR * 2f) / (cols - 1).coerceAtLeast(1)
+            val dy = (size.height - dotR * 2f) / (rows - 1).coerceAtLeast(1)
+            for (r in 0 until rows) {
+                for (c in 0 until cols) {
+                    val u = (c + r * 0.5f) / 2.5f
+                    drawCircle(
+                        color = ledPalette.spectrum(u.coerceIn(0f, 1f), colors.isDark),
+                        radius = dotR,
+                        center = Offset(dotR + c * dx, dotR + r * dy),
+                    )
+                }
+            }
+        }
         Text(
             text = String.format(Locale.US, "BRICK %02d", number),
             style = OpenCodeTextStyles.caption2.copy(
@@ -486,20 +492,15 @@ private fun BrickCardHeader(
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.7.sp,
             ),
-            color = colors.secondaryText,
+            color = colors.text,
         )
         Text(
-            text = badge,
+            text = "· $badge",
             style = OpenCodeTextStyles.caption2.copy(
                 fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
             ),
-            color = ledAccent,
-            modifier = Modifier
-                .clip(badgeShape)
-                .background(ledAccent.copy(alpha = 0.14f))
-                .border(0.75.dp, ledAccent.copy(alpha = 0.42f), badgeShape)
-                .padding(horizontal = 5.dp, vertical = 1.dp),
+            color = colors.secondaryText,
         )
     }
 }

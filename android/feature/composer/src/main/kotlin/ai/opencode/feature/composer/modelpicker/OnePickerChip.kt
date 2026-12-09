@@ -7,6 +7,7 @@ import ai.opencode.core.motion.rememberReduceMotion
 import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.ui.ComposerChipStyle
+import ai.opencode.core.ui.GravityDotMatrixText
 import ai.opencode.core.ui.GravityLedEffortStrip
 import ai.opencode.core.ui.GravityLedPalette
 import ai.opencode.core.ui.OpenCodeIcon
@@ -120,7 +121,7 @@ fun OnePickerChip(
     val colors = OpenCodeTheme.colors
     val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
     val ledPalette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
-    val ledTextBrush = remember(ledPalette, colors.isDark) { ledPalette.textGradientBrush(colors.isDark) }
+    val dotWordColor = if (colors.isDark) Color.White else colors.text
     val accentColor = ledPalette.accent(colors.isDark)
     val pillShape = RoundedCornerShape(999.dp)
 
@@ -180,19 +181,11 @@ fun OnePickerChip(
             if (scale != null && !besideAgent && OnePickerTunables.CHIP_SHOWS_LEVEL_WORD && levelLabel != null) {
                 OnePickerChipRoll(levelLabel, animates, reduceMotion, label = "onePickerLevel") { word ->
                     when (chipStyle) {
-                        ComposerChipStyle.TwoLineAccent -> Text(
-                            word,
-                            style = OpenCodeTextStyles.caption1.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.5.sp,
-                                lineHeight = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.35.sp,
-                                brush = ledTextBrush,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            ),
-                            maxLines = 1,
-                            softWrap = false,
+                        ComposerChipStyle.TwoLineAccent -> GravityDotMatrixText(
+                            text = word,
+                            color = dotWordColor,
+                            dotStep = 1.55.dp,
+                            dotRadius = 0.58.dp,
                         )
                         ComposerChipStyle.TwoLineLedBar -> Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -272,19 +265,11 @@ fun OnePickerChip(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text("·", style = ChipTextStyle, color = colors.tertiaryText)
-                            Text(
-                                word,
-                                style = OpenCodeTextStyles.caption1.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 12.5.sp,
-                                    lineHeight = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 0.35.sp,
-                                    brush = ledTextBrush,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                                maxLines = 1,
-                                softWrap = false,
+                            GravityDotMatrixText(
+                                text = word,
+                                color = dotWordColor,
+                                dotStep = 1.75.dp,
+                                dotRadius = 0.66.dp,
                             )
                         }
                         ComposerChipStyle.MonoPill -> Box(
@@ -314,19 +299,11 @@ fun OnePickerChip(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(Modifier.width(1.dp).height(13.dp).background(colors.text.copy(alpha = 0.16f)))
-                            Text(
-                                word,
-                                style = OpenCodeTextStyles.caption2.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 12.sp,
-                                    lineHeight = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 0.35.sp,
-                                    brush = ledTextBrush,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                                maxLines = 1,
-                                softWrap = false,
+                            GravityDotMatrixText(
+                                text = word,
+                                color = dotWordColor,
+                                dotStep = 1.7.dp,
+                                dotRadius = 0.64.dp,
                             )
                         }
                         ComposerChipStyle.LedDots -> Row(

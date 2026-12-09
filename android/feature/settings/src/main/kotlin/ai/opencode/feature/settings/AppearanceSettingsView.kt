@@ -12,6 +12,7 @@ import ai.opencode.core.ui.AppTheme
 import ai.opencode.core.ui.AppearanceColorScheme
 import ai.opencode.core.ui.ChatBubbleStyle
 import ai.opencode.core.ui.ComposerChipStyle
+import ai.opencode.core.ui.ComposerLevelTint
 import ai.opencode.core.ui.ConnectionHeroMode
 import ai.opencode.core.ui.DrawerIconStyle
 import ai.opencode.core.ui.GravityComposerChipPreview
@@ -132,6 +133,8 @@ fun AppearanceSettingsView(store: SettingsStore) {
     val selectedDrawerStyle = remember(drawerStyleId) { DrawerIconStyle.fromId(drawerStyleId) }
     val composerChipStyleId by remember { shared(SharedKeys.composerChipStyle).flow }.collectAsState()
     val selectedComposerChipStyle = remember(composerChipStyleId) { ComposerChipStyle.fromId(composerChipStyleId) }
+    val composerLevelTintId by remember { shared(SharedKeys.composerLevelTint).flow }.collectAsState()
+    val selectedComposerLevelTint = remember(composerLevelTintId) { ComposerLevelTint.fromId(composerLevelTintId) }
     val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
     val selectedLedPalette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
     val sendStyleId by remember { shared(SharedKeys.sendButtonStyle).flow }.collectAsState()
@@ -397,6 +400,19 @@ fun AppearanceSettingsView(store: SettingsStore) {
                         }
                     }
                 }
+            }
+            SettingsDivider(inset = true)
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Level Tint", style = SettingsText.title, color = OpenCodeTheme.colors.text)
+                SettingsSegmentedControl(
+                    options = ComposerLevelTint.entries,
+                    selected = selectedComposerLevelTint,
+                    title = { it.label },
+                    onSelect = { send(HomeSettingsFeature.Action.ComposerLevelTintChanged(it.id)) },
+                )
             }
         }
         settingsSection(key = "send-button-style", header = "Send Button") {

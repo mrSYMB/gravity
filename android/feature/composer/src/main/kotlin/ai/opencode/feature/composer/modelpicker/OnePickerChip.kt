@@ -7,9 +7,11 @@ import ai.opencode.core.motion.rememberReduceMotion
 import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.ui.ComposerChipStyle
-import ai.opencode.core.ui.GravityDotMatrixText
+import ai.opencode.core.ui.ComposerLevelTint
 import ai.opencode.core.ui.GravityLedEffortStrip
 import ai.opencode.core.ui.GravityLedPalette
+import ai.opencode.core.ui.GravityLevelWordText
+import ai.opencode.core.ui.GravityMicroDotText
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
@@ -121,8 +123,8 @@ fun OnePickerChip(
     val colors = OpenCodeTheme.colors
     val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
     val ledPalette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
-    val dotWordColor = if (colors.isDark) Color.White else colors.text
-    val accentColor = ledPalette.accent(colors.isDark)
+    val levelTintId by remember { shared(SharedKeys.composerLevelTint).flow }.collectAsState()
+    val levelTint = remember(levelTintId) { ComposerLevelTint.fromId(levelTintId) }
     val pillShape = RoundedCornerShape(999.dp)
 
     val baseChipModifier = modifier
@@ -181,19 +183,28 @@ fun OnePickerChip(
             if (scale != null && !besideAgent && OnePickerTunables.CHIP_SHOWS_LEVEL_WORD && levelLabel != null) {
                 OnePickerChipRoll(levelLabel, animates, reduceMotion, label = "onePickerLevel") { word ->
                     when (chipStyle) {
-                        ComposerChipStyle.TwoLineAccent -> GravityDotMatrixText(
-                            text = word,
-                            color = dotWordColor,
-                            dotStep = 1.55.dp,
-                            dotRadius = 0.58.dp,
+                        ComposerChipStyle.TwoLineAccent -> GravityLevelWordText(
+                            word = word,
+                            tint = levelTint,
+                            palette = ledPalette,
+                            litCount = ledCount,
+                            style = OpenCodeTextStyles.caption1.copy(
+                                fontSize = 11.5.sp,
+                                lineHeight = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
                         )
                         ComposerChipStyle.TwoLineLedBar -> Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             GravityLedEffortStrip(litCount = ledCount, isBar = true)
-                            Text(
-                                word,
+                            GravityLevelWordText(
+                                word = word,
+                                tint = levelTint,
+                                palette = ledPalette,
+                                litCount = ledCount,
                                 style = OpenCodeTextStyles.caption1.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 11.5.sp,
@@ -201,11 +212,16 @@ fun OnePickerChip(
                                     fontWeight = FontWeight.Medium,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
-                                color = colors.secondaryText,
-                                maxLines = 1,
-                                softWrap = false,
                             )
                         }
+                        ComposerChipStyle.TwoLineMicroDot -> GravityMicroDotText(
+                            text = word,
+                            tint = levelTint,
+                            palette = ledPalette,
+                            litCount = ledCount,
+                            dotStep = 1.2.dp,
+                            dotRadius = 0.45.dp,
+                        )
                         else -> Unit
                     }
                 }
@@ -261,15 +277,22 @@ fun OnePickerChip(
                 OnePickerChipRoll(levelLabel, animates, reduceMotion, label = "onePickerLevel") { word ->
                     when (chipStyle) {
                         ComposerChipStyle.CleanAccent -> Row(
-                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text("·", style = ChipTextStyle, color = colors.tertiaryText)
-                            GravityDotMatrixText(
-                                text = word,
-                                color = dotWordColor,
-                                dotStep = 1.75.dp,
-                                dotRadius = 0.66.dp,
+                            GravityLevelWordText(
+                                word = word,
+                                tint = levelTint,
+                                palette = ledPalette,
+                                litCount = ledCount,
+                                style = OpenCodeTextStyles.caption1.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 12.sp,
+                                    lineHeight = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
                             )
                         }
                         ComposerChipStyle.MonoPill -> Box(
@@ -280,8 +303,11 @@ fun OnePickerChip(
                                 .padding(horizontal = 8.dp, vertical = 3.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                word,
+                            GravityLevelWordText(
+                                word = word,
+                                tint = levelTint,
+                                palette = ledPalette,
+                                litCount = ledCount,
                                 style = ChipTextStyle.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 12.sp,
@@ -289,9 +315,6 @@ fun OnePickerChip(
                                     fontWeight = FontWeight.Medium,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
-                                color = colors.text.copy(alpha = 0.88f),
-                                maxLines = 1,
-                                softWrap = false,
                             )
                         }
                         ComposerChipStyle.UnifiedCapsule -> Row(
@@ -299,11 +322,18 @@ fun OnePickerChip(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(Modifier.width(1.dp).height(13.dp).background(colors.text.copy(alpha = 0.16f)))
-                            GravityDotMatrixText(
-                                text = word,
-                                color = dotWordColor,
-                                dotStep = 1.7.dp,
-                                dotRadius = 0.64.dp,
+                            GravityLevelWordText(
+                                word = word,
+                                tint = levelTint,
+                                palette = ledPalette,
+                                litCount = ledCount,
+                                style = OpenCodeTextStyles.caption2.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 12.sp,
+                                    lineHeight = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
                             )
                         }
                         ComposerChipStyle.LedDots -> Row(
@@ -311,8 +341,11 @@ fun OnePickerChip(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             GravityLedEffortStrip(litCount = ledCount, isBar = false)
-                            Text(
-                                word,
+                            GravityLevelWordText(
+                                word = word,
+                                tint = levelTint,
+                                palette = ledPalette,
+                                litCount = ledCount,
                                 style = OpenCodeTextStyles.caption2.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 12.sp,
@@ -320,9 +353,6 @@ fun OnePickerChip(
                                     fontWeight = FontWeight.Medium,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
-                                color = colors.secondaryText,
-                                maxLines = 1,
-                                softWrap = false,
                             )
                         }
                         ComposerChipStyle.LedBars -> Row(
@@ -330,8 +360,11 @@ fun OnePickerChip(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             GravityLedEffortStrip(litCount = ledCount, isBar = true)
-                            Text(
-                                word,
+                            GravityLevelWordText(
+                                word = word,
+                                tint = levelTint,
+                                palette = ledPalette,
+                                litCount = ledCount,
                                 style = OpenCodeTextStyles.caption2.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 12.sp,
@@ -339,9 +372,6 @@ fun OnePickerChip(
                                     fontWeight = FontWeight.Medium,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
-                                color = colors.secondaryText,
-                                maxLines = 1,
-                                softWrap = false,
                             )
                         }
                         ComposerChipStyle.StatusDotPill -> Row(
@@ -354,8 +384,11 @@ fun OnePickerChip(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(Modifier.size(5.5.dp).clip(CircleShape).background(effortStatusDotColor(ledCount, colors.isDark, ledPalette)))
-                            Text(
-                                word,
+                            GravityLevelWordText(
+                                word = word,
+                                tint = levelTint,
+                                palette = ledPalette,
+                                litCount = ledCount,
                                 style = OpenCodeTextStyles.caption2.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 12.sp,
@@ -363,9 +396,37 @@ fun OnePickerChip(
                                     fontWeight = FontWeight.SemiBold,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
-                                color = colors.text,
-                                maxLines = 1,
-                                softWrap = false,
+                            )
+                        }
+                        ComposerChipStyle.MicroDot -> Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("·", style = ChipTextStyle, color = colors.tertiaryText)
+                            GravityMicroDotText(
+                                text = word,
+                                tint = levelTint,
+                                palette = ledPalette,
+                                litCount = ledCount,
+                                dotStep = 1.25.dp,
+                                dotRadius = 0.48.dp,
+                            )
+                        }
+                        ComposerChipStyle.MicroDotPill -> Box(
+                            Modifier
+                                .clip(pillShape)
+                                .background(colors.text.copy(alpha = 0.055f))
+                                .border(1.dp, colors.text.copy(alpha = 0.12f), pillShape)
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            GravityMicroDotText(
+                                text = word,
+                                tint = levelTint,
+                                palette = ledPalette,
+                                litCount = ledCount,
+                                dotStep = 1.15.dp,
+                                dotRadius = 0.44.dp,
                             )
                         }
                         else -> Unit

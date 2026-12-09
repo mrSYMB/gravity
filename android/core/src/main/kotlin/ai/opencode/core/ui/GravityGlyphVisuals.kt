@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,19 +94,35 @@ enum class DrawerIconStyle(val id: String, val label: String) {
     }
 }
 
+enum class ComposerLevelTint(val id: String, val label: String) {
+    Bright("bright", "Bright"),
+    Model("model", "Model"),
+    LedGradient("led", "LED"),
+    LedAccent("accent", "Accent"),
+    Effort("effort", "Effort"),
+    ;
+
+    companion object {
+        fun fromId(id: String): ComposerLevelTint = entries.firstOrNull { it.id == id } ?: Bright
+    }
+}
+
 enum class ComposerChipStyle(val id: String, val label: String) {
-    CleanAccent("s1", "S1 · Clean Accent"),
+    CleanAccent("s1", "S1 · Clean Text"),
     MonoPill("s2", "S2 · Mono Pill"),
     UnifiedCapsule("s3", "S3 · Unified Capsule"),
     LedDots("s4", "S4 · LED Dots"),
     LedBars("s5", "S5 · LED Bars"),
     StatusDotPill("s6", "S6 · Status Dot Pill"),
-    TwoLineAccent("c1", "C1 · Two-Line Accent"),
+    MicroDot("s7", "S7 · Micro Dot 3×5"),
+    MicroDotPill("s8", "S8 · Micro Dot Pill"),
+    TwoLineAccent("c1", "C1 · Two-Line Text"),
     TwoLineLedBar("c2", "C2 · Two-Line LED Bar"),
+    TwoLineMicroDot("c3", "C3 · Two-Line Micro Dot"),
     ;
 
     val isStacked: Boolean
-        get() = this == TwoLineAccent || this == TwoLineLedBar
+        get() = this == TwoLineAccent || this == TwoLineLedBar || this == TwoLineMicroDot
 
     companion object {
         fun fromId(id: String): ComposerChipStyle = entries.firstOrNull { it.id == id } ?: CleanAccent
@@ -182,13 +199,22 @@ fun GravityComposerChipPreview(
     style: ComposerChipStyle,
     modifier: Modifier = Modifier,
     paletteOverride: GravityLedPalette? = null,
+    tintOverride: ComposerLevelTint? = null,
 ) {
     val colors = OpenCodeTheme.colors
     val activePalette = rememberActiveLedPalette(paletteOverride)
-    val dotWordColor = if (colors.isDark) Color.White else colors.text
+    val tintId by remember { shared(SharedKeys.composerLevelTint).flow }.collectAsState()
+    val activeTint = tintOverride ?: remember(tintId) { ComposerLevelTint.fromId(tintId) }
     val modelName = "Orchestrator (Neon)"
     val effortWord = "Medium"
+    val litCount = 2
     val pillShape = RoundedCornerShape(999.dp)
+    val wordStyle = OpenCodeTextStyles.caption2.copy(
+        fontFamily = FontFamily.Monospace,
+        fontSize = 10.5.sp,
+        fontWeight = FontWeight.SemiBold,
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+    )
 
     when (style) {
         ComposerChipStyle.CleanAccent -> Row(
@@ -198,12 +224,7 @@ fun GravityComposerChipPreview(
         ) {
             Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("·", style = OpenCodeTextStyles.caption1, color = colors.tertiaryText)
-            GravityDotMatrixText(
-                text = effortWord,
-                color = dotWordColor,
-                dotStep = 1.55.dp,
-                dotRadius = 0.58.dp,
-            )
+            GravityLevelWordText(effortWord, activeTint, activePalette, litCount, wordStyle)
         }
         ComposerChipStyle.MonoPill -> Row(
             modifier = modifier,
@@ -218,15 +239,7 @@ fun GravityComposerChipPreview(
                     .border(1.dp, colors.text.copy(alpha = 0.14f), pillShape)
                     .padding(horizontal = 7.dp, vertical = 2.dp),
             ) {
-                Text(
-                    effortWord,
-                    style = OpenCodeTextStyles.caption2.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 10.5.sp,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                    color = colors.text.copy(alpha = 0.88f),
-                )
+                GravityLevelWordText(effortWord, activeTint, activePalette, litCount, wordStyle)
             }
         }
         ComposerChipStyle.UnifiedCapsule -> Row(
@@ -240,12 +253,7 @@ fun GravityComposerChipPreview(
         ) {
             Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Box(Modifier.width(1.dp).height(11.dp).background(colors.text.copy(alpha = 0.16f)))
-            GravityDotMatrixText(
-                text = effortWord,
-                color = dotWordColor,
-                dotStep = 1.55.dp,
-                dotRadius = 0.58.dp,
-            )
+            GravityLevelWordText(effortWord, activeTint, activePalette, litCount, wordStyle)
         }
         ComposerChipStyle.LedDots -> Row(
             modifier = modifier,
@@ -253,17 +261,8 @@ fun GravityComposerChipPreview(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            GravityLedEffortStrip(litCount = 2, isBar = false)
-            Text(
-                effortWord,
-                style = OpenCodeTextStyles.caption2.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                ),
-                color = colors.secondaryText,
-            )
+            GravityLedEffortStrip(litCount = litCount, isBar = false, paletteOverride = activePalette)
+            GravityLevelWordText(effortWord, activeTint, activePalette, litCount, wordStyle.copy(fontWeight = FontWeight.Medium))
         }
         ComposerChipStyle.LedBars -> Row(
             modifier = modifier,
@@ -271,17 +270,8 @@ fun GravityComposerChipPreview(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            GravityLedEffortStrip(litCount = 2, isBar = true)
-            Text(
-                effortWord,
-                style = OpenCodeTextStyles.caption2.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                ),
-                color = colors.secondaryText,
-            )
+            GravityLedEffortStrip(litCount = litCount, isBar = true, paletteOverride = activePalette)
+            GravityLevelWordText(effortWord, activeTint, activePalette, litCount, wordStyle.copy(fontWeight = FontWeight.Medium))
         }
         ComposerChipStyle.StatusDotPill -> Row(
             modifier = modifier,
@@ -298,16 +288,47 @@ fun GravityComposerChipPreview(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(5.dp).clip(CircleShape).background(effortStatusDotColor(2, colors.isDark)))
-                Text(
-                    effortWord,
-                    style = OpenCodeTextStyles.caption2.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                    color = colors.text,
+                Box(Modifier.size(5.dp).clip(CircleShape).background(effortStatusDotColor(litCount, colors.isDark, activePalette)))
+                GravityLevelWordText(effortWord, activeTint, activePalette, litCount, wordStyle)
+            }
+        }
+        ComposerChipStyle.MicroDot -> Row(
+            modifier = modifier,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("·", style = OpenCodeTextStyles.caption1, color = colors.tertiaryText)
+            GravityMicroDotText(
+                text = effortWord,
+                tint = activeTint,
+                palette = activePalette,
+                litCount = litCount,
+                dotStep = 1.15.dp,
+                dotRadius = 0.44.dp,
+            )
+        }
+        ComposerChipStyle.MicroDotPill -> Row(
+            modifier = modifier,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(
+                Modifier
+                    .clip(pillShape)
+                    .background(colors.text.copy(alpha = 0.055f))
+                    .border(1.dp, colors.text.copy(alpha = 0.12f), pillShape)
+                    .padding(horizontal = 7.dp, vertical = 3.5.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                GravityMicroDotText(
+                    text = effortWord,
+                    tint = activeTint,
+                    palette = activePalette,
+                    litCount = litCount,
+                    dotStep = 1.05.dp,
+                    dotRadius = 0.4.dp,
                 )
             }
         }
@@ -316,11 +337,16 @@ fun GravityComposerChipPreview(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            GravityDotMatrixText(
-                text = effortWord,
-                color = dotWordColor,
-                dotStep = 1.55.dp,
-                dotRadius = 0.58.dp,
+            GravityLevelWordText(
+                effortWord,
+                activeTint,
+                activePalette,
+                litCount,
+                OpenCodeTextStyles.caption2.copy(
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
             )
         }
         ComposerChipStyle.TwoLineLedBar -> Column(
@@ -329,21 +355,194 @@ fun GravityComposerChipPreview(
         ) {
             Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                GravityLedEffortStrip(litCount = 2, isBar = true)
-                Text(
-                    effortWord,
-                    style = OpenCodeTextStyles.caption2.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                    color = colors.secondaryText,
-                )
+                GravityLedEffortStrip(litCount = litCount, isBar = true, paletteOverride = activePalette)
+                GravityLevelWordText(effortWord, activeTint, activePalette, litCount, wordStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.Medium))
+            }
+        }
+        ComposerChipStyle.TwoLineMicroDot -> Column(
+            modifier = modifier,
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(modelName, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            GravityMicroDotText(
+                text = effortWord,
+                tint = activeTint,
+                palette = activePalette,
+                litCount = litCount,
+                dotStep = 1.1.dp,
+                dotRadius = 0.42.dp,
+            )
+        }
+    }
+}
+
+fun composerLevelTintColor(
+    tint: ComposerLevelTint,
+    palette: GravityLedPalette,
+    litCount: Int,
+    isDark: Boolean,
+    textColor: Color,
+): Color = when (tint) {
+    ComposerLevelTint.Bright -> if (isDark) Color(0xFFEBEBF0) else textColor
+    ComposerLevelTint.Model -> textColor
+    ComposerLevelTint.LedAccent -> palette.accent(isDark)
+    ComposerLevelTint.Effort -> effortStatusDotColor(litCount, isDark, palette)
+    ComposerLevelTint.LedGradient -> palette.accent(isDark)
+}
+
+@Composable
+fun GravityLevelWordText(
+    word: String,
+    tint: ComposerLevelTint,
+    palette: GravityLedPalette,
+    litCount: Int,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+) {
+    val colors = OpenCodeTheme.colors
+    if (tint == ComposerLevelTint.LedGradient) {
+        val brush = remember(palette, colors.isDark) { palette.textGradientBrush(colors.isDark) }
+        Text(
+            text = word,
+            style = style.copy(brush = brush),
+            maxLines = 1,
+            softWrap = false,
+            modifier = modifier,
+        )
+    } else {
+        val color = composerLevelTintColor(tint, palette, litCount, colors.isDark, colors.text)
+        Text(
+            text = word,
+            style = style,
+            color = color,
+            maxLines = 1,
+            softWrap = false,
+            modifier = modifier,
+        )
+    }
+}
+
+/**
+ * Compact 3×5 micro dot-matrix text (~6 dp tall) matching the composer `+` and mic dot density.
+ */
+@Composable
+fun GravityMicroDotText(
+    text: String,
+    tint: ComposerLevelTint,
+    palette: GravityLedPalette,
+    litCount: Int,
+    modifier: Modifier = Modifier,
+    dotStep: Dp = 1.25.dp,
+    dotRadius: Dp = 0.48.dp,
+    dimAlpha: Float = 0.06f,
+) {
+    val colors = OpenCodeTheme.colors
+    val upper = remember(text) { text.uppercase() }
+    val totalCols = remember(upper) {
+        if (upper.isEmpty()) 0 else upper.indices.sumOf { i ->
+            val w = microDotGlyph(upper[i]).firstOrNull()?.length ?: 3
+            if (i < upper.lastIndex) w + 1 else w
+        }
+    }
+    if (totalCols == 0) return
+    val width = dotStep * (totalCols - 1).coerceAtLeast(1) + dotRadius * 2f
+    val height = dotStep * 4 + dotRadius * 2f
+    val solidColor = composerLevelTintColor(tint, palette, litCount, colors.isDark, colors.text)
+    Canvas(
+        modifier = modifier
+            .size(width = width, height = height)
+            .semantics { contentDescription = text },
+    ) {
+        val stepPx = dotStep.toPx()
+        val rPx = dotRadius.toPx()
+        val dimColor = colors.text.copy(alpha = dimAlpha)
+        var colOffset = 0
+        for ((index, ch) in upper.withIndex()) {
+            val rows = microDotGlyph(ch)
+            val glyphWidth = rows.firstOrNull()?.length ?: 3
+            for (r in 0 until 5) {
+                val row = rows.getOrElse(r) { "" }
+                for (c in 0 until glyphWidth) {
+                    val lit = c < row.length && row[c] == '#'
+                    val colIdx = colOffset + c
+                    val dotColor = if (lit) {
+                        if (tint == ComposerLevelTint.LedGradient) {
+                            val u = if (totalCols > 1) colIdx.toFloat() / (totalCols - 1) else 0f
+                            palette.spectrum(u, colors.isDark)
+                        } else {
+                            solidColor
+                        }
+                    } else {
+                        dimColor
+                    }
+                    drawCircle(
+                        color = dotColor,
+                        radius = rPx,
+                        center = Offset(rPx + colIdx * stepPx, rPx + r * stepPx),
+                    )
+                }
+            }
+            colOffset += glyphWidth
+            if (index < upper.lastIndex) {
+                for (r in 0 until 5) {
+                    drawCircle(
+                        color = dimColor,
+                        radius = rPx,
+                        center = Offset(rPx + colOffset * stepPx, rPx + r * stepPx),
+                    )
+                }
+                colOffset += 1
             }
         }
     }
 }
+
+private fun microDotGlyph(ch: Char): List<String> = MICRO_DOT_FONT[ch] ?: MICRO_DOT_SPACE
+
+private val MICRO_DOT_SPACE = listOf("..", "..", "..", "..", "..")
+
+private val MICRO_DOT_FONT: Map<Char, List<String>> = mapOf(
+    'A' to listOf(".#.", "#.#", "###", "#.#", "#.#"),
+    'B' to listOf("##.", "#.#", "##.", "#.#", "##."),
+    'C' to listOf(".##", "#..", "#..", "#..", ".##"),
+    'D' to listOf("##.", "#.#", "#.#", "#.#", "##."),
+    'E' to listOf("###", "#..", "##.", "#..", "###"),
+    'F' to listOf("###", "#..", "##.", "#..", "#.."),
+    'G' to listOf(".##", "#..", "#.#", "#.#", ".##"),
+    'H' to listOf("#.#", "#.#", "###", "#.#", "#.#"),
+    'I' to listOf("###", ".#.", ".#.", ".#.", "###"),
+    'J' to listOf("..#", "..#", "..#", "#.#", ".#."),
+    'K' to listOf("#.#", "#.#", "##.", "#.#", "#.#"),
+    'L' to listOf("#..", "#..", "#..", "#..", "###"),
+    'M' to listOf("#...#", "##.##", "#.#.#", "#...#", "#...#"),
+    'N' to listOf("#..#", "##.#", "#.##", "#..#", "#..#"),
+    'O' to listOf(".#.", "#.#", "#.#", "#.#", ".#."),
+    'P' to listOf("##.", "#.#", "##.", "#..", "#.."),
+    'Q' to listOf(".#.", "#.#", "#.#", ".##", "..#"),
+    'R' to listOf("##.", "#.#", "##.", "#.#", "#.#"),
+    'S' to listOf(".##", "#..", ".#.", "..#", "##."),
+    'T' to listOf("###", ".#.", ".#.", ".#.", ".#."),
+    'U' to listOf("#.#", "#.#", "#.#", "#.#", "###"),
+    'V' to listOf("#.#", "#.#", "#.#", "#.#", ".#."),
+    'W' to listOf("#...#", "#...#", "#.#.#", "##.##", "#...#"),
+    'X' to listOf("#.#", "#.#", ".#.", "#.#", "#.#"),
+    'Y' to listOf("#.#", "#.#", ".#.", ".#.", ".#."),
+    'Z' to listOf("###", "..#", ".#.", "#..", "###"),
+    '0' to listOf("###", "#.#", "#.#", "#.#", "###"),
+    '1' to listOf(".#.", "##.", ".#.", ".#.", "###"),
+    '2' to listOf("###", "..#", "###", "#..", "###"),
+    '3' to listOf("###", "..#", ".##", "..#", "###"),
+    '4' to listOf("#.#", "#.#", "###", "..#", "..#"),
+    '5' to listOf("###", "#..", "###", "..#", "###"),
+    '6' to listOf("###", "#..", "###", "#.#", "###"),
+    '7' to listOf("###", "..#", "..#", ".#.", ".#."),
+    '8' to listOf("###", "#.#", "###", "#.#", "###"),
+    '9' to listOf("###", "#.#", "###", "..#", "###"),
+    '-' to listOf("...", "...", "###", "...", "..."),
+    '+' to listOf("...", ".#.", "###", ".#.", "..."),
+    '.' to listOf("..", "..", "..", "..", ".#"),
+    ' ' to MICRO_DOT_SPACE,
+)
 
 private val GravityWarm = Color(0xFFFFC68A)
 private val GravityCream = Color(0xFFF5F0E8)

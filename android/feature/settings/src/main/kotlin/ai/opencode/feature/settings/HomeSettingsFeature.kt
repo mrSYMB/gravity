@@ -95,6 +95,8 @@ class HomeSettingsFeature : Reducer<HomeSettingsFeature.State, HomeSettingsFeatu
         data class DrawerIconStyleChanged(val styleId: String) : Action
         /** Settings › Appearance: selected Composer model & reasoning chip style ID. */
         data class ComposerChipStyleChanged(val styleId: String) : Action
+        /** Settings › Appearance: selected Composer reasoning level tint ID. */
+        data class ComposerLevelTintChanged(val tintId: String) : Action
         /** Settings › Appearance: selected Gravity LED spectrum palette ID. */
         data class LedPaletteChanged(val paletteId: String) : Action
         /** Settings › Appearance: selected Send / Stop button style ID. */
@@ -249,6 +251,8 @@ class HomeSettingsFeature : Reducer<HomeSettingsFeature.State, HomeSettingsFeatu
                 if (setShared(SharedKeys.drawerIconStyle, action.styleId)) haptics.play(Haptic.selection)
             is Action.ComposerChipStyleChanged ->
                 if (setShared(SharedKeys.composerChipStyle, action.styleId)) haptics.play(Haptic.selection)
+            is Action.ComposerLevelTintChanged ->
+                if (setShared(SharedKeys.composerLevelTint, action.tintId)) haptics.play(Haptic.selection)
             is Action.LedPaletteChanged ->
                 if (setShared(SharedKeys.ledPalette, action.paletteId)) haptics.play(Haptic.selection)
             is Action.SendButtonStyleChanged ->

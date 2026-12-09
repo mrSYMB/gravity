@@ -223,6 +223,7 @@ object TestIsolationGuard {
         sharedProbe("Shared.shellGlyphStyle", SharedKeys.shellGlyphStyle, "b"),
         sharedProbe("Shared.drawerIconStyle", SharedKeys.drawerIconStyle, "d1"),
         sharedProbe("Shared.composerChipStyle", SharedKeys.composerChipStyle, "s1"),
+        sharedProbe("Shared.composerLevelTint", SharedKeys.composerLevelTint, "bright"),
         sharedProbe("Shared.workingWaveSpeed", SharedKeys.workingWaveSpeed, "1.0"),
         sharedProbe("Shared.shellWaveSpeed", SharedKeys.shellWaveSpeed, "1.0"),
         sharedProbe("Shared.ledPalette", SharedKeys.ledPalette, "gravity"),

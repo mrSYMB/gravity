@@ -65,8 +65,11 @@ object SharedKeys {
     /** Settings › Appearance: style of Drawer project icons (`d1`, `d2`, `d3`, `d4`, `d5`). */
     val drawerIconStyle = SharedKey.appStorage("drawer-icon-style", "d1")
 
-    /** Settings › Appearance: style of the Composer model & effort chip (`s1`..`s6`). */
+    /** Settings › Appearance: style of the Composer model & effort chip (`s1`..`s8`, `c1`..`c3`). */
     val composerChipStyle = SharedKey.appStorage("composer-chip-style", "s1")
+
+    /** Settings › Appearance: tint mode of the reasoning level inside the composer chip (`bright`, `model`, `led`, `accent`, `effort`). */
+    val composerLevelTint = SharedKey.appStorage("composer-level-tint", "bright")
 
     /** Settings › Appearance: speed multiplier (`0.4f..2.2f`) for the Working dot animation. */
     val workingWaveSpeed = SharedKey.appStorage("working-wave-speed", 1.0f)

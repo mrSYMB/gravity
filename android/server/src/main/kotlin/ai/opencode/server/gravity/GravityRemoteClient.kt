@@ -52,6 +52,35 @@ data class GravityOrchestratorConfig(
     val executorModels: List<GravityOrchestratorModel> = emptyList(),
 )
 
+enum class GravityPermissionMode(
+    val id: String,
+    val label: String,
+    val legacyPreset: String,
+) {
+    Strict("strict", "Strict", "strict"),
+    Default("default", "Default", "sandbox"),
+    Auto("auto", "Auto", "auto"),
+    Turbo("turbo", "Turbo", "auto"),
+    ;
+
+    companion object {
+        fun fromGateway(mode: String?, preset: String?): GravityPermissionMode {
+            val normalizedMode = mode?.trim()?.lowercase().orEmpty()
+            entries.firstOrNull { it.id == normalizedMode }?.let { return it }
+            return when (preset?.trim()?.lowercase().orEmpty()) {
+                "sandbox" -> Default
+                "auto" -> Turbo
+                else -> Strict
+            }
+        }
+    }
+}
+
+data class GravityPermissionState(
+    val mode: GravityPermissionMode = GravityPermissionMode.Default,
+    val enableTerminalSandbox: Boolean = true,
+)
+
 interface GravityRemoteClient {
     suspend fun terminals(server: OpenCodeServer): List<GravityTerminal> = unavailable()
     suspend fun createTerminal(server: OpenCodeServer, sessionID: String): GravityTerminal = unavailable()
@@ -76,6 +105,8 @@ interface GravityRemoteClient {
         orchestratorModel: String? = null,
         executorModel: String? = null,
     ): GravityOrchestratorConfig = unavailable()
+    suspend fun permissions(server: OpenCodeServer): GravityPermissionState = unavailable()
+    suspend fun setPermissionMode(server: OpenCodeServer, mode: GravityPermissionMode): GravityPermissionState = unavailable()
 
     companion object Key : DependencyKey<GravityRemoteClient> {
         override val liveValue: GravityRemoteClient get() = MgyRemoteClient

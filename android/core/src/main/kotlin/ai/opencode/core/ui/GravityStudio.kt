@@ -1,5 +1,6 @@
 package ai.opencode.core.ui
 
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 
@@ -34,6 +35,16 @@ enum class GravityLedPalette(val id: String, val label: String) {
         MatrixGreen -> if (isDark) Color(0xFF4ADE80) else Color(0xFF15803D)
         CyberCyan -> if (isDark) Color(0xFF22D3EE) else Color(0xFF0284C7)
     }
+
+    /** Horizontal LED-dot-matrix gradient brush for level/badge typography. */
+    fun textGradientBrush(isDark: Boolean): Brush = Brush.horizontalGradient(
+        colors = listOf(
+            spectrum(0f, isDark),
+            spectrum(0.38f, isDark),
+            spectrum(0.72f, isDark),
+            spectrum(1f, isDark),
+        ),
+    )
 
     /** 4 RGB stops passed into the Connection Hero AGSL shader (`c0..c3`). */
     fun waveStops(isDark: Boolean): List<Color> = when (this) {

@@ -174,6 +174,7 @@ fun OnePickerSurface(
     onDismiss: () -> Unit,
     onPickModelAndClose: (OpenCodeModel, String?) -> Unit,
     modifier: Modifier = Modifier,
+    topBar: (@Composable () -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val windowInfo = LocalWindowInfo.current
@@ -251,6 +252,7 @@ fun OnePickerSurface(
                     onHideKeyboard = onHideKeyboard,
                     onDismiss = onDismiss,
                     onPickModelAndClose = onPickModelAndClose,
+                    topBar = topBar,
                 )
             }
         }
@@ -348,6 +350,7 @@ fun OnePickerSheetHost(
     onDismiss: () -> Unit,
     onPickModel: (OpenCodeModel, String?) -> Unit,
     modifier: Modifier = Modifier,
+    topBar: (@Composable () -> Unit)? = null,
 ) {
     val fallbackController = remember { OnePickerController() }
     DisposableEffect(fallbackController) {
@@ -378,6 +381,7 @@ fun OnePickerSheetHost(
                 // `modelPickedWithLevel` keeps `activePicker`, so the sheet stays up with the new
                 // pick checked.
                 onPickModelAndClose = onPickModel,
+                topBar = topBar,
             )
         }
     }
@@ -552,6 +556,7 @@ private fun OnePickerPanelContent(
     onHideKeyboard: () -> Unit,
     onDismiss: () -> Unit,
     onPickModelAndClose: (OpenCodeModel, String?) -> Unit,
+    topBar: (@Composable () -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
     val searchFocus = remember { FocusRequester() }
@@ -601,14 +606,20 @@ private fun OnePickerPanelContent(
         // The morph is read here, in the list's sizing scope, not in the panel's body.
         val morph = morph()
         val currentHeight = maxHeight.value.toDouble()
+        val topBarHeight = if (topBar != null) 44.0 else 0.0
         val bottomReserved = max(60.0, morph.composerControlsClearance)
-        val windowListHeight = max(0.0, currentHeight - 24 - bottomReserved)
+        val windowListHeight = max(0.0, currentHeight - 24 - topBarHeight - bottomReserved)
         val layoutListHeight = morph.fixedListLayoutHeight ?: max(windowListHeight, 120.0)
         val curtain = morph.fixedListLayoutHeight != null && windowListHeight + 2 < layoutListHeight
         val fade = min(OnePickerTunables.EDGE_FADE, windowListHeight / 2)
 
         Column(Modifier.fillMaxSize()) {
             OnePickerGrabber(controller, isSheetFallback, finishInteractiveDrag)
+            if (topBar != null) {
+                Box(Modifier.fillMaxWidth().height(topBarHeight.dp)) {
+                    topBar()
+                }
+            }
             Box(
                 Modifier
                     .fillMaxWidth()

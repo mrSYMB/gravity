@@ -159,4 +159,30 @@ internal object MgyRemoteClient : GravityRemoteClient {
         MgyOpenCodeClient.invalidateCatalog(server)
         return result.toOrchestratorConfig()
     }
+
+    private fun JsonObject.toPermissionState(): GravityPermissionState = GravityPermissionState(
+        mode = GravityPermissionMode.fromGateway(
+            mode = this["mode"]?.jsonPrimitive?.contentOrNull,
+            preset = this["preset"]?.jsonPrimitive?.contentOrNull,
+        ),
+        enableTerminalSandbox = this["enableTerminalSandbox"]?.jsonPrimitive?.booleanOrNull ?: true,
+    )
+
+    override suspend fun permissions(server: OpenCodeServer): GravityPermissionState =
+        call(server, "/gateway/permissions").toPermissionState()
+
+    override suspend fun setPermissionMode(server: OpenCodeServer, mode: GravityPermissionMode): GravityPermissionState {
+        val body = buildJsonObject {
+            put("mode", mode.id)
+            put("preset", mode.legacyPreset)
+        }
+        val result = call(server, "/gateway/permissions", body)
+        if (result["ok"]?.jsonPrimitive?.booleanOrNull == false) {
+            throw OpenCodeClientError(textOrNull(result, "error") ?: "Failed to switch permission mode")
+        }
+        return result.toPermissionState()
+    }
+
+    private fun textOrNull(obj: JsonObject, key: String): String? =
+        obj[key]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
 }

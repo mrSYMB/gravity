@@ -127,13 +127,14 @@ private fun UserMessage(
         if (claimedIndices.isEmpty()) message.images else message.images.filterIndexed { i, _ -> i !in claimedIndices }
     }
     val bubbleText = if (effectiveBricks != null) "" else message.displayText
+    val useUnifiedBrickBubble = effectiveBricks != null || (displayQuotes.isNotEmpty() && bubbleText.isEmpty())
     val surfaces = Surface.entries.filter {
         when (it) {
             Surface.Images -> topImages.isNotEmpty()
             Surface.Files -> message.files.isNotEmpty()
-            Surface.Quotes -> displayQuotes.isNotEmpty()
+            Surface.Quotes -> !useUnifiedBrickBubble && displayQuotes.isNotEmpty()
             Surface.Location -> message.location != null
-            Surface.Bubble -> bubbleText.isNotEmpty() || effectiveBricks != null
+            Surface.Bubble -> bubbleText.isNotEmpty() || useUnifiedBrickBubble
         }
     }
     // Attachments keep their own round shape; only a bubble's corners join.
@@ -203,12 +204,12 @@ private fun UserMessage(
                             modifier = Modifier.graphicsLayer { alpha = dim },
                         )
                     }
-                    if (displayQuotes.isNotEmpty()) {
+                    if (!useUnifiedBrickBubble && displayQuotes.isNotEmpty()) {
                         TranscriptQuoteCards(
                             displayQuotes,
                             trailingCorners = corners(Surface.Quotes),
                             modifier = Modifier.graphicsLayer { alpha = dim },
-                            standalone = bubbleText.isEmpty() && effectiveBricks == null,
+                            standalone = false,
                             isPending = isPending,
                             onCopy = onCopy,
                             onRevertToHere = onRevertToHere,
@@ -217,7 +218,7 @@ private fun UserMessage(
                     message.location?.let {
                         SharedLocationCard(it, isPending, corners(Surface.Location), onOpenLink)
                     }
-                    if (effectiveBricks != null) {
+                    if (useUnifiedBrickBubble) {
                         TranscriptBrickBubble(
                             messageID = message.id,
                             parsed = effectiveBricks,
@@ -225,6 +226,7 @@ private fun UserMessage(
                             isPending = isPending,
                             onPreviewImage = onPreviewImage,
                             modifier = Modifier.graphicsLayer { alpha = dim },
+                            quotes = displayQuotes,
                             rawText = message.displayText,
                             onCopy = onCopy,
                             onRevertToHere = onRevertToHere,

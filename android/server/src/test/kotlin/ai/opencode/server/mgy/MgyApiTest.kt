@@ -1005,4 +1005,50 @@ class MgyApiTest {
         }
     }
 
+    @Test
+    fun transcriptSplitsQuoteCommentFromTrailingBricks() {
+        val update = MgyStreamUpdate(
+            messages = listOf(
+                MgyMessage(
+                    id = "step-1",
+                    type = "user",
+                    quotes = listOf(MgyQuote("Taildrop: отправлен на pixel-5-1:")),
+                    text = "@[Quote]Большое спасибо, уже установил)\n\n[Brick 1]\nПроверка пустого брика",
+                ),
+            ),
+        )
+        val items = MgyMapping.transcript(update)
+        val userText = items.single() as ai.opencode.server.model.OpenCodeTranscriptItem.UserText
+        assertEquals(1, userText.quotes.size)
+        assertEquals("Taildrop: отправлен на pixel-5-1:", userText.quotes.single().text)
+        assertEquals("Большое спасибо, уже установил)", userText.quotes.single().comment)
+        assertEquals("[Brick 1]\nПроверка пустого брика", userText.text)
+    }
+
+    @Test
+    fun permissionsGetAndSetRoundTrip() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"ok":true,"mode":"auto","preset":"auto","enableTerminalSandbox":true}"""))
+        gateway.enqueue(MockResponse().setBody("""{"ok":true,"mode":"turbo","preset":"auto","enableTerminalSandbox":false}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "unused", "token")
+            val current = MgyRemoteClient.permissions(server)
+            assertEquals(ai.opencode.server.gravity.GravityPermissionMode.Auto, current.mode)
+            assertTrue(current.enableTerminalSandbox)
+            assertEquals("/gateway/permissions", gateway.takeRequest().path)
+
+            val updated = MgyRemoteClient.setPermissionMode(server, ai.opencode.server.gravity.GravityPermissionMode.Turbo)
+            assertEquals(ai.opencode.server.gravity.GravityPermissionMode.Turbo, updated.mode)
+            assertEquals(false, updated.enableTerminalSandbox)
+            val postReq = gateway.takeRequest()
+            assertEquals("/gateway/permissions", postReq.path)
+            val body = kotlinx.serialization.json.Json.parseToJsonElement(postReq.body.readUtf8()).jsonObject
+            assertEquals("turbo", body["mode"]?.jsonPrimitive?.content)
+            assertEquals("auto", body["preset"]?.jsonPrimitive?.content)
+        } finally {
+            gateway.shutdown()
+        }
+    }
+
 }

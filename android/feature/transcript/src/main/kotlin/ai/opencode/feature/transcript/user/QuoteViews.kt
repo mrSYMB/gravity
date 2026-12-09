@@ -182,7 +182,7 @@ fun QuotePreview(text: String, modifier: Modifier = Modifier, maxLines: Int = In
 }
 
 @Composable
-private fun QuoteDialog(quote: OpenCodeQuote, onDismiss: () -> Unit) {
+internal fun QuoteDialog(quote: OpenCodeQuote, onDismiss: () -> Unit) {
     OpenCodeAlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(CoreR.string.common_done)) } },
@@ -316,8 +316,6 @@ internal fun TranscriptQuoteCards(
                             text = cleanedComment,
                             style = textStyle,
                             color = colors.text,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

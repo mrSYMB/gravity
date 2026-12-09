@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -215,11 +217,12 @@ internal fun brickSummaryBadge(imageCount: Int, fileCount: Int): String = when {
 @Composable
 internal fun TranscriptBrickBubble(
     messageID: String?,
-    parsed: ParsedBrickMessage,
+    parsed: ParsedBrickMessage?,
     allImages: List<OpenCodeImageAttachment>,
     isPending: Boolean,
     onPreviewImage: (TranscriptImagePreview) -> Unit,
     modifier: Modifier = Modifier,
+    quotes: List<OpenCodeQuote> = emptyList(),
     rawText: String = "",
     onCopy: (String) -> Unit = {},
     onRevertToHere: (() -> Unit)? = null,
@@ -228,6 +231,8 @@ internal fun TranscriptBrickBubble(
     val chatBubbleStyleId by remember { shared(SharedKeys.chatBubbleStyle).flow }.collectAsState()
     val bubbleStyle = remember(chatBubbleStyleId) { ChatBubbleStyle.fromId(chatBubbleStyleId) }
     var menu by remember { mutableStateOf(false) }
+    var openedQuote by remember { mutableStateOf<OpenCodeQuote?>(null) }
+    openedQuote?.let { QuoteDialog(it, onDismiss = { openedQuote = null }) }
 
     val outerShape = RoundedCornerShape(topStart = 20.dp, topEnd = 8.dp, bottomEnd = 20.dp, bottomStart = 20.dp)
     val fillColor = when (bubbleStyle) {
@@ -240,7 +245,16 @@ internal fun TranscriptBrickBubble(
         ChatBubbleStyle.OledHairline -> colors.text.copy(alpha = 0.22f)
         ChatBubbleStyle.TerminalMono -> colors.border
     }
-    val hasMenu = !isPending && (rawText.isNotEmpty() || onRevertToHere != null)
+    val copyText = remember(rawText, quotes) {
+        val parts = ArrayList<String>()
+        for (quote in quotes) {
+            val cleaned = quote.comment?.replace(Regex("""^@\[Quote\]\s*"""), "")?.trim().orEmpty()
+            parts += if (cleaned.isNotEmpty()) "${quote.text.trim()}\n$cleaned" else quote.text.trim()
+        }
+        if (rawText.isNotBlank()) parts += rawText.trim()
+        parts.filter { it.isNotEmpty() }.joinToString("\n\n")
+    }
+    val hasMenu = !isPending && (copyText.isNotEmpty() || onRevertToHere != null)
 
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         Box {
@@ -276,18 +290,27 @@ internal fun TranscriptBrickBubble(
                     modifier = Modifier.weight(1f, fill = false),
                     verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    for (brick in parsed.bricks) {
+                    quotes.forEachIndexed { quoteIndex, quote ->
+                        CompactQuoteBrickSection(
+                            number = quoteIndex + 1,
+                            quote = quote,
+                            bubbleStyle = bubbleStyle,
+                            onOpen = { openedQuote = quote },
+                            onLongClick = if (hasMenu) ({ menu = true }) else null,
+                        )
+                    }
+                    parsed?.bricks?.forEachIndexed { brickIndex, brick ->
                         val brickImages = parsed.resolvedImageIndices(brick).mapNotNull { allImages.getOrNull(it) }
                         CompactBrickSection(
                             messageID = messageID,
-                            brick = brick,
+                            brick = brick.copy(number = quotes.size + brickIndex + 1),
                             images = brickImages,
                             bubbleStyle = bubbleStyle,
                             isPending = isPending,
                             onPreviewImage = onPreviewImage,
                         )
                     }
-                    if (parsed.trailingText.isNotEmpty()) {
+                    if (parsed != null && parsed.trailingText.isNotEmpty()) {
                         TranscriptBrickDottedLine(colors.text.copy(alpha = 0.14f))
                         val textStyle = if (bubbleStyle == ChatBubbleStyle.TerminalMono) {
                             UserBubbleTextStyle.copy(fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 21.sp)
@@ -305,14 +328,89 @@ internal fun TranscriptBrickBubble(
             if (hasMenu) {
                 UserMessageMenu(menu, { menu = false }) {
                     val dismiss = { menu = false }
-                    if (rawText.isNotEmpty()) {
-                        UserMenuItem(stringResource(CoreR.string.common_copy), "square.on.square", dismiss) { onCopy(rawText) }
+                    if (copyText.isNotEmpty()) {
+                        UserMenuItem(stringResource(CoreR.string.common_copy), "square.on.square", dismiss) { onCopy(copyText) }
                     }
                     if (onRevertToHere != null) {
                         UserMenuItem(stringResource(R.string.transcript_message_revert_to_here), "arrow.uturn.backward", dismiss, onClick = onRevertToHere)
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CompactQuoteBrickSection(
+    number: Int,
+    quote: OpenCodeQuote,
+    bubbleStyle: ChatBubbleStyle,
+    onOpen: () -> Unit,
+    onLongClick: (() -> Unit)?,
+) {
+    val colors = OpenCodeTheme.colors
+    val cardShape = RoundedCornerShape(12.dp)
+    val dotColor = colors.text.copy(alpha = 0.05f)
+    val cleanedComment = quote.comment?.replace(Regex("""^@\[Quote\]\s*"""), "")?.trim().orEmpty()
+    val textStyle = if (bubbleStyle == ChatBubbleStyle.TerminalMono) {
+        UserBubbleTextStyle.copy(fontFamily = FontFamily.Monospace, fontSize = 13.5.sp, lineHeight = 19.sp)
+    } else {
+        UserBubbleTextStyle.copy(fontSize = 14.sp, lineHeight = 20.sp)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(colors.canvas.copy(alpha = 0.42f))
+            .border(1.dp, colors.border.copy(alpha = 0.72f), cardShape)
+            .drawBehind {
+                val step = 8.dp.toPx()
+                val dotRadius = 0.75.dp.toPx()
+                var y = step / 2f
+                while (y < size.height) {
+                    var x = step / 2f
+                    while (x < size.width) {
+                        drawCircle(color = dotColor, radius = dotRadius, center = Offset(x, y))
+                        x += step
+                    }
+                    y += step
+                }
+            }
+            .combinedClickable(
+                onClick = onOpen,
+                onLongClick = onLongClick,
+            )
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        BrickCardHeader(number = number, badge = "QUOTE")
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                Modifier
+                    .width(2.dp)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(colors.border),
+            )
+            Text(
+                text = quote.text.trim(),
+                style = OpenCodeTextStyles.footnote,
+                color = colors.secondaryText,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (cleanedComment.isNotEmpty()) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.text.copy(alpha = 0.12f)))
+            Text(
+                text = cleanedComment,
+                style = textStyle,
+                color = colors.text,
+            )
         }
     }
 }

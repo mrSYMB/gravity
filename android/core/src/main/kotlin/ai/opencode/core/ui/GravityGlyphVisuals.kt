@@ -182,7 +182,7 @@ fun GravityComposerChipPreview(
 ) {
     val colors = OpenCodeTheme.colors
     val activePalette = rememberActiveLedPalette(paletteOverride)
-    val accentColor = activePalette.accent(colors.isDark)
+    val ledTextBrush = remember(activePalette, colors.isDark) { activePalette.textGradientBrush(colors.isDark) }
     val modelName = "Orchestrator (Neon)"
     val effortWord = "Medium"
     val pillShape = RoundedCornerShape(999.dp)
@@ -201,9 +201,10 @@ fun GravityComposerChipPreview(
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.35.sp,
+                    brush = ledTextBrush,
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
-                color = accentColor,
             )
         }
         ComposerChipStyle.MonoPill -> Row(
@@ -247,9 +248,10 @@ fun GravityComposerChipPreview(
                     fontFamily = FontFamily.Monospace,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.35.sp,
+                    brush = ledTextBrush,
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
-                color = accentColor,
             )
         }
         ComposerChipStyle.LedDots -> Row(
@@ -327,9 +329,10 @@ fun GravityComposerChipPreview(
                     fontFamily = FontFamily.Monospace,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.35.sp,
+                    brush = ledTextBrush,
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
-                color = accentColor,
             )
         }
         ComposerChipStyle.TwoLineLedBar -> Column(

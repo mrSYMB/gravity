@@ -1,9 +1,13 @@
 package ai.opencode.feature.session
 
+import ai.opencode.core.dependencies.dependency
+import ai.opencode.core.ui.OpenCodeTextStyles
+import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.inContainer
 import androidx.activity.compose.BackHandler
 import ai.opencode.core.haptics.Haptic
 import ai.opencode.core.haptics.HapticEffect
+import ai.opencode.core.haptics.HapticsClient
 import ai.opencode.core.motion.rememberReduceMotion
 import ai.opencode.core.store.StoreOf
 import ai.opencode.core.store.observe
@@ -17,13 +21,24 @@ import ai.opencode.feature.composer.modelpicker.OnePickerGlassBackdrop
 import ai.opencode.feature.composer.modelpicker.OnePickerSheetHost
 import ai.opencode.feature.composer.modelpicker.OnePickerSimulation
 import ai.opencode.feature.composer.modelpicker.OnePickerSurface
+import ai.opencode.server.gravity.GravityPermissionMode
+import ai.opencode.server.gravity.GravityRemoteClient
 import ai.opencode.server.model.OpenCodeModel
 import ai.opencode.server.model.OpenCodeModelRef
 import android.view.accessibility.AccessibilityManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -35,24 +50,32 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 // The session's glue for:feature:composer's model pickers. The pickers read a `ModelPickerState`
 // built from `SessionFeature.State` and send `ModelPickerEvent`s, which map to the `SessionFeature`
@@ -141,11 +164,13 @@ fun SessionModelPicker(store: StoreOf<SessionFeature.State, SessionFeature.Actio
     // ([SessionModelPickerOverlays]), so no sheet shows meanwhile.
     val panels = LocalSessionComposerHost.current?.modelPanels
     if (panels?.canPresentOnePickerMorph != true) {
+        val topBar = rememberGravityPermissionTopBar(store, isOpen = true)
         OnePickerSheetHost(
             state = state,
             onEvent = onEvent,
             onDismiss = { store.send(SessionFeature.Action.Binding(BindingAction.ActivePicker(null))) },
             onPickModel = { model, level -> store.send(SessionFeature.Action.ModelPickedWithLevel(model, level)) },
+            topBar = topBar,
         )
     }
 }
@@ -431,6 +456,7 @@ internal fun SessionModelPickerOverlays(
 
     Box(Modifier.fillMaxSize().onGloballyPositioned { screenOrigin = it.boundsInRoot().topLeft })
     val state = rememberModelPickerState(store)
+    val topBar = rememberGravityPermissionTopBar(store, isOpen = panels.onePicker.isOpen)
     OnePickerSurface(
         state = state,
         controller = panels.onePicker,
@@ -440,7 +466,102 @@ internal fun SessionModelPickerOverlays(
         onHideKeyboard = host::dismissComposerKeyboard,
         onDismiss = panels::closeOnePicker,
         onPickModelAndClose = panels::pickOnePickerModel,
+        topBar = topBar,
     )
+}
+
+@Composable
+private fun rememberGravityPermissionTopBar(
+    store: StoreOf<SessionFeature.State, SessionFeature.Action>,
+    isOpen: Boolean,
+): (@Composable () -> Unit)? {
+    val server by store.observe { it.server }
+    val remoteClient = remember { dependency(GravityRemoteClient) }
+    val haptics = remember { dependency(HapticsClient) }
+    val scope = rememberCoroutineScope()
+    var permissionMode by remember(server) { mutableStateOf<GravityPermissionMode?>(null) }
+    var isUpdating by remember(server) { mutableStateOf(false) }
+
+    LaunchedEffect(isOpen, server) {
+        if (!isOpen) return@LaunchedEffect
+        runCatching { remoteClient.permissions(server) }.getOrNull()?.let { permissionMode = it.mode }
+    }
+
+    val activeMode = permissionMode ?: return null
+    return {
+        val colors = OpenCodeTheme.colors
+        val barShape = RoundedCornerShape(10.dp)
+        val itemShape = RoundedCornerShape(8.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .clip(barShape)
+                .background(colors.text.copy(alpha = 0.05f))
+                .border(1.dp, colors.border, barShape)
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            for (mode in GravityPermissionMode.entries) {
+                val selected = mode == activeMode
+                val isTurbo = mode == GravityPermissionMode.Turbo
+                val fill = when {
+                    selected && isTurbo -> colors.danger.copy(alpha = 0.16f)
+                    selected -> colors.text.copy(alpha = 0.12f)
+                    else -> Color.Transparent
+                }
+                val border = when {
+                    selected && isTurbo -> colors.danger.copy(alpha = 0.45f)
+                    selected -> colors.text.copy(alpha = 0.25f)
+                    else -> Color.Transparent
+                }
+                val textColor = when {
+                    selected && isTurbo -> colors.danger
+                    selected -> colors.text
+                    else -> colors.secondaryText
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(itemShape)
+                        .background(fill)
+                        .then(if (border != Color.Transparent) Modifier.border(1.dp, border, itemShape) else Modifier)
+                        .clickable(enabled = !isUpdating, role = Role.Button) {
+                            if (mode == activeMode || isUpdating) return@clickable
+                            val previous = activeMode
+                            permissionMode = mode
+                            isUpdating = true
+                            haptics.play(Haptic.tap)
+                            scope.launch {
+                                try {
+                                    val updated = remoteClient.setPermissionMode(server, mode)
+                                    permissionMode = updated.mode
+                                } catch (_: Exception) {
+                                    permissionMode = previous
+                                    haptics.play(Haptic.error)
+                                } finally {
+                                    isUpdating = false
+                                }
+                            }
+                        }
+                        .padding(vertical = 5.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = mode.label,
+                        style = OpenCodeTextStyles.caption2.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        color = textColor,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
 }
 
 /**

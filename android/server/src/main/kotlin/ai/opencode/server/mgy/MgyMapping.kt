@@ -352,14 +352,25 @@ internal object MgyMapping {
                     if (images.isNotEmpty()) items += OpenCodeTranscriptItem.UserImages("$messageID-images", images)
                     val quotes = message.quotes.map { OpenCodeQuote(it.text) }
                     if (quotes.isNotEmpty()) {
-                        val comment = message.text.trim().ifEmpty { null }
+                        val brickStart = Regex("""(?m)^\[Brick\s+\d+""").find(message.text)
+                        val rawComment = if (brickStart != null) {
+                            message.text.substring(0, brickStart.range.first)
+                        } else {
+                            message.text
+                        }
+                        val comment = rawComment.replace(Regex("""^@\[Quote\]\s*"""), "").trim().ifEmpty { null }
+                        val trailingBricks = if (brickStart != null) {
+                            message.text.substring(brickStart.range.first).trim()
+                        } else {
+                            ""
+                        }
                         items += OpenCodeTranscriptItem.UserText(
                             id = message.clientMessageId ?: message.id,
-                            text = "",
+                            text = trailingBricks,
                             quotes = if (comment == null) {
                                 quotes
                             } else {
-                                quotes.mapIndexed { index, quote -> if (index == 0) quote.copy(comment = comment) else quote }
+                                quotes.mapIndexed { idx, quote -> if (idx == 0) quote.copy(comment = comment) else quote }
                             },
                         )
                     } else if (message.text.isNotBlank()) {

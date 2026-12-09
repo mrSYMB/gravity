@@ -120,6 +120,7 @@ fun OnePickerChip(
     val colors = OpenCodeTheme.colors
     val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
     val ledPalette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
+    val ledTextBrush = remember(ledPalette, colors.isDark) { ledPalette.textGradientBrush(colors.isDark) }
     val accentColor = ledPalette.accent(colors.isDark)
     val pillShape = RoundedCornerShape(999.dp)
 
@@ -186,9 +187,10 @@ fun OnePickerChip(
                                 fontSize = 11.5.sp,
                                 lineHeight = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.35.sp,
+                                brush = ledTextBrush,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                             ),
-                            color = accentColor,
                             maxLines = 1,
                             softWrap = false,
                         )
@@ -277,9 +279,10 @@ fun OnePickerChip(
                                     fontSize = 12.5.sp,
                                     lineHeight = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.35.sp,
+                                    brush = ledTextBrush,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
-                                color = accentColor,
                                 maxLines = 1,
                                 softWrap = false,
                             )
@@ -318,9 +321,10 @@ fun OnePickerChip(
                                     fontSize = 12.sp,
                                     lineHeight = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.35.sp,
+                                    brush = ledTextBrush,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
-                                color = accentColor,
                                 maxLines = 1,
                                 softWrap = false,
                             )

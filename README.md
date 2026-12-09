@@ -36,6 +36,13 @@
   <a href="https://github.com/mrSYMB/gravity/releases/latest/download/Gravity-Setup-windows-x64.zip"><b>Download Gravity-Setup-windows-x64.zip</b></a>
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/01-drawer-hero.jpg" width="23%" alt="Connection Hero &amp; Drawer">
+  <img src="docs/screenshots/02-model-picker.jpg" width="23%" alt="Model Picker &amp; Permission Modes">
+  <img src="docs/screenshots/03-orchestrator.jpg" width="23%" alt="Orchestrator &amp; Executor">
+  <img src="docs/screenshots/04-studio-vibes.jpg" width="23%" alt="Gravity Studio &amp; Live Preview">
+</p>
+
 ---
 
 ## Architecture
@@ -54,9 +61,24 @@ flowchart LR
 ## Features
 
 ### Gravity Studio & LED-Dot-Matrix UI
-- **Pure OLED palette:** clean `#09090b` dark surface with hairline borders and 5 LED palettes (`Gravity Prism`, `Pure Mono`, `Nothing`, `Amber`, `Cyan`), **1-tap Vibes + Shuffle**, and adjustable glow speed.
-- **Live dot-matrix glyphs:** volumetric 9×5 Working wave, animated Connection Hero card, and dot-matrix Gemini quota rings (`5h` / `7d`).
-- **Composer Model Chip & Level Tint:** 11 chip styles (`S1–S8` single-line and `C1–C3` two-line, including delicate `3×5 Micro Dot`) plus dedicated **Level Tint** modes (`Bright`, `Model`, `LED Gradient`, `LED Accent`, `Effort`).
+- **Pure OLED palette:** clean `#09090b` dark surface with hairline borders and 6 LED Spectrum palettes (`Gravity`, `Nothing Red`, `Pure Mono`, `Phosphor Amber`, `Matrix Green`, `Cyber Cyan`), **1-tap Vibes + Shuffle**, and adjustable glow speed.
+- **Live dot-matrix glyphs:** volumetric Working animations (`Feathered Wave`, `Gravity Dot Orb`, `Horizon Comet`, `Organic Drift`), Shell Capsule glyphs, Drawer icon styles, animated Connection Hero card, and dot-matrix Gemini quota rings (`5h` / `7d`).
+- **Composer Model Chip & Level Tint:** 11 chip styles (`S1–S8` single-line and `C1–C3` two-line, including delicate `3×5 Micro Dot`) plus dedicated **Level Tint** modes (`Bright`, `Model`, `LED`, `Accent`, `Effort`).
+
+<p align="center">
+  <img src="docs/screenshots/05-studio-spectrum.jpg" width="23%" alt="LED Spectrum &amp; Working Animations">
+  <img src="docs/screenshots/06-studio-glyphs.jpg" width="23%" alt="Shell Glyphs &amp; Drawer Icons">
+  <img src="docs/screenshots/07-studio-controls.jpg" width="23%" alt="Level Tint, Send Button &amp; Chat Bubbles">
+  <img src="docs/screenshots/08-reasoning-effort.jpg" width="23%" alt="Reasoning Effort Picker">
+</p>
+
+<details>
+  <summary>More screenshots (Settings &amp; Quota details)</summary>
+  <p align="center">
+    <img src="docs/screenshots/09-settings.jpg" width="24%" alt="Settings">
+    <img src="docs/screenshots/10-quota-tooltip.jpg" width="24%" alt="Quota Details Tooltip">
+  </p>
+</details>
 
 ### Agent Control, Bricks & Quotes
 - **Unified Bricks & Quotes:** structured prompt blocks with images, files, voice dictation, and quoted snippets rendered inside one shared bubble with continuous `BRICK 01`, `BRICK 02`, ... numbering.

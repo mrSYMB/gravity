@@ -36,6 +36,13 @@
   <a href="https://github.com/mrSYMB/gravity/releases/latest/download/Gravity-Setup-windows-x64.zip"><b>Скачать Gravity-Setup-windows-x64.zip</b></a>
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/01-drawer-hero.jpg" width="23%" alt="Connection Hero и меню">
+  <img src="docs/screenshots/02-model-picker.jpg" width="23%" alt="Пикер моделей и режимы разрешений">
+  <img src="docs/screenshots/03-orchestrator.jpg" width="23%" alt="Orchestrator и Executor">
+  <img src="docs/screenshots/04-studio-vibes.jpg" width="23%" alt="Gravity Studio и Live Preview">
+</p>
+
 ---
 
 ## Архитектура
@@ -54,9 +61,24 @@ flowchart LR
 ## Возможности
 
 ### Gravity Studio & LED-Dot-Matrix UI
-- **OLED-дизайн и палитры:** чистый тёмный интерфейс `#09090b` с hairline-границами, 5 LED-палитрами (`Gravity Prism`, `Pure Mono`, `Nothing`, `Amber`, `Cyan`), переключением **1-tap Vibes + Shuffle** и настройкой скорости анимации.
-- **Живые глифы:** объёмная 9×5 Working-волна, анимированный Connection Hero в настройках подключения и дот-матричные индикаторы квот Gemini (`5h` / `7d`).
-- **Настраиваемый чип модели (`Composer Model Chip`):** 11 стилей (`S1–S8` однострочные и `C1–C3` двухстрочные, включая деликатный `3×5 Micro Dot`) и отдельный выбор оттенка уровня рассуждения (**Level Tint**: `Bright`, `Model`, `LED Gradient`, `LED Accent`, `Effort`).
+- **OLED-дизайн и палитры:** чистый тёмный интерфейс `#09090b` с hairline-границами, 6 LED-палитрами (`Gravity`, `Nothing Red`, `Pure Mono`, `Phosphor Amber`, `Matrix Green`, `Cyber Cyan`), переключением **1-tap Vibes + Shuffle** и настройкой скорости анимации.
+- **Живые глифы:** объёмные Working-анимации (`Feathered Wave`, `Gravity Dot Orb`, `Horizon Comet`, `Organic Drift`), глифы фоновых шеллов, иконки меню, анимированный Connection Hero и дот-матричные индикаторы квот Gemini (`5h` / `7d`).
+- **Настраиваемый чип модели (`Composer Model Chip`):** 11 стилей (`S1–S8` однострочные и `C1–C3` двухстрочные, включая деликатный `3×5 Micro Dot`) и отдельный выбор оттенка уровня рассуждения (**Level Tint**: `Bright`, `Model`, `LED`, `Accent`, `Effort`).
+
+<p align="center">
+  <img src="docs/screenshots/05-studio-spectrum.jpg" width="23%" alt="LED Spectrum и анимации Working">
+  <img src="docs/screenshots/06-studio-glyphs.jpg" width="23%" alt="Глифы шеллов и иконки меню">
+  <img src="docs/screenshots/07-studio-controls.jpg" width="23%" alt="Level Tint, кнопка отправки и пузыри чата">
+  <img src="docs/screenshots/08-reasoning-effort.jpg" width="23%" alt="Выбор уровня рассуждения">
+</p>
+
+<details>
+  <summary>Ещё скриншоты (настройки и детали квот)</summary>
+  <p align="center">
+    <img src="docs/screenshots/09-settings.jpg" width="24%" alt="Настройки">
+    <img src="docs/screenshots/10-quota-tooltip.jpg" width="24%" alt="Детали квот">
+  </p>
+</details>
 
 ### Управление агентом, Bricks & Quotes
 - **Bricks & Quotes как единая сущность:** структурированные блоки с изображениями, файлами, голосовой диктовкой и цитатами в одном аккуратном пузыре с непрерывной нумерацией `BRICK 01`, `BRICK 02` и т.д.

@@ -63,6 +63,7 @@ import androidx.compose.foundation.indication
 import androidx.compose.material3.ripple
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -501,7 +502,11 @@ fun DeliveryMenu(
                     }
                 },
         )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            properties = PopupProperties(focusable = false),
+        ) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.session_delivery_steer)) },
                 leadingIcon = { OpenCodeIcon(SFSymbol.ArrowTurnUpRight, contentDescription = null, size = 20.dp) },

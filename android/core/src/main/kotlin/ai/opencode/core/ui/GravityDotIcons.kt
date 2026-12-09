@@ -463,6 +463,45 @@ internal object GravityDotIcons {
         0b000010000,
     )
 
+    // Steer / turn-up-right arrow (9x9)
+    private val turnUpRight = intArrayOf(
+        0b000001000,
+        0b000001100,
+        0b001111110,
+        0b010001100,
+        0b100001000,
+        0b100000000,
+        0b100000000,
+        0b100000000,
+        0b000000000,
+    )
+
+    // Queue / text-badge-plus (9x9)
+    private val queueAdd = intArrayOf(
+        0b000000100,
+        0b111101110,
+        0b000000100,
+        0b000000000,
+        0b111111000,
+        0b000000000,
+        0b111111110,
+        0b000000000,
+        0b111110000,
+    )
+
+    // Revert / U-turn backward arrow (9x9)
+    private val revertBack = intArrayOf(
+        0b001000000,
+        0b011000000,
+        0b111111100,
+        0b011000010,
+        0b001000001,
+        0b000000001,
+        0b000000010,
+        0b000111100,
+        0b000000000,
+    )
+
     private val glyphs: Map<String, IntArray> = mapOf(
         "magnifyingglass" to search,
         "gearshape" to gear,
@@ -516,6 +555,9 @@ internal object GravityDotIcons {
         "speaker.wave.2.fill" to speakerWave,
         "speaker.wave.3.fill" to speakerWave,
         "speaker.fill" to speakerMute,
+        "arrow.turn.up.right" to turnUpRight,
+        "text.badge.plus" to queueAdd,
+        "arrow.uturn.backward" to revertBack,
     )
 }
 

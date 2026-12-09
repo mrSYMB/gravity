@@ -6,6 +6,7 @@ import ai.opencode.core.store.Effect
 import ai.opencode.core.store.Reduced
 import ai.opencode.core.store.cancellable
 import ai.opencode.core.strings.localized
+import ai.opencode.feature.composer.PendingPrompt
 import ai.opencode.feature.session.SessionFeature.Action
 import ai.opencode.feature.session.SessionFeature.State
 import ai.opencode.feature.transcript.TranscriptEntry
@@ -168,7 +169,7 @@ internal fun SessionFeature.reducePendingInputs(state: State, action: Action): R
         is Action.PendingInputCancelTapped -> {
             val id = action.id
             val session = state.session ?: return Reduced(state)
-            if (state.queuedInputs.none { it.id == id }) return Reduced(state)
+            val cancelledInput = state.queuedInputs.firstOrNull { it.id == id } ?: return Reduced(state)
             haptics.play(Haptic.tap)
             // Deleted, it leaves the inbox without a next run taking it.
             var next = state.copy(stopAttempt = state.stopAttempt?.let { it.copy(steering = it.steering - id) })
@@ -186,6 +187,19 @@ internal fun SessionFeature.reducePendingInputs(state: State, action: Action): R
                 echoedPromptIDs = next.echoedPromptIDs - id,
                 cancelledInputIDs = next.cancelledInputIDs + id,
             )
+            if (cancelledInput.text.isNotBlank()) {
+                next = fillComposerDraft(
+                    PendingPrompt(
+                        messageID = id,
+                        text = cancelledInput.text,
+                        attachments = emptyList(),
+                        delivery = cancelledInput.delivery,
+                        requestEpoch = 0,
+                    ),
+                    next,
+                    focus = true,
+                )
+            }
             if (!next.isExternallyActive && !next.hasPendingLocalPrompt) {
                 next = next.copy(isAwaitingReply = false)
                 if (!next.isRunning) next = next.resetLiveProjection()

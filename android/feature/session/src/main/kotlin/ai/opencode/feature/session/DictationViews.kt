@@ -492,12 +492,12 @@ fun DeliveryMenu(
             Modifier
                 .pointerInput(enabled) {
                     if (!enabled) return@pointerInput
-                    detectTapGestures(onLongPress = { expanded = true }, onTap = { sendNow(OpenCodeDelivery.Steer) })
+                    detectTapGestures(onLongPress = { expanded = true }, onTap = { sendNow(OpenCodeDelivery.Queue) })
                 }
                 .semantics {
                     role = Role.Button
                     if (enabled) {
-                        onClick(label = clickLabel) { sendNow(OpenCodeDelivery.Steer); true }
+                        onClick(label = clickLabel) { sendNow(OpenCodeDelivery.Queue); true }
                         onLongClick(label = longClickLabel) { expanded = true; true }
                     }
                 },

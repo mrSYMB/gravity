@@ -563,8 +563,8 @@ internal class MgyApi(private val server: OpenCodeServer) {
         }
     }
 
-    suspend fun rpc(method: String, payload: JsonObject): JsonObject =
-        post("/api/exa.language_server_pb.LanguageServerService/$method", payload.toString())
+    suspend fun rpc(method: String, payload: JsonObject, extraHeaders: Map<String, String> = emptyMap()): JsonObject =
+        post("/api/exa.language_server_pb.LanguageServerService/$method", payload.toString(), extraHeaders)
 
     suspend fun updateAnnotations(cascadeId: String, annotations: JsonObject) {
         rpc("UpdateConversationAnnotations", buildJsonObject {
@@ -593,8 +593,8 @@ internal class MgyApi(private val server: OpenCodeServer) {
         return withContext(Dispatchers.Default) { decode<T>(body) }
     }
 
-    private suspend inline fun <reified T> post(path: String, body: String): T {
-        val response = execute(request("POST", path, body))
+    private suspend inline fun <reified T> post(path: String, body: String, extraHeaders: Map<String, String> = emptyMap()): T {
+        val response = execute(request("POST", path, body, headers = extraHeaders))
         return withContext(Dispatchers.Default) { decode<T>(response) }
     }
 

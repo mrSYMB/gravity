@@ -318,11 +318,15 @@ internal object MgyOpenCodeClient {
         cancelPendingInput = { server, sessionID, inputID ->
             val mgy = api(server)
             val queued = mgy.messages(sessionID, 1).queuedMessages.firstOrNull { it.id == inputID || it.clientMessageId == inputID }
-                ?: throw OpenCodeClientError("This message is already being processed and can no longer be deleted.")
-            mgy.rpc("DeleteAgentMessage", buildJsonObject {
-                put("messageId", JsonPrimitive(queued.id))
-                put("recipient", JsonPrimitive(sessionID))
-            })
+            val supersedeID = queued?.clientMessageId?.takeIf { it.isNotBlank() } ?: inputID
+            mgy.rpc(
+                method = "DeleteAgentMessage",
+                payload = buildJsonObject {
+                    put("messageId", JsonPrimitive(queued?.id.orEmpty()))
+                    put("recipient", JsonPrimitive(sessionID))
+                },
+                extraHeaders = mapOf("X-Supersedes-Client-Message-Id" to supersedeID),
+            )
         },
         replyPermission = { _, _, _, _, _ -> throw OpenCodeClientError("This operation is unavailable through the current Gravity gateway.") },
         replyForm = { server, sessionID, formID, answers ->

@@ -61,6 +61,14 @@ internal data class ParsedBrickMessage(
     val trailingText: String,
 )
 
+internal fun ParsedBrickMessage.resolvedImageIndices(brick: ParsedTranscriptBrick): List<Int> {
+    val allFileIndices = bricks.flatMap { it.fileIndices }.toSet()
+    return brick.imageIndices.map { attIdx -> (attIdx - allFileIndices.count { it < attIdx }).coerceAtLeast(0) }
+}
+
+internal fun ParsedBrickMessage.claimedImageIndices(): Set<Int> =
+    bricks.flatMap { resolvedImageIndices(it) }.toSet()
+
 private val BRICK_HEADER_REGEX = Regex("""(?m)^\[Brick\s+(\d+)(?:\s+[—-]\s+(.+?))?\][ \t]*""")
 private val BRICK_IMAGE_REGEX = Regex("""Image\s+#(\d+)(?:\s*\([^)]*\))?""")
 private val BRICK_FILE_REGEX = Regex("""File\s+#(\d+)(?:\s*\((.+?)\)(?=\s*(?:,\s*(?:Image|File)\s+#|$)))?""")
@@ -253,7 +261,7 @@ internal fun TranscriptBrickBubble(
                 verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 for (brick in parsed.bricks) {
-                    val brickImages = brick.imageIndices.mapNotNull { allImages.getOrNull(it) }
+                    val brickImages = parsed.resolvedImageIndices(brick).mapNotNull { allImages.getOrNull(it) }
                     CompactBrickSection(
                         messageID = messageID,
                         brick = brick,

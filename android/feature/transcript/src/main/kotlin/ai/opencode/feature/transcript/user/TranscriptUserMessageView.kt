@@ -121,7 +121,7 @@ private fun UserMessage(
         if (pendingBricks != null) message.quotes.filterNot { it.isBrick } else message.quotes
     }
     val claimedIndices = remember(parsedBricks) {
-        parsedBricks?.bricks?.flatMap { it.imageIndices + it.fileIndices }?.toSet().orEmpty()
+        parsedBricks?.claimedImageIndices().orEmpty()
     }
     val topImages = remember(message.images, claimedIndices) {
         if (claimedIndices.isEmpty()) message.images else message.images.filterIndexed { i, _ -> i !in claimedIndices }

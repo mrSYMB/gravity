@@ -145,4 +145,31 @@ class TranscriptBrickParserTests {
         assertEquals("Test", parsed.bricks[1].body)
         assertEquals("", parsed.trailingText)
     }
+
+    @Test
+    fun `resolves image indices accurately when files precede images`() {
+        val rawSingle = """
+            [Brick 1 — File #1 (Сравнение шрифтов — Мебиум.pdf), Image #2 (1000112974.jpg)]
+            Текст блока 1
+        """.trimIndent()
+        val parsedSingle = parseTranscriptBricks(rawSingle)
+        assertNotNull(parsedSingle)
+        requireNotNull(parsedSingle)
+        assertEquals(listOf(0), parsedSingle.resolvedImageIndices(parsedSingle.bricks[0]))
+        assertEquals(setOf(0), parsedSingle.claimedImageIndices())
+
+        val rawMulti = """
+            [Brick 1 — File #1 (a.pdf), Image #2 (img1.jpg)]
+            First
+
+            [Brick 2 — File #3 (b.md), Image #4 (img2.png)]
+            Second
+        """.trimIndent()
+        val parsedMulti = parseTranscriptBricks(rawMulti)
+        assertNotNull(parsedMulti)
+        requireNotNull(parsedMulti)
+        assertEquals(listOf(0), parsedMulti.resolvedImageIndices(parsedMulti.bricks[0]))
+        assertEquals(listOf(1), parsedMulti.resolvedImageIndices(parsedMulti.bricks[1]))
+        assertEquals(setOf(0, 1), parsedMulti.claimedImageIndices())
+    }
 }

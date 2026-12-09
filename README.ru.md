@@ -161,3 +161,7 @@ Gravity — **неофициальный производный проект**, 
 | Шрифты Inter / OpenMono | Встроенные шрифты | OFL (`licenses/Inter-OFL.txt`, `licenses/OpenMono-OFL.txt`) |
 
 > **Дисклеймер:** Gravity не является официальным продуктом Google, Anomaly или Multigravity и не аффилирован с ними. Подключение к локально установленному Antigravity Desktop регулируется соответствующими условиями использования Google Antigravity. Подробности — в [NOTICE.md](NOTICE.md), [upstreams.json](upstreams.json) и [docs/LICENSE-REVIEW.md](docs/LICENSE-REVIEW.md).
+
+---
+
+<p align="center"><sub>Сделано совместно с Google Antigravity</sub></p>

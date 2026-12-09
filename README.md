@@ -161,3 +161,7 @@ Gravity is an **unofficial derivative project** built on top of two open-source 
 | Inter / OpenMono fonts | Bundled fonts | OFL (`licenses/Inter-OFL.txt`, `licenses/OpenMono-OFL.txt`) |
 
 > **Disclaimer:** Gravity is not an official Google, Anomaly, or Multigravity product and is not affiliated with them. Connecting to a locally installed Antigravity Desktop instance is subject to Google's Antigravity Terms of Service. See [NOTICE.md](NOTICE.md), [upstreams.json](upstreams.json), and [docs/LICENSE-REVIEW.md](docs/LICENSE-REVIEW.md).
+
+---
+
+<p align="center"><sub>Built with Google Antigravity</sub></p>

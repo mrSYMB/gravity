@@ -1,6 +1,9 @@
 package ai.opencode.feature.transcript.user
 
 import ai.opencode.core.R as CoreR
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
+import ai.opencode.core.ui.GravityLedPalette
 import ai.opencode.core.ui.OpenCodeAlertDialog
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeTextStyles
@@ -11,6 +14,7 @@ import ai.opencode.feature.transcript.R
 import ai.opencode.core.ui.drawerPanHorizontalScroller
 import ai.opencode.server.model.OpenCodeQuote
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +29,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -32,6 +37,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +45,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -46,8 +56,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import java.util.Locale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -192,22 +204,100 @@ private fun QuoteDialog(quote: OpenCodeQuote, onDismiss: () -> Unit) {
 internal fun TranscriptQuoteCards(quotes: List<OpenCodeQuote>, trailingCorners: UserSurfaceCorners, modifier: Modifier = Modifier) {
     var opened by remember { mutableStateOf<OpenCodeQuote?>(null) }
     opened?.let { QuoteDialog(it, onDismiss = { opened = null }) }
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-        val scroll = rememberScrollState()
-        Row(
-            Modifier.drawerPanHorizontalScroller(scroll).horizontalScroll(scroll),
-            horizontalArrangement = Arrangement.spacedBy(TranscriptMetrics.clustered),
-        ) {
-            for ((index, quote) in quotes.withIndex()) {
-                val corners = if (index == quotes.lastIndex) trailingCorners else UserSurfaceCorners.round
-                val shape = corners.shape(TranscriptMetrics.cardCornerRadius)
-                QuoteCard(
-                    quote.text,
-                    quote.comment,
-                    offersComment = false,
-                    onOpen = { opened = quote },
-                    modifier = Modifier.clip(shape).background(cardFill(), shape),
+    val colors = OpenCodeTheme.colors
+    val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
+    val ledPalette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
+    val ledAccent = remember(ledPalette, colors.isDark) { ledPalette.accent(colors.isDark) }
+    val dotColor = colors.text.copy(alpha = 0.065f)
+    val badgeShape = RoundedCornerShape(4.dp)
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(TranscriptMetrics.clustered),
+    ) {
+        for ((index, quote) in quotes.withIndex()) {
+            val corners = if (index == quotes.lastIndex) trailingCorners else UserSurfaceCorners.round
+            val cardShape = corners.shape(12.dp)
+            val cleanedComment = quote.comment?.replace(Regex("""^@\[Quote\]\s*"""), "")?.trim().orEmpty()
+            Column(
+                modifier = Modifier
+                    .widthIn(min = 160.dp, max = 312.dp)
+                    .clip(cardShape)
+                    .background(colors.canvas.copy(alpha = 0.42f))
+                    .border(1.dp, colors.border.copy(alpha = 0.72f), cardShape)
+                    .drawBehind {
+                        val step = 8.dp.toPx()
+                        val dotRadius = 0.75.dp.toPx()
+                        var y = step / 2f
+                        while (y < size.height) {
+                            var x = step / 2f
+                            while (x < size.width) {
+                                drawCircle(color = dotColor, radius = dotRadius, center = Offset(x, y))
+                                x += step
+                            }
+                            y += step
+                        }
+                        val barX = 10.dp.toPx()
+                        val barInsetY = 8.dp.toPx()
+                        val barWidth = 3.dp.toPx()
+                        val barHeight = (size.height - barInsetY * 2f).coerceAtLeast(8.dp.toPx())
+                        drawRoundRect(
+                            color = ledAccent,
+                            topLeft = Offset(barX, barInsetY),
+                            size = Size(barWidth, barHeight),
+                            cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+                        )
+                    }
+                    .clickable { opened = quote }
+                    .padding(start = 20.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = if (quotes.size > 1) String.format(Locale.US, "QUOTE %02d", index + 1) else "QUOTE",
+                        style = OpenCodeTextStyles.caption2.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.7.sp,
+                        ),
+                        color = colors.secondaryText,
+                    )
+                    Text(
+                        text = "QUOTE",
+                        style = OpenCodeTextStyles.caption2.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = ledAccent,
+                        modifier = Modifier
+                            .clip(badgeShape)
+                            .background(ledAccent.copy(alpha = 0.14f))
+                            .border(0.75.dp, ledAccent.copy(alpha = 0.42f), badgeShape)
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                    )
+                }
+                Text(
+                    text = quote.text,
+                    style = OpenCodeTextStyles.footnote,
+                    color = colors.secondaryText,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                if (cleanedComment.isNotEmpty()) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(colors.text.copy(alpha = 0.12f)))
+                    Text(
+                        text = cleanedComment,
+                        style = UserBubbleTextStyle.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                        color = colors.text,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

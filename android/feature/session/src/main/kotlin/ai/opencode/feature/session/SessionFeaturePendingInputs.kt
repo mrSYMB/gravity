@@ -188,7 +188,7 @@ internal fun SessionFeature.reducePendingInputs(state: State, action: Action): R
                 cancelledInputIDs = next.cancelledInputIDs + id,
             )
             if (cancelledInput.text.isNotBlank()) {
-                next = fillComposerDraft(
+                next = returnToComposer(
                     PendingPrompt(
                         messageID = id,
                         text = cancelledInput.text,
@@ -197,8 +197,9 @@ internal fun SessionFeature.reducePendingInputs(state: State, action: Action): R
                         requestEpoch = 0,
                     ),
                     next,
-                    focus = true,
+                    appendText = true,
                 )
+                if (next.parkedComposer == null) next = next.copy(composerFocusRequest = next.composerFocusRequest + 1)
             }
             if (!next.isExternallyActive && !next.hasPendingLocalPrompt) {
                 next = next.copy(isAwaitingReply = false)

@@ -6,9 +6,11 @@ import ai.opencode.core.motion.Motion
 import ai.opencode.core.motion.MotionPhase
 import ai.opencode.core.motion.MotionSpring
 import ai.opencode.core.motion.rememberReduceMotion
+import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.store.StoreOf
 import ai.opencode.core.store.observe
+import ai.opencode.core.ui.GravityLedPalette
 import ai.opencode.core.ui.LocalDrawerKeyboardSignals
 import ai.opencode.core.ui.OpenCodeErrorText
 import ai.opencode.core.ui.OpenCodeIcon
@@ -81,7 +83,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -130,8 +134,14 @@ import androidx.compose.ui.draganddrop.toAndroidDragEvent
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -1223,23 +1233,127 @@ private fun SessionComposerEnv.BackgroundActivity() {
 /** iOS `queuedActivity`: delivered or sent now, a message lifts out toward the transcript. */
 @Composable
 private fun SessionComposerEnv.QueuedActivity(hasQueued: Boolean) {
-    val count = s.queuedMessages.size
+    val colors = OpenCodeTheme.colors
+    val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
+    val ledPalette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
+    val ledAccent = remember(ledPalette, colors.isDark) { ledPalette.accent(colors.isDark) }
+    var expandedAll by remember { mutableStateOf(false) }
+    if (s.queuedMessages.size <= 1 && expandedAll) expandedAll = false
+
     AnimatedVisibility(
         visible = hasQueued,
-        enter = if (reducedMotion) fadeIn(composerColumnAnimation(opening = true)) else scaleIn(composerColumnAnimation(opening = true), initialScale = 0.92f) + fadeIn(composerColumnAnimation(opening = true)),
+        enter = if (reducedMotion) fadeIn(composerColumnAnimation(opening = true)) else scaleIn(composerColumnAnimation(opening = true), initialScale = 0.96f) + fadeIn(composerColumnAnimation(opening = true)),
         exit = if (reducedMotion) fadeOut(composerColumnAnimation(opening = false)) else slideOutVertically(composerColumnAnimation(opening = false)) { -it } + fadeOut(composerColumnAnimation(opening = false)),
     ) {
-        ComposerPillLabel(
-            title = pluralStringResource(R.plurals.session_queued_count, count, count),
-            rolls = true,
-            onClick = { view.showsQueuedMessages = true },
-            onClickLabel = stringResource(R.string.session_queued_show_label),
-            accessibilityLabel = pluralStringResource(R.plurals.session_queued_messages_description, count, count),
+        val visibleItems = if (expandedAll && s.queuedMessages.size > 1) s.queuedMessages else s.queuedMessages.take(1)
+        val stripShape = RoundedCornerShape(12.dp)
+        val badgeShape = RoundedCornerShape(4.dp)
+        val dotColor = colors.text.copy(alpha = 0.065f)
+        Column(
             modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
                 .passesDragsToTranscript(host.borrowedDrag)
                 .semantics { testTag = "queued-messages" },
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            OpenCodeIcon(SFSymbol.TextBubble, contentDescription = null, size = 17.dp, modifier = Modifier.offset(y = ComposerTunables.queuedGlyphDrop.dp))
+            visibleItems.forEachIndexed { index, item ->
+                val preview = ai.opencode.feature.transcript.user.VoiceHandoff.parse(item.text)?.displayText ?: item.text
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(stripShape)
+                        .background(colors.canvas.copy(alpha = 0.45f))
+                        .border(1.dp, colors.border.copy(alpha = 0.72f), stripShape)
+                        .drawBehind {
+                            val step = 8.dp.toPx()
+                            val dotRadius = 0.75.dp.toPx()
+                            var y = step / 2f
+                            while (y < size.height) {
+                                var x = step / 2f
+                                while (x < size.width) {
+                                    drawCircle(color = dotColor, radius = dotRadius, center = Offset(x, y))
+                                    x += step
+                                }
+                                y += step
+                            }
+                            val barX = 9.dp.toPx()
+                            val barInsetY = 7.dp.toPx()
+                            val barWidth = 3.dp.toPx()
+                            val barHeight = (size.height - barInsetY * 2f).coerceAtLeast(8.dp.toPx())
+                            drawRoundRect(
+                                color = ledAccent,
+                                topLeft = Offset(barX, barInsetY),
+                                size = Size(barWidth, barHeight),
+                                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+                            )
+                        }
+                        .padding(start = 18.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = "Q${index + 1}",
+                        style = OpenCodeTextStyles.caption2.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = ledAccent,
+                        modifier = Modifier
+                            .clip(badgeShape)
+                            .background(ledAccent.copy(alpha = 0.14f))
+                            .border(0.75.dp, ledAccent.copy(alpha = 0.42f), badgeShape)
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                    )
+                    Text(
+                        text = preview,
+                        style = OpenCodeTextStyles.footnote,
+                        color = colors.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { store.send(Action.PendingInputCancelTapped(item.id)) },
+                    )
+                    if (index == 0 && s.queuedMessages.size > 1) {
+                        val moreShape = RoundedCornerShape(6.dp)
+                        Text(
+                            text = if (expandedAll) "▾" else "+${s.queuedMessages.size - 1}",
+                            style = OpenCodeTextStyles.caption2.copy(fontFamily = FontFamily.Monospace),
+                            color = colors.secondaryText,
+                            modifier = Modifier
+                                .clip(moreShape)
+                                .background(colors.text.copy(alpha = 0.06f))
+                                .border(0.75.dp, colors.border, moreShape)
+                                .clickable { expandedAll = !expandedAll }
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                    val btnShape = RoundedCornerShape(8.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(btnShape)
+                            .background(colors.text.copy(alpha = 0.05f))
+                            .border(0.75.dp, colors.border, btnShape)
+                            .clickable { store.send(Action.PendingInputSendNowTapped(item.id)) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        OpenCodeIcon(SFSymbol.ArrowUp, contentDescription = null, size = 14.dp, tint = colors.text)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(btnShape)
+                            .background(colors.text.copy(alpha = 0.05f))
+                            .border(0.75.dp, colors.border, btnShape)
+                            .clickable { store.send(Action.PendingInputCancelTapped(item.id)) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        OpenCodeIcon(SFSymbol.ArrowUturnBackward, contentDescription = null, size = 14.dp, tint = colors.text)
+                    }
+                }
+            }
         }
     }
 }

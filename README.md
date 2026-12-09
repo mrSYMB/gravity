@@ -36,10 +36,6 @@
   <a href="https://github.com/mrSYMB/gravity/releases/latest/download/Gravity-Setup-windows-x64.zip"><b>Download Gravity-Setup-windows-x64.zip</b></a>
 </p>
 
-<p align="center">
-  <img src="docs/images/showcase-hero.png" width="100%" alt="Gravity — OLED LED-Dot-Matrix UI, Model Picker & Gravity Studio">
-</p>
-
 ---
 
 ## Architecture
@@ -61,10 +57,6 @@ flowchart LR
 - **Pure OLED palette:** clean `#09090b` dark surface with hairline borders and 5 LED palettes (`Gravity Prism`, `Pure Mono`, `Nothing`, `Amber`, `Cyan`), **1-tap Vibes + Shuffle**, and adjustable glow speed.
 - **Live dot-matrix glyphs:** volumetric 9×5 Working wave, animated Connection Hero card, and dot-matrix Gemini quota rings (`5h` / `7d`).
 - **Composer Model Chip & Level Tint:** 11 chip styles (`S1–S8` single-line and `C1–C3` two-line, including delicate `3×5 Micro Dot`) plus dedicated **Level Tint** modes (`Bright`, `Model`, `LED Gradient`, `LED Accent`, `Effort`).
-
-<p align="center">
-  <img src="docs/images/showcase-palettes.png" width="100%" alt="Gravity Studio — 5 LED-Dot-Matrix Palettes">
-</p>
 
 ### Agent Control, Bricks & Quotes
 - **Unified Bricks & Quotes:** structured prompt blocks with images, files, voice dictation, and quoted snippets rendered inside one shared bubble with continuous `BRICK 01`, `BRICK 02`, ... numbering.

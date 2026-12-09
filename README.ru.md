@@ -36,10 +36,6 @@
   <a href="https://github.com/mrSYMB/gravity/releases/latest/download/Gravity-Setup-windows-x64.zip"><b>Скачать Gravity-Setup-windows-x64.zip</b></a>
 </p>
 
-<p align="center">
-  <img src="docs/images/showcase-hero.png" width="100%" alt="Gravity — OLED LED-Dot-Matrix UI, Model Picker и Gravity Studio">
-</p>
-
 ---
 
 ## Архитектура
@@ -61,10 +57,6 @@ flowchart LR
 - **OLED-дизайн и палитры:** чистый тёмный интерфейс `#09090b` с hairline-границами, 5 LED-палитрами (`Gravity Prism`, `Pure Mono`, `Nothing`, `Amber`, `Cyan`), переключением **1-tap Vibes + Shuffle** и настройкой скорости анимации.
 - **Живые глифы:** объёмная 9×5 Working-волна, анимированный Connection Hero в настройках подключения и дот-матричные индикаторы квот Gemini (`5h` / `7d`).
 - **Настраиваемый чип модели (`Composer Model Chip`):** 11 стилей (`S1–S8` однострочные и `C1–C3` двухстрочные, включая деликатный `3×5 Micro Dot`) и отдельный выбор оттенка уровня рассуждения (**Level Tint**: `Bright`, `Model`, `LED Gradient`, `LED Accent`, `Effort`).
-
-<p align="center">
-  <img src="docs/images/showcase-palettes.png" width="100%" alt="Gravity Studio — 5 LED-Dot-Matrix палитр">
-</p>
 
 ### Управление агентом, Bricks & Quotes
 - **Bricks & Quotes как единая сущность:** структурированные блоки с изображениями, файлами, голосовой диктовкой и цитатами в одном аккуратном пузыре с непрерывной нумерацией `BRICK 01`, `BRICK 02` и т.д.

@@ -43,6 +43,7 @@ import ai.opencode.server.model.OpenCodeModelRef
 import ai.opencode.server.model.OpenCodeOutgoingAttachment
 import ai.opencode.server.model.OpenCodeProject
 import ai.opencode.server.model.OpenCodeRunError
+import ai.opencode.server.model.OpenCodeTranscriptItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
@@ -70,7 +71,8 @@ internal fun SessionFeature.reduceSending(state: State, action: Action): Reduced
         Action.SendTapped, Action.QueueTapped -> {
             val delivery = if (action == Action.QueueTapped) OpenCodeDelivery.Queue else OpenCodeDelivery.Steer
             // Dictated into the draft, then sent: the audio held for another press isn't needed.
-            val sent = sendComposer(delivery, state)
+            val cleanItems = state.items.filterNot { it is OpenCodeTranscriptItem.Info && it.id.startsWith("info-") }
+            val sent = sendComposer(delivery, if (cleanItems.size == state.items.size) state else state.copy(items = cleanItems))
             return Reduced(sent.state, Effect.merge(releaseDictationHold(DictationHoldRelease.Sent), sent.effect))
         }
 

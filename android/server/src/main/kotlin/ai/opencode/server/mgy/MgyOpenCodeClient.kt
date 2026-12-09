@@ -285,7 +285,36 @@ internal object MgyOpenCodeClient {
                 OpenCodePendingInput(id = queued.clientMessageId ?: queued.id, text = queued.text, delivery = OpenCodeDelivery.Queue)
             }
         },
-        setPendingInputDelivery = { _, _, _, _ -> throw OpenCodeClientError("This operation is unavailable through the current Gravity gateway.") },
+        setPendingInputDelivery = { server, sessionID, inputID, delivery ->
+            val mgy = api(server)
+            val queued = mgy.messages(sessionID, 1).queuedMessages
+                .firstOrNull { it.id == inputID || it.clientMessageId == inputID }
+            if (queued != null) {
+                val extraHeaders = buildMap {
+                    queued.clientMessageId?.takeIf { it.isNotBlank() }?.let { put("X-Supersedes-Client-Message-Id", it) }
+                    if (queued.id.isNotBlank() && !queued.id.startsWith("queue-")) {
+                        put("X-Supersedes-Message-Id", queued.id)
+                    }
+                }
+                val strategy = if (delivery == OpenCodeDelivery.Queue) 2 else DELIVERY_NEXT_INVOCATION
+                mgy.sendMessage(
+                    cascadeId = sessionID,
+                    text = queued.text,
+                    model = resolvedSendModel(server, sessionID),
+                    clientMessageId = ai.opencode.server.ServerIDClient.currentMessageID(),
+                    deliveryStrategy = strategy,
+                    extraHeaders = extraHeaders,
+                )
+                if (queued.id.isNotBlank() && !queued.id.startsWith("queue-")) {
+                    runCatching {
+                        mgy.rpc("DeleteAgentMessage", buildJsonObject {
+                            put("messageId", JsonPrimitive(queued.id))
+                            put("recipient", JsonPrimitive(sessionID))
+                        })
+                    }
+                }
+            }
+        },
         cancelPendingInput = { server, sessionID, inputID ->
             val mgy = api(server)
             val queued = mgy.messages(sessionID, 1).queuedMessages.firstOrNull { it.id == inputID || it.clientMessageId == inputID }
@@ -377,8 +406,18 @@ internal object MgyOpenCodeClient {
         compactSession = { server, sessionID ->
             api(server).sendMessage(sessionID, "", clientMessageId = ai.opencode.server.ServerIDClient.currentMessageID(), commandName = "compact")
         },
-        stageRevert = { _, _, _ -> throw OpenCodeClientError("This operation is unavailable through the current Gravity gateway.") },
-        clearRevert = { _, _ -> throw OpenCodeClientError("This operation is unavailable through the current Gravity gateway.") },
+        stageRevert = { server, sessionID, messageID ->
+            val mgy = api(server)
+            val update = mgy.messages(sessionID, 120)
+            val target = update.messages.firstOrNull {
+                it.id == messageID || it.clientMessageId == messageID || (it.id.isNotBlank() && messageID.startsWith("${it.id}-"))
+            }
+            val stepIndex = target?.stepIndex
+                ?: Regex("""(\d+)$""").find(messageID)?.groupValues?.get(1)?.toIntOrNull()
+                ?: throw OpenCodeClientError("Could not locate step index for this message.")
+            mgy.executeRevert(sessionID, stepIndex)
+        },
+        clearRevert = { _, _ -> },
         forkSession = { server, sessionID ->
             val mgy = api(server)
             val id = mgy.fork(sessionID)

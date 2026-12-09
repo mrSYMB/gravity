@@ -364,6 +364,7 @@ internal class MgyApi(private val server: OpenCodeServer) {
         attachments: List<OpenCodeOutgoingAttachment> = emptyList(),
         commandName: String? = null,
         quotes: List<OpenCodeQuote> = emptyList(),
+        extraHeaders: Map<String, String> = emptyMap(),
     ) {
         val payload = buildString {
             append("{\"cascadeId\":").append(jsonString(cascadeId))
@@ -437,9 +438,20 @@ internal class MgyApi(private val server: OpenCodeServer) {
                 method = "POST",
                 path = "/api/exa.language_server_pb.LanguageServerService/SendUserCascadeMessage",
                 body = payload,
-                headers = clientMessageId?.let { mapOf("X-Client-Message-Id" to it) }.orEmpty(),
+                headers = buildMap {
+                    clientMessageId?.let { put("X-Client-Message-Id", it) }
+                    putAll(extraHeaders)
+                },
             ),
         )
+    }
+
+    suspend fun executeRevert(cascadeId: String, stepIndex: Int, conversationOnly: Boolean = false) {
+        post<JsonObject>("/gateway/cascade/revert/execute", buildJsonObject {
+            put("cascadeId", cascadeId)
+            put("stepIndex", stepIndex)
+            if (conversationOnly) put("conversationOnly", true)
+        }.toString())
     }
 
     suspend fun stopSubagent(conversationID: String) {

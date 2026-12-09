@@ -13,7 +13,7 @@
                 },
     "gateway":  {
                     "version":  "1.3.3-gravity.2",
-                    "sha256":  "9F5B67A6B0E9CF727644440B4B80BB3282CE67E61AD89030AA4CAD4FD32654B3"
+                    "sha256":  "3C4829EC73CE89B2B0D4CF8C9743F3993C1B412FB9404F606E83019E40000136"
                 },
     "distribution":  {
                          "apkAsset":  "Gravity.apk",

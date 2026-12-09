@@ -318,7 +318,8 @@ internal object MgyOpenCodeClient {
         cancelPendingInput = { server, sessionID, inputID ->
             val mgy = api(server)
             val queued = mgy.messages(sessionID, 1).queuedMessages.firstOrNull { it.id == inputID || it.clientMessageId == inputID }
-            if (queued != null) mgy.rpc("DeleteAgentMessage", buildJsonObject {
+                ?: throw OpenCodeClientError("This message is already being processed and can no longer be deleted.")
+            mgy.rpc("DeleteAgentMessage", buildJsonObject {
                 put("messageId", JsonPrimitive(queued.id))
                 put("recipient", JsonPrimitive(sessionID))
             })

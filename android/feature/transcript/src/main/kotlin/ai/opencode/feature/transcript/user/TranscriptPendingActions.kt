@@ -51,8 +51,8 @@ import androidx.compose.ui.unit.dp
 @Stable
 class TranscriptPendingActions(
     val sendNow: (() -> Unit)? = null,
-    val moveToQueue: () -> Unit,
-    val delete: () -> Unit,
+    val moveToQueue: (() -> Unit)? = null,
+    val delete: (() -> Unit)? = null,
     val copy: (String) -> Unit = {},
 ) {
     /** The menu: Copy (and Select) for text, then [QueueAndDelete]. */
@@ -69,15 +69,15 @@ class TranscriptPendingActions(
     @Composable
     fun QueueAndDelete(dismiss: () -> Unit) {
         sendNow?.let { UserMenuItem(stringResource(R.string.transcript_pending_send_now), OpenCodeDelivery.Steer.symbolName, dismiss, onClick = it) }
-        UserMenuItem(stringResource(R.string.transcript_pending_move_to_queue), OpenCodeDelivery.Queue.symbolName, dismiss, onClick = moveToQueue)
-        UserMenuItem(stringResource(CoreR.string.common_delete), "trash", dismiss, destructive = true, onClick = delete)
+        moveToQueue?.let { UserMenuItem(stringResource(R.string.transcript_pending_move_to_queue), OpenCodeDelivery.Queue.symbolName, dismiss, onClick = it) }
+        delete?.let { UserMenuItem(stringResource(CoreR.string.common_delete), "trash", dismiss, destructive = true, onClick = it) }
     }
 
     fun accessibilityActions(copying: String? = null): List<CustomAccessibilityAction> = buildList {
         if (!copying.isNullOrEmpty()) add(action(localized(CoreR.string.common_copy)) { copy(copying) })
         sendNow?.let { add(action(localized(R.string.transcript_pending_send_now), it)) }
-        add(action(localized(R.string.transcript_pending_move_to_queue), moveToQueue))
-        add(action(localized(CoreR.string.common_delete), delete))
+        moveToQueue?.let { add(action(localized(R.string.transcript_pending_move_to_queue), it)) }
+        delete?.let { add(action(localized(CoreR.string.common_delete), it)) }
     }
 }
 

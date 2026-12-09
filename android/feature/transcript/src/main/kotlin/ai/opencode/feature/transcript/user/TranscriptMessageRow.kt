@@ -109,8 +109,8 @@ private fun pendingActions(
     val id = queued.id
     return TranscriptPendingActions(
         sendNow = if (canSendNow) ({ send(TranscriptAction.PendingInputSendNowTapped(id)) }) else null,
-        moveToQueue = { send(TranscriptAction.PendingInputMoveToQueueTapped(id)) },
-        delete = { send(TranscriptAction.PendingInputCancelTapped(id)) },
+        moveToQueue = null,
+        delete = null,
         copy = { send(TranscriptAction.CopyTextTapped(it)) },
     )
 }

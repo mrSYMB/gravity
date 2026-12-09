@@ -29,4 +29,4 @@ object TranscriptLiftHold {
 }
 
 /** The popup properties for a menu a transcript surface's lift opens (see [TranscriptLiftHold]). */
-fun liftMenuProperties(): PopupProperties = PopupProperties(focusable = !TranscriptLiftHold.isHeld)
+fun liftMenuProperties(): PopupProperties = PopupProperties(focusable = false)

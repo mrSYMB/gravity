@@ -683,6 +683,7 @@ private fun SessionAttachmentMenu(
                 menu = menu,
                 onChoose = ::choose,
                 onCreateBrick = {
+                    menu.attachmentMenuRestoresFocus = false
                     menu.closeAttachmentMenu()
                     val id = java.util.UUID.randomUUID().toString()
                     store.send(Action.brickCreated(id))

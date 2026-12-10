@@ -881,7 +881,11 @@ private fun CommentField(
 ) {
     val colors = OpenCodeTheme.colors
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(field) {
+        focus.requestFocus()
+        keyboard?.show()
+    }
     Row(Modifier.heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f).padding(vertical = 2.dp)) {
             if (field.text.isEmpty()) {

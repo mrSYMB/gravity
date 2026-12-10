@@ -701,8 +701,13 @@ internal object MgyMapping {
         rawText: String,
     ): Pair<List<OpenCodeQuote>, String> {
         if (quotes.isEmpty()) return quotes to rawText.trim()
+        val footerRegex = Regex("""(?ms)(?:\r?\n)*📎\s*(?:附件|Attachments|添付ファイル)[^\r\n]*[:：](?:\r?\n-\s*[^\r\n]+)+\s*$""")
+        val footerMatch = footerRegex.find(rawText)
+        val footer = footerMatch?.value?.trim().orEmpty()
+        val textWithoutFooter = if (footerMatch != null) rawText.substring(0, footerMatch.range.first) else rawText
+
         val tokenRegex = Regex("""@\[Quote\]|(?m)^\[Brick\s+\d+[^\]]*\]""")
-        val matches = tokenRegex.findAll(rawText).toList()
+        val matches = tokenRegex.findAll(textWithoutFooter).toList()
         val updated = quotes.toMutableList()
         val brickSections = ArrayList<String>()
         val trailingParts = ArrayList<String>()
@@ -711,7 +716,7 @@ internal object MgyMapping {
             s.replace("@[Quote]", "").trim()
 
         if (matches.isEmpty()) {
-            val trimmed = rawText.trim()
+            val trimmed = textWithoutFooter.trim()
             if (trimmed.isNotEmpty()) {
                 if (quotes.size == 1) {
                     val doubleNl = Regex("""\r?\n\r?\n""").find(trimmed)
@@ -727,18 +732,19 @@ internal object MgyMapping {
                     trailingParts += trimmed
                 }
             }
-            return updated to trailingParts.joinToString("\n\n")
+            val finalNoMatch = (trailingParts + listOfNotNull(footer.ifEmpty { null })).joinToString("\n\n")
+            return updated to finalNoMatch
         }
 
-        val leading = rawText.substring(0, matches.first().range.first).trim()
+        val leading = textWithoutFooter.substring(0, matches.first().range.first).trim()
         if (leading.isNotEmpty()) trailingParts += leading
 
         var quoteIndex = 0
         for (k in matches.indices) {
             val token = matches[k]
             val segStart = token.range.last + 1
-            val segEnd = if (k + 1 < matches.size) matches[k + 1].range.first else rawText.length
-            val rawSeg = rawText.substring(segStart, segEnd)
+            val segEnd = if (k + 1 < matches.size) matches[k + 1].range.first else textWithoutFooter.length
+            val rawSeg = textWithoutFooter.substring(segStart, segEnd)
             val isLastToken = k == matches.lastIndex
 
             if (token.value == "@[Quote]") {
@@ -775,7 +781,9 @@ internal object MgyMapping {
             }
         }
 
-        val finalText = (brickSections + trailingParts).filter { it.isNotBlank() }.joinToString("\n\n")
+        val finalText = (brickSections + trailingParts + listOfNotNull(footer.ifEmpty { null }))
+            .filter { it.isNotBlank() }
+            .joinToString("\n\n")
         return updated to finalText
     }
 

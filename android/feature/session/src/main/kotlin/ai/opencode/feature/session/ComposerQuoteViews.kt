@@ -144,13 +144,10 @@ internal fun ComposerQuoteCard(
     val isEditing = host?.commentingQuoteID == quote.id
     val colors = OpenCodeTheme.colors
 
-    val numberText = remember(brickNumber) {
-        String.format(Locale.US, "BRICK %02d", brickNumber.coerceAtLeast(1))
-    }
     val hasQuoteText = quote.text.isNotBlank()
-    val suffixText = when {
-        hasQuoteText -> " · QUOTE"
-        quote.attachments.isNotEmpty() -> " · ${quote.attachments.size} MEDIA"
+    val kickerText = when {
+        hasQuoteText -> "QUOTE"
+        quote.attachments.isNotEmpty() -> "${quote.attachments.size} MEDIA"
         else -> ""
     }
     val commentPreview = quote.comment?.trim()?.takeIf { it.isNotEmpty() }
@@ -161,7 +158,7 @@ internal fun ComposerQuoteCard(
     } else {
         null
     }
-    val preview = commentPreview ?: quotePreview ?: attachmentPreview ?: "Empty brick"
+    val preview = commentPreview ?: quotePreview ?: attachmentPreview ?: "Empty block"
     val previewColor = when {
         commentPreview != null -> colors.text
         quotePreview != null || attachmentPreview != null -> colors.secondaryText
@@ -186,39 +183,25 @@ internal fun ComposerQuoteCard(
             MiniAttachmentThumb(firstAttachment, extraCount = quote.attachments.size - 1)
         }
         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (kickerText.isNotEmpty()) {
                 Text(
-                    numberText,
+                    kickerText,
                     style = OpenCodeTextStyles.caption2.copy(
                         fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
                         fontFeatureSettings = "tnum",
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.6.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.4.sp,
                     ),
-                    color = if (isEditing) colors.text else colors.secondaryText,
+                    color = if (isEditing) colors.text else colors.tertiaryText,
                     maxLines = 1,
                 )
-                if (suffixText.isNotEmpty()) {
-                    Text(
-                        suffixText,
-                        style = OpenCodeTextStyles.caption2.copy(
-                            fontSize = 10.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontFeatureSettings = "tnum",
-                            fontWeight = FontWeight.Medium,
-                            letterSpacing = 0.4.sp,
-                        ),
-                        color = colors.tertiaryText,
-                        maxLines = 1,
-                    )
-                }
             }
             Text(
                 preview,
                 style = OpenCodeTextStyles.caption1,
                 color = previewColor,
-                maxLines = 1,
+                maxLines = if (kickerText.isEmpty()) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -576,51 +559,42 @@ private fun QuoteCommentPanel(
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    val headerText = remember(brickNumber) {
-                        String.format(Locale.US, "BRICK %02d", brickNumber.coerceAtLeast(1))
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            headerText,
-                            style = OpenCodeTextStyles.caption1.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontFeatureSettings = "tnum",
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.8.sp,
-                            ),
-                            color = colors.text,
-                        )
-                        if (current.text.isNotBlank()) {
-                            Text(
-                                "· QUOTE",
-                                style = OpenCodeTextStyles.caption2.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Medium,
-                                ),
-                                color = colors.secondaryText,
-                            )
-                        }
-                        Spacer(Modifier.weight(1f))
-                        if (current.attachments.isNotEmpty()) {
-                            Text(
-                                "${current.attachments.size} MEDIA",
-                                style = OpenCodeTextStyles.caption2.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontFeatureSettings = "tnum",
-                                ),
-                                color = colors.secondaryText,
-                            )
+                    val hasQuote = current.text.isNotBlank()
+                    val hasMedia = current.attachments.isNotEmpty()
+                    if (hasQuote || hasMedia) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            if (hasQuote) {
+                                Text(
+                                    "QUOTE",
+                                    style = OpenCodeTextStyles.caption2.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Medium,
+                                        letterSpacing = 0.5.sp,
+                                    ),
+                                    color = colors.secondaryText,
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            if (hasMedia) {
+                                Text(
+                                    "${current.attachments.size} MEDIA",
+                                    style = OpenCodeTextStyles.caption2.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                    color = colors.secondaryText,
+                                )
+                            }
                         }
                     }
-                    if (current.text.isNotBlank()) {
+                    if (hasQuote) {
                         QuotePreview(current.text, Modifier, maxLines = 3)
+                        DottedHairline(colors.text.copy(alpha = 0.12f))
                     }
-
-                    DottedHairline(colors.text.copy(alpha = 0.12f))
 
                     Column(
                         modifier = Modifier

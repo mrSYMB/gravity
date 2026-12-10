@@ -10,11 +10,13 @@ import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.feature.media.TranscriptImagePreview
 import ai.opencode.feature.transcript.R
+import ai.opencode.server.model.AgentFileReference
 import ai.opencode.server.model.OpenCodeImageAttachment
 import ai.opencode.server.model.OpenCodeQuote
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +47,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +61,7 @@ internal data class ParsedTranscriptBrick(
     val fileIndices: List<Int> = emptyList(),
     val fileLabels: List<String>,
     val fileSizes: List<String?> = emptyList(),
+    val filePaths: List<String?> = emptyList(),
     val body: String,
 )
 
@@ -79,15 +83,22 @@ private val BRICK_IMAGE_REGEX = Regex("""Image\s+#(\d+)(?:\s*\([^)]*\))?""")
 private val BRICK_FILE_REGEX = Regex("""File\s+#(\d+)(?:\s*\((.+?)\)(?=\s*(?:,\s*(?:Image|File)\s+#|$)))?""")
 private val GATEWAY_ATTACHMENT_FOOTER_REGEX =
     Regex("""(?ms)(?:\r?\n)*📎\s*(?:附件|Attachments|添付ファイル)[^\r\n]*[:：](?:\r?\n-\s*[^\r\n]+)+\s*$""")
-private val GATEWAY_ATTACHMENT_SIZE_REGEX =
-    Regex("""(?m)^-\s*.+?\((?:[^,)]+,\s*)?(\d+(?:\.\d+)?\s*(?:B|KB|MB|GB))\)\s*$""")
+private val GATEWAY_ATTACHMENT_LINE_REGEX =
+    Regex("""(?m)^-\s*(.+?)(?:\s*\((?:[^,)]+,\s*)?(\d+(?:\.\d+)?\s*(?:B|KB|MB|GB))\)|\s*\([^)]+\))?\s*$""")
 private val BLANK_LINE_REGEX = Regex("""\r?\n\r?\n""")
+
+private data class FooterAttachmentEntry(val path: String?, val size: String?)
 
 internal fun parseTranscriptBricks(text: String): ParsedBrickMessage? {
     if (!text.contains("[Brick ")) return null
     val footerMatch = GATEWAY_ATTACHMENT_FOOTER_REGEX.find(text)
-    val extractedSizes = footerMatch?.let { m ->
-        GATEWAY_ATTACHMENT_SIZE_REGEX.findAll(m.value).map { it.groupValues[1].trim() }.toList()
+    val extractedEntries = footerMatch?.let { m ->
+        GATEWAY_ATTACHMENT_LINE_REGEX.findAll(m.value).map { match ->
+            FooterAttachmentEntry(
+                path = match.groupValues[1].trim().takeIf { it.isNotEmpty() },
+                size = match.groupValues[2].trim().takeIf { it.isNotEmpty() },
+            )
+        }.toList()
     }.orEmpty()
     val cleanText = if (footerMatch != null) text.substring(0, footerMatch.range.first) else text
     val matches = BRICK_HEADER_REGEX.findAll(cleanText).toList()
@@ -95,7 +106,7 @@ internal fun parseTranscriptBricks(text: String): ParsedBrickMessage? {
 
     val bricks = ArrayList<ParsedTranscriptBrick>(matches.size)
     var trailingText = ""
-    var sizeCursor = 0
+    var entryCursor = 0
 
     for (i in matches.indices) {
         val m = matches[i]
@@ -113,7 +124,9 @@ internal fun parseTranscriptBricks(text: String): ParsedBrickMessage? {
         val fileLabels = fileMatches
             .map { it.groupValues[2].trim().ifEmpty { "File" } }
             .toList()
-        val fileSizes = fileLabels.map { extractedSizes.getOrNull(sizeCursor++) }
+        val entriesForBrick = fileLabels.map { extractedEntries.getOrNull(entryCursor++) }
+        val fileSizes = entriesForBrick.map { it?.size }
+        val filePaths = entriesForBrick.map { it?.path }
 
         val contentStart = m.range.last + 1
         val contentEnd = if (i + 1 < matches.size) matches[i + 1].range.first else cleanText.length
@@ -144,6 +157,7 @@ internal fun parseTranscriptBricks(text: String): ParsedBrickMessage? {
             fileIndices = fileIndices,
             fileLabels = fileLabels,
             fileSizes = fileSizes,
+            filePaths = filePaths,
             body = body,
         )
     }
@@ -221,6 +235,7 @@ internal fun TranscriptBrickBubble(
     allImages: List<OpenCodeImageAttachment>,
     isPending: Boolean,
     onPreviewImage: (TranscriptImagePreview) -> Unit,
+    onOpenFile: ((AgentFileReference) -> Unit)? = null,
     modifier: Modifier = Modifier,
     quotes: List<OpenCodeQuote> = emptyList(),
     rawText: String = "",
@@ -308,6 +323,7 @@ internal fun TranscriptBrickBubble(
                             bubbleStyle = bubbleStyle,
                             isPending = isPending,
                             onPreviewImage = onPreviewImage,
+                            onOpenFile = onOpenFile,
                         )
                     }
                     val trailingText = parsed?.trailingText?.takeIf { it.isNotEmpty() }
@@ -385,7 +401,6 @@ private fun CompactQuoteBrickSection(
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        BrickCardHeader(number = number, badge = "QUOTE")
         Row(
             modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -426,6 +441,7 @@ private fun CompactBrickSection(
     bubbleStyle: ChatBubbleStyle,
     isPending: Boolean,
     onPreviewImage: (TranscriptImagePreview) -> Unit,
+    onOpenFile: ((AgentFileReference) -> Unit)? = null,
 ) {
     val colors = OpenCodeTheme.colors
     val cardShape = RoundedCornerShape(12.dp)
@@ -464,18 +480,15 @@ private fun CompactBrickSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        BrickCardHeader(number = brick.number, badge = "IMG")
-                        if (brick.body.isNotEmpty()) {
-                            Text(
-                                text = brick.body,
-                                style = textStyle,
-                                color = colors.text,
-                            )
-                        }
+                    if (brick.body.isNotEmpty()) {
+                        Text(
+                            text = brick.body,
+                            style = textStyle,
+                            color = colors.text,
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        Box(Modifier.weight(1f))
                     }
                     UserImageAttachmentTile(
                         messageID = "$messageID-brick-${brick.number}",
@@ -491,18 +504,12 @@ private fun CompactBrickSection(
             }
 
             images.isEmpty() && brick.fileLabels.isEmpty() -> {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    BrickCardHeader(number = brick.number, badge = "TEXT")
-                    if (brick.body.isNotEmpty()) {
-                        Text(
-                            text = brick.body,
-                            style = textStyle,
-                            color = colors.text,
-                        )
-                    }
+                if (brick.body.isNotEmpty()) {
+                    Text(
+                        text = brick.body,
+                        style = textStyle,
+                        color = colors.text,
+                    )
                 }
             }
 
@@ -511,18 +518,12 @@ private fun CompactBrickSection(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        BrickCardHeader(
-                            number = brick.number,
-                            badge = brickSummaryBadge(images.size, brick.fileLabels.size),
+                    if (brick.body.isNotEmpty()) {
+                        Text(
+                            text = brick.body,
+                            style = textStyle,
+                            color = colors.text,
                         )
-                        if (brick.body.isNotEmpty()) {
-                            Text(
-                                text = brick.body,
-                                style = textStyle,
-                                color = colors.text,
-                            )
-                        }
                     }
 
                     FlowRow(
@@ -544,6 +545,7 @@ private fun CompactBrickSection(
                         }
                         brick.fileLabels.forEachIndexed { fileIndex, name ->
                             val sizeLabel = brick.fileSizes.getOrNull(fileIndex)
+                            val filePath = brick.filePaths.getOrNull(fileIndex)
                             val pillShape = RoundedCornerShape(8.dp)
                             Row(
                                 modifier = Modifier
@@ -551,6 +553,13 @@ private fun CompactBrickSection(
                                     .clip(pillShape)
                                     .background(colors.canvas.copy(alpha = 0.65f))
                                     .border(1.dp, colors.border.copy(alpha = 0.85f), pillShape)
+                                    .then(
+                                        if (!isPending && onOpenFile != null && !filePath.isNullOrBlank()) {
+                                            Modifier.clickable(role = Role.Button) { onOpenFile(AgentFileReference(filePath)) }
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
                                     .padding(horizontal = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),

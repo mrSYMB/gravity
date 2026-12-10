@@ -99,6 +99,7 @@ class TranscriptBrickParserTests {
             parsed.bricks[0].fileLabels,
         )
         assertEquals(listOf("2.3 MB"), parsed.bricks[0].fileSizes)
+        assertEquals(listOf("C:/tmp/uploads/uploaded_media_2_1796766120183.pdf"), parsed.bricks[0].filePaths)
         assertEquals("Тестовый блок без медиа", parsed.bricks[1].body)
         assertEquals("", parsed.trailingText)
     }
@@ -142,6 +143,7 @@ class TranscriptBrickParserTests {
         assertEquals("Test1", parsed.bricks[0].body)
         assertEquals(listOf("ROADMAP_Sample_Project_2026-10-31.md"), parsed.bricks[1].fileLabels)
         assertEquals(listOf("32 KB"), parsed.bricks[1].fileSizes)
+        assertEquals(listOf("C:/tmp/uploads/uploaded_media_1_1796767387907.md"), parsed.bricks[1].filePaths)
         assertEquals("Test", parsed.bricks[1].body)
         assertEquals("", parsed.trailingText)
     }

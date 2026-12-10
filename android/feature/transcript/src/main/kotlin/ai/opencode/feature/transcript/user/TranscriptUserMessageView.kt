@@ -225,6 +225,7 @@ private fun UserMessage(
                             allImages = effectiveBrickImages,
                             isPending = isPending,
                             onPreviewImage = onPreviewImage,
+                            onOpenFile = if (isPending) null else onOpenFile,
                             modifier = Modifier.graphicsLayer { alpha = dim },
                             quotes = displayQuotes,
                             rawText = message.displayText,

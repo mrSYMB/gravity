@@ -407,13 +407,14 @@ internal class MgyApi(private val server: OpenCodeServer) {
                             })
                         })
                         val isLastNonBrick = quotes.drop(quoteIndex + 1).none { !it.isBrick }
+                        val hasBricksAfter = quotes.drop(quoteIndex + 1).any { it.isBrick }
                         if (mediaLabels.isNotEmpty() && trimmedComment != null) {
                             add(buildJsonObject { put("text", "[Attached to quote: ${mediaLabels.joinToString(", ")}]\n$trimmedComment\n\n") })
                         } else if (mediaLabels.isNotEmpty()) {
                             add(buildJsonObject { put("text", "[Attached to quote: ${mediaLabels.joinToString(", ")}]\n\n") })
                         } else if (trimmedComment != null) {
                             add(buildJsonObject { put("text", "$trimmedComment\n\n") })
-                        } else if (isLastNonBrick && text.isNotEmpty()) {
+                        } else if (isLastNonBrick && !hasBricksAfter && text.isNotEmpty()) {
                             add(buildJsonObject { put("text", "\n\n") })
                         }
                     }

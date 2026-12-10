@@ -352,22 +352,7 @@ internal object MgyMapping {
                     if (images.isNotEmpty()) items += OpenCodeTranscriptItem.UserImages("$messageID-images", images)
                     val quotes = message.quotes.map { OpenCodeQuote(it.text) }
                     if (quotes.isNotEmpty()) {
-                        val brickStart = Regex("""(?m)^\[Brick\s+\d+""").find(message.text)
-                        val rawBeforeBricks = if (brickStart != null) {
-                            message.text.substring(0, brickStart.range.first)
-                        } else {
-                            message.text
-                        }
-                        val trailingBricks = if (brickStart != null) {
-                            message.text.substring(brickStart.range.first).trim()
-                        } else {
-                            ""
-                        }
-                        val (mappedQuotes, trailingMainText) = splitQuoteCommentsAndTrailingText(quotes, rawBeforeBricks)
-                        val finalText = listOfNotNull(
-                            trailingMainText?.takeIf { it.isNotEmpty() },
-                            trailingBricks.takeIf { it.isNotEmpty() },
-                        ).joinToString("\n\n")
+                        val (mappedQuotes, finalText) = parseInterleavedQuotesAndBricks(quotes, message.text)
                         items += OpenCodeTranscriptItem.UserText(
                             id = message.clientMessageId ?: message.id,
                             text = finalText,
@@ -711,21 +696,22 @@ internal object MgyMapping {
         return path.substringAfterLast('/').ifEmpty { path.ifEmpty { "Project" } }
     }
 
-    private fun splitQuoteCommentsAndTrailingText(
+    private fun parseInterleavedQuotesAndBricks(
         quotes: List<OpenCodeQuote>,
-        rawBeforeBricks: String,
-    ): Pair<List<OpenCodeQuote>, String?> {
-        if (quotes.isEmpty()) return quotes to rawBeforeBricks.trim().ifEmpty { null }
-        val markerRegex = Regex("""@\[Quote\]""")
-        val matches = markerRegex.findAll(rawBeforeBricks).toList()
+        rawText: String,
+    ): Pair<List<OpenCodeQuote>, String> {
+        if (quotes.isEmpty()) return quotes to rawText.trim()
+        val tokenRegex = Regex("""@\[Quote\]|(?m)^\[Brick\s+\d+[^\]]*\]""")
+        val matches = tokenRegex.findAll(rawText).toList()
         val updated = quotes.toMutableList()
-        var trailingMain: String? = null
+        val brickSections = ArrayList<String>()
+        val trailingParts = ArrayList<String>()
 
-        fun cleanSegment(s: String): String =
-            s.replace(markerRegex, "").trim()
+        fun cleanQuoteSeg(s: String): String =
+            s.replace("@[Quote]", "").trim()
 
         if (matches.isEmpty()) {
-            val trimmed = rawBeforeBricks.trim()
+            val trimmed = rawText.trim()
             if (trimmed.isNotEmpty()) {
                 if (quotes.size == 1) {
                     val doubleNl = Regex("""\r?\n\r?\n""").find(trimmed)
@@ -733,58 +719,64 @@ internal object MgyMapping {
                         val first = trimmed.substring(0, doubleNl.range.first).trim()
                         val rest = trimmed.substring(doubleNl.range.last + 1).trim()
                         updated[0] = updated[0].copy(comment = first.ifEmpty { null })
-                        trailingMain = rest.ifEmpty { null }
+                        if (rest.isNotEmpty()) trailingParts += rest
                     } else {
                         updated[0] = updated[0].copy(comment = trimmed)
                     }
                 } else {
-                    trailingMain = trimmed
+                    trailingParts += trimmed
                 }
             }
-            return updated to trailingMain
+            return updated to trailingParts.joinToString("\n\n")
         }
 
-        val leadingBeforeFirst = rawBeforeBricks.substring(0, matches.first().range.first).trim()
+        val leading = rawText.substring(0, matches.first().range.first).trim()
+        if (leading.isNotEmpty()) trailingParts += leading
+
+        var quoteIndex = 0
         for (k in matches.indices) {
-            val start = matches[k].range.last + 1
-            val end = if (k + 1 < matches.size) matches[k + 1].range.first else rawBeforeBricks.length
-            val rawSeg = rawBeforeBricks.substring(start, end)
-            if (k >= updated.size) {
-                val extra = cleanSegment(rawSeg)
-                if (extra.isNotEmpty()) {
-                    trailingMain = listOfNotNull(trailingMain, extra).joinToString("\n\n")
+            val token = matches[k]
+            val segStart = token.range.last + 1
+            val segEnd = if (k + 1 < matches.size) matches[k + 1].range.first else rawText.length
+            val rawSeg = rawText.substring(segStart, segEnd)
+            val isLastToken = k == matches.lastIndex
+
+            if (token.value == "@[Quote]") {
+                val targetIdx = quoteIndex
+                quoteIndex += 1
+                if (targetIdx >= updated.size) {
+                    val extra = cleanQuoteSeg(rawSeg)
+                    if (extra.isNotEmpty()) trailingParts += extra
+                    continue
                 }
-                continue
-            }
-            if (k < updated.lastIndex) {
-                val comment = cleanSegment(rawSeg).ifEmpty { null }
-                updated[k] = updated[k].copy(comment = comment)
-            } else {
-                val normalized = rawSeg.replace("\r\n", "\n")
-                if (normalized.startsWith("\n\n") || normalized.startsWith(" \n\n")) {
-                    val body = cleanSegment(normalized).ifEmpty { null }
-                    trailingMain = listOfNotNull(trailingMain, body).joinToString("\n\n").ifEmpty { null }
+                if (!isLastToken) {
+                    updated[targetIdx] = updated[targetIdx].copy(comment = cleanQuoteSeg(rawSeg).ifEmpty { null })
                 } else {
-                    val trimmed = normalized.trim()
-                    val splitMatch = Regex("""\n\n""").find(trimmed)
-                    if (splitMatch != null) {
-                        val comment = cleanSegment(trimmed.substring(0, splitMatch.range.first)).ifEmpty { null }
-                        val rest = cleanSegment(trimmed.substring(splitMatch.range.last + 1)).ifEmpty { null }
-                        updated[k] = updated[k].copy(comment = comment)
-                        if (rest != null) {
-                            trailingMain = listOfNotNull(trailingMain, rest).joinToString("\n\n")
-                        }
+                    val normalized = rawSeg.replace("\r\n", "\n")
+                    if (normalized.startsWith("\n\n") || normalized.startsWith(" \n\n")) {
+                        val rest = cleanQuoteSeg(normalized)
+                        if (rest.isNotEmpty()) trailingParts += rest
                     } else {
-                        val comment = cleanSegment(trimmed).ifEmpty { null }
-                        updated[k] = updated[k].copy(comment = comment)
+                        val trimmed = normalized.trim()
+                        val splitMatch = Regex("""\n\n""").find(trimmed)
+                        if (splitMatch != null) {
+                            val comment = cleanQuoteSeg(trimmed.substring(0, splitMatch.range.first)).ifEmpty { null }
+                            val rest = cleanQuoteSeg(trimmed.substring(splitMatch.range.last + 1))
+                            updated[targetIdx] = updated[targetIdx].copy(comment = comment)
+                            if (rest.isNotEmpty()) trailingParts += rest
+                        } else {
+                            updated[targetIdx] = updated[targetIdx].copy(comment = cleanQuoteSeg(trimmed).ifEmpty { null })
+                        }
                     }
                 }
+            } else {
+                val body = rawSeg.trim()
+                brickSections += if (body.isNotEmpty()) "${token.value}\n$body" else token.value
             }
         }
-        if (leadingBeforeFirst.isNotEmpty()) {
-            trailingMain = listOfNotNull(leadingBeforeFirst, trailingMain).joinToString("\n\n")
-        }
-        return updated to trailingMain?.ifEmpty { null }
+
+        val finalText = (brickSections + trailingParts).filter { it.isNotBlank() }.joinToString("\n\n")
+        return updated to finalText
     }
 
     private const val MAX_TOOL_TEXT = 20_000

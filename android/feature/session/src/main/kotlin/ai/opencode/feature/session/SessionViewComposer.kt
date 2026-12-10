@@ -230,6 +230,8 @@ class SessionComposerHost {
     var surfaceInWindow by mutableStateOf<Rect?>(null)
     /** The quote whose comment panel is open over the composer. */
     var commentingQuoteID by mutableStateOf<String?>(null)
+    /** Incremented by [focusComposer] so Compose re-requests focus even when [messageFieldFocused] stayed true. */
+    internal var hostFocusTick by androidx.compose.runtime.mutableIntStateOf(0)
     /** iOS `toggleAttachmentMenu` (VIEW-PICKERS); null opens nothing. */
     var onPlusTapped: (() -> Unit)? by mutableStateOf(null)
     /** The attachment menu is open (iOS `attachmentMenu != .closed`): + shows open, the composer stays expanded. */
@@ -559,6 +561,7 @@ fun SessionComposer(
         focus = {
             // The field follows `messageFieldFocused` (iOS `focusComposer()`); the keyboard comes up even if it already had focus.
             host.messageFieldFocused = true
+            host.hostFocusTick += 1
             keyboard?.show()
         },
         dismissKeyboard = {
@@ -2130,7 +2133,7 @@ private fun SessionComposerEnv.ComposerInput(expanded: Boolean, recording: Boole
             text = draft,
             // The reducer's draft now, not the snapshot this composition captured.
             currentText = { store.state.draft },
-            focusRequest = s.composerFocusRequest,
+            focusRequest = s.composerFocusRequest + host.hostFocusTick,
             // Folded while dictating: keys typed into the hidden field don't reach the draft.
             onTextChange = { new -> onDraftEdited(new, recording) },
             // A keystroke is one action: the draft and the caret it left.

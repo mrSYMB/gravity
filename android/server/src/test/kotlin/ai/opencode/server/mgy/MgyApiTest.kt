@@ -1068,6 +1068,29 @@ class MgyApiTest {
     }
 
     @Test
+    fun transcriptSplitsInterleavedQuotesAndBricks() {
+        val update = MgyStreamUpdate(
+            messages = listOf(
+                MgyMessage(
+                    id = "step-1",
+                    type = "user",
+                    quotes = listOf(
+                        MgyQuote("Target 1"),
+                        MgyQuote("Target 2"),
+                    ),
+                    text = "@[Quote]Цитата 1\n\n[Brick 1]\nСвой брик 1\n\n@[Quote]Цитата 2\n\n[Brick 2]\nСвой брик 2\n\n1.\n2.\n3.",
+                ),
+            ),
+        )
+        val items = MgyMapping.transcript(update)
+        val userText = items.single() as ai.opencode.server.model.OpenCodeTranscriptItem.UserText
+        assertEquals(2, userText.quotes.size)
+        assertEquals("Цитата 1", userText.quotes[0].comment)
+        assertEquals("Цитата 2", userText.quotes[1].comment)
+        assertEquals("[Brick 1]\nСвой брик 1\n\n[Brick 2]\nСвой брик 2\n\n1.\n2.\n3.", userText.text)
+    }
+
+    @Test
     fun permissionsGetAndSetRoundTrip() = runBlocking {
         val gateway = MockWebServer()
         gateway.enqueue(MockResponse().setBody("""{"ok":true,"mode":"auto","preset":"auto","enableTerminalSandbox":true}"""))

@@ -355,6 +355,18 @@ internal object GravityDotIcons {
         0b011111110,
     )
 
+    private val doc = intArrayOf(
+        0b011111000,
+        0b010001100,
+        0b010001010,
+        0b010001110,
+        0b010111010,
+        0b010000010,
+        0b010111010,
+        0b010000010,
+        0b011111110,
+    )
+
     private val plus = intArrayOf(
         0b000000000,
         0b000010000,
@@ -523,6 +535,9 @@ internal object GravityDotIcons {
         "photo" to photo,
         "photo.on.rectangle" to photo,
         "photo.on.rectangle.angled" to photo,
+        "doc" to doc,
+        "doc.fill" to doc,
+        "doc.text" to doc,
         "location" to location,
         "location.fill" to location,
         "pin" to pin,

@@ -1026,6 +1026,48 @@ class MgyApiTest {
     }
 
     @Test
+    fun transcriptSplitsMultipleQuoteCommentsAndTrailingMainText() {
+        val update = MgyStreamUpdate(
+            messages = listOf(
+                MgyMessage(
+                    id = "step-1",
+                    type = "user",
+                    quotes = listOf(
+                        MgyQuote("1) навёл порядок в git"),
+                        MgyQuote("2) провёл один главный тест"),
+                    ),
+                    text = "@[Quote]Порядок надо навести это 100%\n\n@[Quote]Это попозже, думаю\n\n1. Сейчас решим.\n2. Мультиязычность.",
+                ),
+            ),
+        )
+        val items = MgyMapping.transcript(update)
+        val userText = items.single() as ai.opencode.server.model.OpenCodeTranscriptItem.UserText
+        assertEquals(2, userText.quotes.size)
+        assertEquals("Порядок надо навести это 100%", userText.quotes[0].comment)
+        assertEquals("Это попозже, думаю", userText.quotes[1].comment)
+        assertEquals("1. Сейчас решим.\n2. Мультиязычность.", userText.text)
+    }
+
+    @Test
+    fun transcriptPreservesTrailingTextForUncommentedQuote() {
+        val update = MgyStreamUpdate(
+            messages = listOf(
+                MgyMessage(
+                    id = "step-1",
+                    type = "user",
+                    quotes = listOf(MgyQuote("Quoted snippet")),
+                    text = "@[Quote]\n\nMain message body",
+                ),
+            ),
+        )
+        val items = MgyMapping.transcript(update)
+        val userText = items.single() as ai.opencode.server.model.OpenCodeTranscriptItem.UserText
+        assertEquals(1, userText.quotes.size)
+        assertEquals(null, userText.quotes.single().comment)
+        assertEquals("Main message body", userText.text)
+    }
+
+    @Test
     fun permissionsGetAndSetRoundTrip() = runBlocking {
         val gateway = MockWebServer()
         gateway.enqueue(MockResponse().setBody("""{"ok":true,"mode":"auto","preset":"auto","enableTerminalSandbox":true}"""))

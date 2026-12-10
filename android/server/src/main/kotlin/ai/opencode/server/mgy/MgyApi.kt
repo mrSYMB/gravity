@@ -385,7 +385,7 @@ internal class MgyApi(private val server: OpenCodeServer) {
                     })
                 })
                 var brickIndex = 0
-                for (quote in quotes) {
+                for ((quoteIndex, quote) in quotes.withIndex()) {
                     val mediaLabels = registerBlockMedia(quote.attachments)
                     val trimmedComment = quote.comment?.trim()?.takeIf { it.isNotEmpty() }
                     if (quote.isBrick) {
@@ -406,12 +406,15 @@ internal class MgyApi(private val server: OpenCodeServer) {
                                 })
                             })
                         })
+                        val isLastNonBrick = quotes.drop(quoteIndex + 1).none { !it.isBrick }
                         if (mediaLabels.isNotEmpty() && trimmedComment != null) {
                             add(buildJsonObject { put("text", "[Attached to quote: ${mediaLabels.joinToString(", ")}]\n$trimmedComment\n\n") })
                         } else if (mediaLabels.isNotEmpty()) {
                             add(buildJsonObject { put("text", "[Attached to quote: ${mediaLabels.joinToString(", ")}]\n\n") })
                         } else if (trimmedComment != null) {
                             add(buildJsonObject { put("text", "$trimmedComment\n\n") })
+                        } else if (isLastNonBrick && text.isNotEmpty()) {
+                            add(buildJsonObject { put("text", "\n\n") })
                         }
                     }
                 }

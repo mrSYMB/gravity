@@ -127,7 +127,7 @@ private fun UserMessage(
         if (claimedIndices.isEmpty()) message.images else message.images.filterIndexed { i, _ -> i !in claimedIndices }
     }
     val bubbleText = if (effectiveBricks != null) "" else message.displayText
-    val useUnifiedBrickBubble = effectiveBricks != null || (displayQuotes.isNotEmpty() && bubbleText.isEmpty())
+    val useUnifiedBrickBubble = effectiveBricks != null || displayQuotes.isNotEmpty()
     val surfaces = Surface.entries.filter {
         when (it) {
             Surface.Images -> topImages.isNotEmpty()

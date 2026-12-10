@@ -547,20 +547,19 @@ private fun QuoteCommentPanel(
             fadeOut(MotionRole.MicroOut.animation(MotionPhase.Exit)) +
                 scaleOut(MotionRole.MicroOut.animation(MotionPhase.Exit), targetScale = MotionPose.swap.scale, transformOrigin = transform)
         }
-        val gap = with(density) { PanelGap.roundToPx() }
         val headerRoom = with(density) { PanelHeaderRoom.roundToPx() }
         AnimatedVisibility(
             visibleState = visible,
             enter = enter,
             exit = exit,
             modifier = Modifier.layout { measurable, _ ->
-                val bottom = (surface.top - origin.y).roundToInt() - gap
-                val room = (surface.top - statusBarTop).roundToInt() - headerRoom - gap
+                val bottom = (surface.bottom - origin.y).roundToInt()
+                val room = (surface.bottom - statusBarTop).roundToInt() - headerRoom
                 val width = surface.width.roundToInt()
                 val maxHeight = room.coerceAtLeast((OpenCodeMinTapTarget * 2).roundToPx())
                 val placeable = measurable.measure(Constraints(minWidth = width, maxWidth = width, maxHeight = maxHeight))
                 layout(placeable.width, placeable.height) {
-                    placeable.place((surface.left - origin.x).roundToInt(), bottom - placeable.height)
+                    placeable.place((surface.left - origin.x).roundToInt(), (bottom - placeable.height).coerceAtLeast(0))
                 }
             },
         ) {

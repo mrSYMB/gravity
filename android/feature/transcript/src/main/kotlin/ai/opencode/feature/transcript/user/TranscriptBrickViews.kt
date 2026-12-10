@@ -310,7 +310,9 @@ internal fun TranscriptBrickBubble(
                             onPreviewImage = onPreviewImage,
                         )
                     }
-                    if (parsed != null && parsed.trailingText.isNotEmpty()) {
+                    val trailingText = parsed?.trailingText?.takeIf { it.isNotEmpty() }
+                        ?: rawText.takeIf { parsed == null && it.isNotBlank() }?.trim()
+                    if (trailingText != null) {
                         TranscriptBrickDottedLine(colors.text.copy(alpha = 0.14f))
                         val textStyle = if (bubbleStyle == ChatBubbleStyle.TerminalMono) {
                             UserBubbleTextStyle.copy(fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 21.sp)
@@ -318,7 +320,7 @@ internal fun TranscriptBrickBubble(
                             UserBubbleTextStyle.copy(fontSize = 15.sp, lineHeight = 22.sp)
                         }
                         Text(
-                            text = parsed.trailingText,
+                            text = trailingText,
                             style = textStyle,
                             color = colors.text,
                         )

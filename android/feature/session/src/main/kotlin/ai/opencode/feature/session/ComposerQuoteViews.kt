@@ -869,9 +869,8 @@ private fun CommentField(
                 state = field,
                 textStyle = OpenCodeTextStyles.subheadline.copy(color = colors.text),
                 cursorBrush = SolidColor(colors.accent),
-                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 3),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                onKeyboardAction = { onSave() },
+                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 6),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Default),
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focus)

@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/Android-13%2B%20(API%2033%2B)-18181b?style=flat-square&logo=android&logoColor=white" alt="Android 13+">
   <img src="https://img.shields.io/badge/Windows-x64%20Gateway%20%2B%20Tray-18181b?style=flat-square&logo=windows&logoColor=white" alt="Windows x64">
   <img src="https://img.shields.io/badge/Network-Tailscale--only-18181b?style=flat-square" alt="Tailscale-only">
-  <img src="https://img.shields.io/badge/Android-0.9.1--gravity.50-27272a?style=flat-square" alt="Android 0.9.1-gravity.50">
+  <img src="https://img.shields.io/badge/Android-0.9.1--gravity.55-27272a?style=flat-square" alt="Android 0.9.1-gravity.55">
   <img src="https://img.shields.io/badge/Gateway-1.3.3--gravity.2-27272a?style=flat-square" alt="Gateway 1.3.3-gravity.2">
   <img src="https://img.shields.io/badge/Tray-1.1.0-27272a?style=flat-square" alt="Tray 1.1.0">
 </p>

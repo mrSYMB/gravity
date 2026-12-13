@@ -14,7 +14,14 @@ import ai.opencode.core.motion.MotionTransition
 import ai.opencode.core.motion.rememberReduceMotion
 import ai.opencode.core.store.StoreOf
 import ai.opencode.core.store.collectState
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
 import ai.opencode.core.ui.AlertTextFields
+import ai.opencode.core.ui.ComposerChipStyle
+import ai.opencode.core.ui.ComposerLevelTint
+import ai.opencode.core.ui.GravityLedPalette
+import ai.opencode.core.ui.GravityLevelWordText
+import ai.opencode.core.ui.GravityMicroDotText
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
@@ -22,6 +29,7 @@ import ai.opencode.core.ui.RollingNumber
 import ai.opencode.core.ui.RollingNumberAlignment
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.core.ui.appFormattingLocale
+import ai.opencode.core.ui.effortStatusDotColor
 import ai.opencode.feature.composer.OpenCodeBottomSheet
 import ai.opencode.feature.session.header.BreathingTitleHold
 import ai.opencode.feature.session.header.SessionContextRing
@@ -42,6 +50,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,6 +66,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -73,6 +83,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -90,6 +101,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.currentStateAsState
 import ai.opencode.server.OpenCodeServer
@@ -162,14 +174,17 @@ enum class DrawerBadge { Attention, Unread }
 
 /** How the sheet writes what it shows. */
 object SessionSheetFormat {
-    /** A home directory reads as `~`: `/Users/kit/code/app` is `~/code/app`. */
+    /** A home directory reads as `~`: `/Users/kit/code/app` or `C:\Users\kit\code\app` is `~/code/app`. */
     fun displayPath(directory: String): String {
-        val parts = directory.split("/")
-        val homeDepth = when (if (parts.size > 1) parts[1] else "") {
-            "Users", "home" -> if (parts.size > 2 && parts[2].isNotEmpty()) 3 else null
-            "root" -> 2
+        val normalized = directory.replace('\\', '/')
+        val trimmed = if (normalized.matches(Regex("^/[A-Za-z]:/.*"))) normalized.drop(1) else normalized
+        val parts = trimmed.split("/")
+        val homeDepth = when {
+            parts.size > 2 && parts[0].matches(Regex("^[A-Za-z]:$")) && parts[1].equals("Users", ignoreCase = true) && parts[2].isNotEmpty() -> 3
+            parts.size > 1 && (parts[1] == "Users" || parts[1] == "home") -> if (parts.size > 2 && parts[2].isNotEmpty()) 3 else null
+            parts.size > 1 && parts[1] == "root" -> 2
             else -> null
-        } ?: return directory
+        } ?: return normalized
         val rest = parts.drop(homeDepth).joinToString("/")
         return if (rest.isEmpty()) "~" else "~/$rest"
     }
@@ -268,7 +283,12 @@ private fun SessionSheetContent(
 ) {
     val state by sheet.collectState()
     val isListRow = context.isPinned != null
-    val notificationsAvailable = remember { dependency(SessionNotificationsClient).isAvailable }
+    val ledPaletteId by remember { shared(SharedKeys.ledPalette).flow }.collectAsState()
+    val chipStyleId by remember { shared(SharedKeys.composerChipStyle).flow }.collectAsState()
+    val levelTintId by remember { shared(SharedKeys.composerLevelTint).flow }.collectAsState()
+    val ledPalette = remember(ledPaletteId) { GravityLedPalette.fromId(ledPaletteId) }
+    val chipStyle = remember(chipStyleId) { ComposerChipStyle.fromId(chipStyleId) }
+    val levelTint = remember(levelTintId) { ComposerLevelTint.fromId(levelTintId) }
     Column(
         Modifier
             .verticalScroll(rememberScrollState())
@@ -276,17 +296,12 @@ private fun SessionSheetContent(
             .padding(top = 12.dp, bottom = 24.dp)
             .navigationBarsPadding()
             .testTag("session-sheet"),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Hero(state, details, context, statusOrb, onRename = { sheet.send(SessionSheetFeature.Action.RenameTapped(details.session?.let { if (it.isUntitled) "" else it.title }.orEmpty())) })
-        Tiles(state, isListRow, context, details.session?.title, sheet::send)
-        DetailsCard(details, onModelTapped, providerIcon)
+        Tiles(state, isListRow, context, details.session?.title, ledPalette, sheet::send)
+        DetailsCard(details, onModelTapped, ledPalette, chipStyle, levelTint)
         MediaCard(onMediaTapped)
-        if (isListRow && notificationsAvailable) {
-            AlwaysNotifyCard(isOn = state.alwaysNotifyPending ?: details.session?.alwaysNotify ?: false, isPending = state.alwaysNotifyPending != null) {
-                sheet.send(SessionSheetFeature.Action.AlwaysNotifyToggled(it))
-            }
-        }
         if (isListRow) {
             DeleteRow(enabled = state.operation == null) { sheet.send(SessionSheetFeature.Action.DeleteTapped) }
         }
@@ -365,11 +380,10 @@ fun SessionSheetPrewarm(
                 1 -> Hero(warm.state, warm.details, warm.context, statusOrb = { _, size ->
                     AgentActivityGlyph(AgentActivitySource.Subagent(SubagentActivity(sessionID = null, phase = SubagentActivity.Phase.idle)), size = size)
                 }, onRename = { })
-                2 -> Tiles(warm.state, isListRow = true, warm.context, title = null, send = { })
-                3 -> DetailsCard(warm.details, onModelTapped = { }, providerIcon)
+                2 -> Tiles(warm.state, isListRow = true, warm.context, title = null, ledPalette = GravityLedPalette.Gravity, send = { })
+                3 -> DetailsCard(warm.details, onModelTapped = { }, ledPalette = GravityLedPalette.Gravity, chipStyle = ComposerChipStyle.CleanAccent, levelTint = ComposerLevelTint.Bright)
                 else -> {
                     MediaCard { }
-                    AlwaysNotifyCard(isOn = false, isPending = false) { }
                     DeleteRow(enabled = true) { }
                     rememberModalBottomSheetState(skipPartiallyExpanded = true)
                     OpenCodeSheetHandle()
@@ -533,15 +547,17 @@ private fun Tiles(
     isListRow: Boolean,
     context: SessionListContext,
     title: String?,
+    ledPalette: GravityLedPalette,
     send: (SessionSheetFeature.Action) -> Unit,
 ) {
     val isBusy = state.operation != null
     val untitledSession = stringResource(R.string.session_untitled_title)
+    val accent = ledPalette.accent(OpenCodeTheme.colors.isDark)
     val tiles = buildList<@Composable () -> Unit> {
         if (isListRow) {
-            add { ToggleTile(stringResource(R.string.session_pin), stringResource(R.string.session_pinned), SFSymbol.Pin, SFSymbol.PinFill, context.isPinned == true, "pin") { send(SessionSheetFeature.Action.PinTapped) } }
-            add { ToggleTile(stringResource(R.string.session_unread), stringResource(R.string.session_unread), SFSymbol.EnvelopeOpen, SFSymbol.EnvelopeBadgeFill, context.isUnread, "read") { send(SessionSheetFeature.Action.ReadTapped) } }
-            add { ToggleTile(stringResource(R.string.session_mute), stringResource(R.string.session_muted), SFSymbol.Bell, SFSymbol.BellSlashFill, context.isMuted, "mute") { send(SessionSheetFeature.Action.MuteTapped) } }
+            add { ToggleTile(stringResource(R.string.session_pin), stringResource(R.string.session_pinned), SFSymbol.Pin, SFSymbol.PinFill, context.isPinned == true, "pin", accent) { send(SessionSheetFeature.Action.PinTapped) } }
+            add { ToggleTile(stringResource(R.string.session_unread), stringResource(R.string.session_unread), SFSymbol.EnvelopeOpen, SFSymbol.EnvelopeBadgeFill, context.isUnread, "read", accent) { send(SessionSheetFeature.Action.ReadTapped) } }
+            add { ToggleTile(stringResource(R.string.session_mute), stringResource(R.string.session_muted), SFSymbol.Bell, SFSymbol.BellSlashFill, context.isMuted, "mute", accent) { send(SessionSheetFeature.Action.MuteTapped) } }
         }
         add {
             ActionTile(stringResource(R.string.session_compact), SFSymbol.RectangleCompressVertical, state.operation == SessionSheetFeature.Operation.Compacting, isBusy, "compact") {
@@ -555,12 +571,20 @@ private fun Tiles(
         }
         add { ExportTile(state.operation is SessionSheetFeature.Operation.Exporting, isBusy) { send(SessionSheetFeature.Action.ExportTapped(it, title ?: untitledSession)) } }
     }
-    // Six across; at accessibility sizes they wrap into rows of three, then two.
+    // Six across in one sleek OLED hairline strip; wraps at accessibility sizes.
     val fontScale = LocalDensity.current.fontScale
     val across = minOf(tiles.size, if (fontScale >= 2f) 2 else if (isAccessibilityFontScale(fontScale)) 3 else tiles.size)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val stripShape = RoundedCornerShape(14.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(cardFill(), stripShape)
+            .openCodeHairline(stripShape)
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
         for (row in tiles.chunked(across)) {
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 for (tile in row) Box(Modifier.weight(1f)) { tile() }
                 repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
             }
@@ -570,7 +594,7 @@ private fun Tiles(
 
 /** Pin, Unread and Mute: the caption may read as the state (Pinned), but TalkBack hears one name with its value. */
 @Composable
-private fun ToggleTile(title: String, onTitle: String, symbol: SFSymbol, onSymbol: SFSymbol, isOn: Boolean, id: String, onClick: () -> Unit) {
+private fun ToggleTile(title: String, onTitle: String, symbol: SFSymbol, onSymbol: SFSymbol, isOn: Boolean, id: String, accentColor: Color, onClick: () -> Unit) {
     val onState = stringResource(R.string.session_toggle_on_description)
     val offState = stringResource(R.string.session_toggle_off_description)
     Box(
@@ -583,7 +607,7 @@ private fun ToggleTile(title: String, onTitle: String, symbol: SFSymbol, onSymbo
                 role = Role.Switch
             },
     ) {
-        SessionSheetTile(title = if (isOn) onTitle else title, symbol = if (isOn) onSymbol else symbol, isOn = isOn)
+        SessionSheetTile(title = if (isOn) onTitle else title, symbol = if (isOn) onSymbol else symbol, isOn = isOn, accentColor = accentColor)
     }
 }
 
@@ -640,43 +664,77 @@ private fun ExportTile(inFlight: Boolean, isBusy: Boolean, onExport: (OpenCodeEx
  *   so it skips the transition's machinery.
  */
 @Composable
-private fun SessionSheetTile(title: String, symbol: SFSymbol, isOn: Boolean = false, inFlight: Boolean = false, dimmed: Boolean = false, symbolChanges: Boolean = true) {
-    val iconSize = with(LocalDensity.current) { (22 * fontScale).dp }
+private fun SessionSheetTile(
+    title: String,
+    symbol: SFSymbol,
+    isOn: Boolean = false,
+    inFlight: Boolean = false,
+    dimmed: Boolean = false,
+    symbolChanges: Boolean = true,
+    accentColor: Color? = null,
+) {
+    val colors = OpenCodeTheme.colors
+    val iconSize = with(LocalDensity.current) { (19 * fontScale).dp }
     val reduceMotion = rememberReduceMotion()
-    Column(
+    val tileShape = RoundedCornerShape(10.dp)
+    val iconTint = if (isOn && accentColor != null) accentColor else colors.text.copy(alpha = if (isOn) 1f else 0.78f)
+    Box(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .padding(top = 8.dp, bottom = 6.dp)
-            .alpha(if (dimmed) 0.35f else 1f),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .then(
+                if (isOn) {
+                    Modifier
+                        .background(colors.text.copy(alpha = 0.08f), tileShape)
+                        .border(1.dp, colors.text.copy(alpha = 0.16f), tileShape)
+                } else {
+                    Modifier
+                },
+            ),
     ) {
-        Box(Modifier.height(iconSize + 4.dp), contentAlignment = Alignment.Center) {
-            if (inFlight) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            } else if (!symbolChanges) {
-                OpenCodeIcon(symbol, contentDescription = null, size = iconSize, tint = OpenCodeTheme.colors.text)
-            } else {
-                AnimatedContent(
-                    symbol,
-                    transitionSpec = { if (reduceMotion) fadeIn(snap()) togetherWith fadeOut(snap()) else fadeIn() togetherWith fadeOut() },
-                    label = "tileSymbol",
-                ) {
-                    OpenCodeIcon(it, contentDescription = null, size = iconSize, tint = OpenCodeTheme.colors.text)
+        if (isOn && accentColor != null) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 5.dp, end = 6.dp)
+                    .size(4.dp)
+                    .background(accentColor, CircleShape),
+            )
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .padding(top = 8.dp, bottom = 6.dp, start = 2.dp, end = 2.dp)
+                .alpha(if (dimmed) 0.35f else 1f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(Modifier.height(iconSize + 2.dp), contentAlignment = Alignment.Center) {
+                if (inFlight) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else if (!symbolChanges) {
+                    OpenCodeIcon(symbol, contentDescription = null, size = iconSize, tint = iconTint)
+                } else {
+                    AnimatedContent(
+                        symbol,
+                        transitionSpec = { if (reduceMotion) fadeIn(snap()) togetherWith fadeOut(snap()) else fadeIn() togetherWith fadeOut() },
+                        label = "tileSymbol",
+                    ) {
+                        OpenCodeIcon(it, contentDescription = null, size = iconSize, tint = iconTint)
+                    }
                 }
             }
+            // A long caption shrinks to 75 % before it truncates.
+            val style = OpenCodeTextStyles.caption2.copy(fontSize = 10.sp, fontWeight = if (isOn) FontWeight.SemiBold else FontWeight.Normal)
+            BasicText(
+                title,
+                style = style.copy(color = if (isOn) colors.text else colors.secondaryText),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = remember(style.fontSize) { CaptionAutoSize(min = style.fontSize * 0.75f, max = style.fontSize) },
+            )
         }
-        // A long caption shrinks to 75 % before it truncates.
-        val style = OpenCodeTextStyles.caption1.copy(fontWeight = if (isOn) FontWeight.SemiBold else FontWeight.Normal)
-        BasicText(
-            title,
-            style = style.copy(color = if (isOn) OpenCodeTheme.colors.text else OpenCodeTheme.colors.secondaryText),
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-            autoSize = remember(style.fontSize) { CaptionAutoSize(min = style.fontSize * 0.75f, max = style.fontSize) },
-        )
     }
 }
 
@@ -718,13 +776,230 @@ private fun cardFill(): Color {
 private val cardShape = RoundedCornerShape(OpenCodeRadius.card)
 
 @Composable
-private fun DetailsCard(details: SessionSheetDetails, onModelTapped: () -> Unit, providerIcon: (@Composable (String, String?, Dp) -> Unit)?) {
-    Column(Modifier.fillMaxWidth().background(cardFill(), cardShape).openCodeHairline(cardShape)) {
-        ModelRow(details, onModelTapped, providerIcon)
-        HorizontalDivider(Modifier.padding(start = 16.dp))
-        ContextRow(details)
-        HorizontalDivider(Modifier.padding(start = 16.dp))
-        CostRow(details)
+private fun DetailsCard(
+    details: SessionSheetDetails,
+    onModelTapped: () -> Unit,
+    ledPalette: GravityLedPalette,
+    chipStyle: ComposerChipStyle,
+    levelTint: ComposerLevelTint,
+) {
+    val stacked = isAccessibilitySize
+    if (stacked) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ModelStatTile(details, onModelTapped, ledPalette, chipStyle, levelTint, Modifier.fillMaxWidth())
+            ContextStatTile(details, Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ModelStatTile(details, onModelTapped, ledPalette, chipStyle, levelTint, Modifier.weight(1.35f))
+            ContextStatTile(details, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun ModelStatTile(
+    details: SessionSheetDetails,
+    onModelTapped: () -> Unit,
+    ledPalette: GravityLedPalette,
+    chipStyle: ComposerChipStyle,
+    levelTint: ComposerLevelTint,
+    modifier: Modifier = Modifier,
+) {
+    val colors = OpenCodeTheme.colors
+    val modelLabel = stringResource(R.string.session_sheet_model)
+    val level = details.currentModel?.variant?.takeIf { it != "default" }
+    val variants = details.currentModelInfo?.variants?.takeIf { it.isNotEmpty() }
+    val currentLevel = if (level != null && variants != null) ModelVariant.sorted(variants) to level else null
+    val levelLabel = currentLevel?.let { ModelVariant.label(it.second) }
+    val litCount = currentLevel?.let { (sorted, chosen) -> (sorted.indexOf(chosen) + 1).coerceIn(1, 4) } ?: 2
+
+    val statShape = RoundedCornerShape(14.dp)
+    Column(
+        modifier
+            .testTag("session-sheet-model")
+            .background(cardFill(), statShape)
+            .openCodeHairline(statShape)
+            .clip(statShape)
+            .clickable(role = Role.Button, onClick = onModelTapped)
+            .clearAndSetSemantics {
+                contentDescription = modelLabel
+                stateDescription = details.currentModelLabel
+                role = Role.Button
+            }
+            .padding(horizontal = 13.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Text(
+            modelLabel.uppercase(Locale.US),
+            style = OpenCodeTextStyles.caption2.copy(
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.5.sp,
+                letterSpacing = 0.7.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            color = colors.tertiaryText,
+            maxLines = 1,
+        )
+        Text(
+            details.currentModelName,
+            style = OpenCodeTextStyles.callout.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp),
+            color = colors.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (levelLabel != null) {
+            SessionInfoLevelIndicator(
+                label = levelLabel,
+                chipStyle = chipStyle,
+                levelTint = levelTint,
+                ledPalette = ledPalette,
+                litCount = litCount,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SessionInfoLevelIndicator(
+    label: String,
+    chipStyle: ComposerChipStyle,
+    levelTint: ComposerLevelTint,
+    ledPalette: GravityLedPalette,
+    litCount: Int,
+) {
+    val colors = OpenCodeTheme.colors
+    val wordStyle = OpenCodeTextStyles.caption2.copy(
+        fontFamily = FontFamily.Monospace,
+        fontSize = 10.5.sp,
+        fontWeight = FontWeight.Medium,
+    )
+    when (chipStyle) {
+        ComposerChipStyle.MicroDot,
+        ComposerChipStyle.TwoLineMicroDot,
+        -> {
+            GravityMicroDotText(
+                text = label,
+                tint = levelTint,
+                palette = ledPalette,
+                litCount = litCount,
+            )
+        }
+
+        ComposerChipStyle.MicroDotPill -> {
+            Box(
+                Modifier
+                    .background(colors.canvas.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                    .border(1.dp, colors.border.copy(alpha = 0.85f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+            ) {
+                GravityMicroDotText(
+                    text = label,
+                    tint = levelTint,
+                    palette = ledPalette,
+                    litCount = litCount,
+                )
+            }
+        }
+
+        ComposerChipStyle.StatusDotPill -> {
+            val dotColor = effortStatusDotColor(litCount, colors.isDark, ledPalette)
+            Row(
+                Modifier
+                    .background(colors.canvas.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                    .border(1.dp, colors.border.copy(alpha = 0.85f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Box(Modifier.size(5.dp).background(dotColor, CircleShape))
+                GravityLevelWordText(label, levelTint, ledPalette, litCount, wordStyle)
+            }
+        }
+
+        ComposerChipStyle.MonoPill,
+        ComposerChipStyle.UnifiedCapsule,
+        -> {
+            Box(
+                Modifier
+                    .background(colors.canvas.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                    .border(1.dp, colors.border.copy(alpha = 0.85f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            ) {
+                GravityLevelWordText(label, levelTint, ledPalette, litCount, wordStyle)
+            }
+        }
+
+        else -> {
+            GravityLevelWordText(label, levelTint, ledPalette, litCount, wordStyle)
+        }
+    }
+}
+
+@Composable
+private fun ContextStatTile(details: SessionSheetDetails, modifier: Modifier = Modifier) {
+    val colors = OpenCodeTheme.colors
+    val usage = details.contextUsage
+    val contextLabel = stringResource(R.string.session_sheet_context)
+    val unknownValue = stringResource(R.string.session_sheet_unknown_description)
+    val fraction = details.contextFraction
+    val statShape = RoundedCornerShape(14.dp)
+    val ringSize = with(LocalDensity.current) { (15 * fontScale).dp }
+    Column(
+        modifier
+            .testTag("session-sheet-context")
+            .background(cardFill(), statShape)
+            .openCodeHairline(statShape)
+            .clearAndSetSemantics {
+                contentDescription = contextLabel
+                stateDescription = usage?.let { SessionContextText.accessibilityValue(it.tokens, details.contextLimit) } ?: unknownValue
+            }
+            .padding(horizontal = 13.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Text(
+            contextLabel.uppercase(Locale.US),
+            style = OpenCodeTextStyles.caption2.copy(
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.5.sp,
+                letterSpacing = 0.7.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            color = colors.tertiaryText,
+            maxLines = 1,
+        )
+        when {
+            fraction != null -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SessionContextRing(fraction, Modifier.size(ringSize), lineWidth = 2.2.dp)
+                    RollingNumber(
+                        "${SessionContextRing.percent(fraction)}%",
+                        style = OpenCodeTextStyles.callout.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                        alignment = RollingNumberAlignment.Start,
+                    )
+                }
+                Text(
+                    "used",
+                    style = OpenCodeTextStyles.caption2.copy(fontFamily = FontFamily.Monospace, fontSize = 10.sp),
+                    color = colors.tertiaryText,
+                    maxLines = 1,
+                )
+            }
+            usage != null -> {
+                RollingNumber(
+                    NumberFormat.getIntegerInstance(appFormattingLocale()).format(usage.tokens),
+                    style = OpenCodeTextStyles.callout.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, fontFeatureSettings = "tnum"),
+                    alignment = RollingNumberAlignment.Start,
+                )
+                Text(
+                    "tokens",
+                    style = OpenCodeTextStyles.caption2.copy(fontFamily = FontFamily.Monospace, fontSize = 10.sp),
+                    color = colors.tertiaryText,
+                    maxLines = 1,
+                )
+            }
+            else -> Text("—", style = OpenCodeTextStyles.callout, color = colors.secondaryText)
+        }
     }
 }
 
@@ -897,21 +1172,27 @@ private fun AlwaysNotifyCard(isOn: Boolean, isPending: Boolean, onToggle: (Boole
 
 @Composable
 private fun DeleteRow(enabled: Boolean, onClick: () -> Unit) {
-    Box(
+    val colors = OpenCodeTheme.colors
+    val shape = RoundedCornerShape(14.dp)
+    val contentAlpha = if (enabled) 1f else 0.4f
+    Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = 46.dp)
             .testTag("session-sheet-delete")
-            .background(cardFill(), cardShape)
-            .clip(cardShape)
+            .background(colors.destructive.copy(alpha = 0.06f), shape)
+            .border(1.dp, colors.destructive.copy(alpha = 0.26f), shape)
+            .clip(shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = if (isAccessibilitySize) 10.dp else 0.dp),
-        contentAlignment = Alignment.CenterStart,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        OpenCodeIcon(SFSymbol.Trash, contentDescription = null, size = 15.dp, tint = colors.destructive.copy(alpha = contentAlpha))
         Text(
             stringResource(R.string.session_delete_session),
-            style = OpenCodeTextStyles.callout,
-            color = OpenCodeTheme.colors.destructive.copy(alpha = if (enabled) 1f else 0.4f),
+            style = OpenCodeTextStyles.callout.copy(fontWeight = FontWeight.Medium),
+            color = colors.destructive.copy(alpha = contentAlpha),
         )
     }
 }

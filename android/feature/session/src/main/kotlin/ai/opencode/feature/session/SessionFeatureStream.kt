@@ -227,6 +227,21 @@ internal fun SessionFeature.reduceStream(
         val refreshed = refreshRequested(state, action.reason)
         Reduced(refreshed.state, Effect.merge(refreshed.effect, recheckFiles(state, action.reason)))
     }
+    Action.ForceRefreshTapped -> {
+        if (state.session == null) return Reduced(state)
+        val cleared = state.copy(
+            items = emptyList(),
+            isLoading = true,
+            initialTranscriptIsFresh = false,
+            refreshFailed = false,
+            refreshError = null,
+            loadError = null,
+            browsingWindowStartID = null,
+            earlierHistory = SessionFeature.State.EarlierHistory.UnknownEdge,
+            earlierHistoryError = null,
+        )
+        Reduced(cleared, Effect.send(Action.RefreshRequested(RefreshReason.Open)))
+    }
     is Action.RefreshResponse -> refreshResponse(state, action)
     is Action.SceneActiveChanged -> sceneActiveChanged(state, action.isActive)
     is Action.ActiveSessionsRead -> Reduced(state.copy(activeFamilySessionIDs = action.sessionIDs))
@@ -493,7 +508,11 @@ private fun SessionFeature.refreshResponse(
     val settleCue = settled.effect
     val refresh = action.result.getOrElse { failure ->
         val error = failure.asClientError()
-        s = s.copy(isLoading = false, refreshFailed = s.items.isNotEmpty())
+        s = s.copy(
+            isLoading = false,
+            refreshFailed = s.items.isNotEmpty(),
+            refreshError = if (s.items.isNotEmpty()) error.message else null,
+        )
         // A failed read after the return can't say what's new; a later one mustn't call what
         // arrived in front of the reader new.
         if (s.isVisible && inFlight.followup == null) {
@@ -547,7 +566,7 @@ private fun SessionFeature.refreshResponse(
         is SessionFeature.AuthoritativeRefresh.Scope.Message ->
             applyAuthoritativeMessage(refresh.items, scope.messageID, s, preserveProjection)
     }
-    s = s.copy(refreshFailed = false)
+    s = s.copy(refreshFailed = false, refreshError = null)
     // A carried row already contains the events received during this read. Replay only onto
     // replaced/missing parts; otherwise a tool's input deltas append twice (or input.started
     // resets its payload).

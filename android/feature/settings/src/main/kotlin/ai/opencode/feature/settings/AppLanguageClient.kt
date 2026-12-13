@@ -57,16 +57,11 @@ class AppLanguageClient(
     }
 }
 
-/** The language's name in itself (“Deutsch”, “日本語”, “简体中文”). */
+/** The language's name in itself (“English”, “Русский”). */
 val Locale.nativeName: String get() = languageName(this)
 
-fun Locale.languageName(display: Locale): String {
-    if (language == "zh") {
-        val script = ULocale.addLikelySubtags(ULocale.forLocale(this)).script
-        return Locale.Builder().setLanguage(language).setScript(script).build().getDisplayScript(display)
-    }
-    return getDisplayName(display).replaceFirstChar { it.titlecase(display) }
-}
+fun Locale.languageName(display: Locale): String =
+    getDisplayName(display).replaceFirstChar { it.titlecase(display) }
 
 object AppLanguages {
     fun suggested(system: List<Locale>, supported: List<Locale>): List<Locale> {

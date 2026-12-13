@@ -180,6 +180,7 @@ class SessionFeature : Reducer<SessionFeature.State, SessionFeature.Action> {
         val lastProjectedMessageID: String? = null,
         val resync: ResyncState? = null,
         val refreshFailed: Boolean = false,
+        val refreshError: String? = null,
         val loadError: String? = null,
         val visibleLimit: Int = SessionFeature.baseVisibleLimit,
         /** The leading edge of the window when the reader leaves the live tail. */
@@ -558,6 +559,7 @@ class SessionFeature : Reducer<SessionFeature.State, SessionFeature.Action> {
         data object ResyncMinimumElapsed : Action
         data class ViewAcknowledged(val sessionID: String, val idle: Long) : Action
         data class RefreshRequested(val reason: RefreshReason) : Action
+        data object ForceRefreshTapped : Action
         data class WatchdogElapsed(val generation: Int) : Action
         data class RefreshResponse(val sessionID: String, val requestID: Int, val result: Result<AuthoritativeRefresh>) : Action
         data class AcceptedTranscriptUpdated(val sessionID: String, val items: List<OpenCodeTranscriptItem>) : Action

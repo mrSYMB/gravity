@@ -73,14 +73,19 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
@@ -88,8 +93,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import ai.opencode.core.ui.OpenCodeAlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -111,6 +119,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -130,9 +139,12 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.flowOf
@@ -365,6 +377,15 @@ fun SessionView(
                             traversalIndex = -1f
                         },
                 )
+                if (!isInertPreview) {
+                    SessionSyncErrorBanner(
+                        store = store,
+                        headerHeightPx = headerHeight,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility),
+                    )
+                }
                 // One Picker's surface grows out of the composer, over the transcript and under the composer.
                 if (!isInertPreview) {
                     SessionOnePickerBackdrop(composerHost, Modifier.matchParentSize())
@@ -1127,4 +1148,55 @@ private fun LocationErrorAlert(store: StoreOf<State, Action>) {
             null
         },
     )
+}
+
+@Composable
+private fun SessionSyncErrorBanner(
+    store: StoreOf<State, Action>,
+    headerHeightPx: Float,
+    modifier: Modifier = Modifier,
+) {
+    val show by store.observe { it.refreshFailed && !it.isLoading }
+    if (!show) return
+    val error by store.observe { it.refreshError }
+    val colors = OpenCodeTheme.colors
+    val topPadding = with(LocalDensity.current) { headerHeightPx.toDp() } + 6.dp
+    val message = error?.takeIf { it.isNotBlank() }?.let { "Sync error: $it" } ?: "Could not refresh session"
+    Row(
+        modifier = modifier
+            .padding(top = topPadding, start = 14.dp, end = 14.dp)
+            .widthIn(max = 520.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.groupedCard)
+            .border(1.dp, colors.danger.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            Modifier
+                .size(7.dp)
+                .background(colors.danger, CircleShape),
+        )
+        Text(
+            text = message,
+            color = colors.secondaryText,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = "Reload",
+            color = colors.danger,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(colors.danger.copy(alpha = 0.14f))
+                .clickable { store.send(Action.ForceRefreshTapped) }
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+        )
+    }
 }

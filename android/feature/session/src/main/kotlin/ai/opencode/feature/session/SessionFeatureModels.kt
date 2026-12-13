@@ -404,6 +404,7 @@ private fun SessionFeature.familyPicked(id: String, state: State): Reduced<State
         historyGeneration = next.historyGeneration + 1,
         earlierHistoryGeneration = next.earlierHistoryGeneration + 1,
         refreshFailed = false,
+        refreshError = null,
         initialTranscriptIsFresh = false,
     )
     next = next.resetLiveProjection().copy(lastSentItemID = null)

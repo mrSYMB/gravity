@@ -1103,10 +1103,10 @@ function parsePairingInput(raw) {
   raw = (raw || "").trim();
   if (!raw) return null;
 
-  // Case 1: agy://pair?host=...&port=...&code=...
-  if (raw.startsWith("agy://pair")) {
+  // Case 1: gravity://pair?host=...&port=...&code=... (or legacy agy://pair)
+  if (raw.startsWith("gravity://pair") || raw.startsWith("agy://pair")) {
     try {
-      const url = new URL(raw.replace("agy://", "http://"));
+      const url = new URL(raw.replace(/^(gravity|agy):\/\//, "http://"));
       const code = url.searchParams.get("code");
       if (code) return code;
     } catch (_) {

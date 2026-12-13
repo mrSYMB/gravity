@@ -817,6 +817,35 @@ func (p *Proxy) HandleDesktopIndex(w http.ResponseWriter, r *http.Request) {
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#000000" />
+    <style id="gravity-oled-theme">
+      @media (prefers-color-scheme: dark) {
+        html:not(.light):not([data-theme="light"]),
+        html:not(.light):not([data-theme="light"]) body {
+          background-color: #000000 !important;
+          color: #EDEDED !important;
+        }
+        html:not(.light):not([data-theme="light"]) .bg-sidebar {
+          background-color: #050505 !important;
+          border-right: 1px solid #1F1F1F !important;
+        }
+        html:not(.light):not([data-theme="light"]) pre,
+        html:not(.light):not([data-theme="light"]) code {
+          background-color: #0C0C0C;
+        }
+      }
+      html.dark, html[data-theme="dark"], html.dark body, html[data-theme="dark"] body {
+        background-color: #000000 !important;
+        color: #EDEDED !important;
+      }
+      html.dark .bg-sidebar, html[data-theme="dark"] .bg-sidebar {
+        background-color: #050505 !important;
+        border-right: 1px solid #1F1F1F !important;
+      }
+      html.dark pre, html[data-theme="dark"] pre {
+        background-color: #0C0C0C;
+        border-color: #1F1F1F;
+      }
+    </style>
     <script>
       // Seamless iPadOS tablet detection: if masquerading as Mac desktop UA with touch points, redirect to PWA
       if (navigator.maxTouchPoints > 1 && !/Windows|Linux/.test(navigator.userAgent) && !location.search.includes("view=")) {

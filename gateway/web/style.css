@@ -1,51 +1,51 @@
 /* Antigravity Mobile Gateway - iOS Native Design System */
 
 :root {
-  /* Apple System Colors - Dark Mode (Default) */
+  /* Gravity Unified OLED Palette (from Android BrandPalette.kt) */
   --ios-bg: #000000;
-  --ios-secondary-bg: #1c1c1e;
-  --ios-tertiary-bg: #2c2c2e;
-  --ios-quaternary-bg: #3a3a3c;
-  --ios-fill: rgba(120, 120, 128, 0.2);
-  --ios-separator: rgba(84, 84, 88, 0.5);
-  --ios-separator-subtle: rgba(84, 84, 88, 0.28);
+  --ios-secondary-bg: #0C0C0C;
+  --ios-tertiary-bg: #161616;
+  --ios-quaternary-bg: #202020;
+  --ios-fill: rgba(255, 255, 255, 0.08);
+  --ios-separator: #1F1F1F;
+  --ios-separator-subtle: rgba(255, 255, 255, 0.08);
   
-  --ios-label: #ffffff;
-  --ios-secondary-label: #8e8e93;
-  --ios-tertiary-label: #636366;
-  --ios-quaternary-label: #48484a;
+  --ios-label: #EDEDED;
+  --ios-secondary-label: #9E9E9E;
+  --ios-tertiary-label: #787878;
+  --ios-quaternary-label: #4A4A4A;
 
-  --ios-blue: #0a84ff;
-  --ios-green: #30d158;
-  --ios-indigo: #5e5ce6;
-  --ios-indigo-active: #4745c4;
+  --ios-blue: #EDEDED;
+  --ios-green: #6BD586;
+  --ios-indigo: #161616;
+  --ios-indigo-active: #202020;
   --ios-orange: #ff9f0a;
-  --ios-red: #ff453a;
-  --ios-purple: #6366f1;
-  --ios-teal: #64d2ff;
+  --ios-red: #FD7F7B;
+  --ios-purple: #C4B5FD;
+  --ios-teal: #7DD3FC;
   --orchestrator-slate: #cbd5e1;
   --orchestrator-slate-rgb: 203, 213, 225;
 
   --code-fg: #e5c07b;
-  --code-bg: rgba(229, 192, 123, 0.12);
-  --code-border: rgba(229, 192, 123, 0.22);
+  --code-bg: rgba(255, 255, 255, 0.06);
+  --code-border: #1F1F1F;
 
-  /* Code Syntax Highlighting Palette - Dark (Xcode/OneDark inspired) */
-  --tok-kw: #ff7ab2;
-  --tok-str: #fc6a5d;
-  --tok-cmt: #7f8c98;
-  --tok-num: #d0bf69;
-  --tok-type: #6bdfff;
+  /* Code Syntax Highlighting Palette - Gravity OLED */
+  --tok-kw: #FF6B81;
+  --tok-str: #86EFAC;
+  --tok-cmt: #9E9E9E;
+  --tok-num: #7DD3FC;
+  --tok-type: #C4B5FD;
   --tok-fn: #67b7a4;
   --tok-attr: #a167e6;
   --tok-meta: #fd8f3f;
-  --tok-diff-add: #30d158;
-  --tok-diff-del: #ff453a;
+  --tok-diff-add: #6BD586;
+  --tok-diff-del: #FD7F7B;
 
-  --user-bubble-bg: var(--ios-indigo);
-  --user-bubble-text: #ffffff;
-  --agent-bubble-bg: var(--ios-secondary-bg);
-  --agent-bubble-text: #ffffff;
+  --user-bubble-bg: #161616;
+  --user-bubble-text: #EDEDED;
+  --agent-bubble-bg: transparent;
+  --agent-bubble-text: #D8D8D8;
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -12967,4 +12967,85 @@ dialog::backdrop {
 }
 .mgy-discovery-tip svg {
   flex-shrink: 0;
+}
+
+/* Gravity Unified OLED Theme (aligned with Android BrandPalette.kt) */
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) body,
+  html[data-theme="dark"] body {
+    background: #000000;
+    color: #EDEDED;
+  }
+  html:not([data-theme="light"]) .ios-navbar,
+  html[data-theme="dark"] .ios-navbar,
+  html:not([data-theme="light"]) .chat-input-bar,
+  html[data-theme="dark"] .chat-input-bar {
+    background: rgba(0, 0, 0, 0.92);
+    border-color: #1F1F1F;
+  }
+  html:not([data-theme="light"]) .ios-grouped-section,
+  html[data-theme="dark"] .ios-grouped-section {
+    background: #0C0C0C;
+    border: 1px solid #1F1F1F;
+  }
+  html:not([data-theme="light"]) .user-bubble,
+  html[data-theme="dark"] .user-bubble {
+    background: #161616;
+    border: 1px solid #1F1F1F;
+    color: #EDEDED;
+  }
+  html:not([data-theme="light"]) .ios-cell-button,
+  html[data-theme="dark"] .ios-cell-button {
+    color: #EDEDED;
+  }
+  html:not([data-theme="light"]) .ios-cell-button.destructive,
+  html[data-theme="dark"] .ios-cell-button.destructive {
+    color: #FD7F7B;
+  }
+  html:not([data-theme="light"]) .status-badge.connected,
+  html[data-theme="dark"] .status-badge.connected {
+    background: rgba(107, 213, 134, 0.14);
+    color: #6BD586;
+    border: 1px solid rgba(107, 213, 134, 0.25);
+  }
+  html:not([data-theme="light"]) .status-badge.disconnected,
+  html[data-theme="dark"] .status-badge.disconnected {
+    background: rgba(253, 127, 123, 0.14);
+    color: #FD7F7B;
+    border: 1px solid rgba(253, 127, 123, 0.25);
+  }
+  html:not([data-theme="light"]) #sheet-settings,
+  html[data-theme="dark"] #sheet-settings {
+    align-items: stretch;
+    padding: 0;
+    background: #000000;
+  }
+  html:not([data-theme="light"]) #sheet-settings .ios-sheet-card,
+  html[data-theme="dark"] #sheet-settings .ios-sheet-card {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    height: 100%;
+    max-height: 100%;
+    border-radius: 0;
+    background: #000000;
+    border: none;
+  }
+  html:not([data-theme="light"]) #sheet-settings .sheet-grabber,
+  html[data-theme="dark"] #sheet-settings .sheet-grabber {
+    display: none;
+  }
+  html:not([data-theme="light"]) #sheet-settings .sheet-header,
+  html[data-theme="dark"] #sheet-settings .sheet-header {
+    background: #000000;
+    border-bottom: 1px solid #1F1F1F;
+  }
+  html:not([data-theme="light"]) #sheet-settings .sheet-header-btn.primary,
+  html[data-theme="dark"] #sheet-settings .sheet-header-btn.primary {
+    color: #EDEDED;
+    background: #161616;
+    border: 1px solid #383838;
+    border-radius: 999px;
+    padding: 5px 12px;
+  }
 }

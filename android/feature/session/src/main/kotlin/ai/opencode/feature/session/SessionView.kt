@@ -1037,6 +1037,7 @@ private fun SessionSheets(store: StoreOf<State, Action>, listContext: SessionLis
                 onModelTapped = { store.send(Action.ModelButtonTapped) },
                 onMediaTapped = { store.send(Action.SessionMediaTapped) },
                 onDismissRequest = dismiss,
+                onReloadTapped = { store.send(Action.ForceRefreshTapped) },
                 providerIcon = { providerID, canonical, size -> ProviderIcon(providerID, Modifier.size(size), canonical) },
                 statusOrb = { status, size ->
                     val workingStyleId by remember { shared(SharedKeys.workingGlyphStyle).flow }.collectAsState()

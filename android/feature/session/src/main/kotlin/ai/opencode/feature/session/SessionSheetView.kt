@@ -258,6 +258,7 @@ fun SessionSheetView(
     onModelTapped: () -> Unit,
     onMediaTapped: () -> Unit,
     onDismissRequest: () -> Unit,
+    onReloadTapped: (() -> Unit)? = null,
     statusOrb: @Composable (status: SessionSheetStatus, size: Dp) -> Unit = { status, size -> DefaultStatusOrb(status, size) },
     providerIcon: (@Composable (providerID: String, canonicalProviderID: String?, size: Dp) -> Unit)? = null,
 ) {
@@ -267,8 +268,14 @@ fun SessionSheetView(
         onMediaTapped()
         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismissRequest() }
     }
+    val reloadSession: (() -> Unit)? = onReloadTapped?.let { callback ->
+        {
+            callback()
+            scope.launch { sheetState.hide() }.invokeOnCompletion { onDismissRequest() }
+        }
+    }
     OpenCodeBottomSheet(onDismissRequest = onDismissRequest, sheetState = sheetState) {
-        SessionSheetContent(sheet, context, details, onModelTapped, { openMedia() }, statusOrb, providerIcon)
+        SessionSheetContent(sheet, context, details, onModelTapped, { openMedia() }, reloadSession, statusOrb, providerIcon)
         SessionActionPresentations(sheet, title = details.session?.title)
     }
 }
@@ -280,6 +287,7 @@ private fun SessionSheetContent(
     details: SessionSheetDetails,
     onModelTapped: () -> Unit,
     onMediaTapped: () -> Unit,
+    onReloadTapped: (() -> Unit)?,
     statusOrb: @Composable (SessionSheetStatus, Dp) -> Unit,
     providerIcon: (@Composable (String, String?, Dp) -> Unit)?,
 ) {
@@ -304,6 +312,9 @@ private fun SessionSheetContent(
         Tiles(state, isListRow, context, details.session?.title, ledPalette, sheet::send)
         DetailsCard(details, onModelTapped, ledPalette, chipStyle, levelTint)
         MediaCard(onMediaTapped)
+        if (onReloadTapped != null) {
+            ReloadRow(onReloadTapped)
+        }
         if (isListRow) {
             DeleteRow(enabled = state.operation == null) { sheet.send(SessionSheetFeature.Action.DeleteTapped) }
         }
@@ -1137,6 +1148,21 @@ private fun MediaCard(onClick: () -> Unit) {
             Text(mediaValue, style = OpenCodeTextStyles.callout, color = OpenCodeTheme.colors.secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             OpenCodeIcon(SFSymbol.ChevronRight, contentDescription = null, size = 16.dp, tint = OpenCodeTheme.colors.tertiaryText)
         }
+    }
+}
+
+@Composable
+private fun ReloadRow(onClick: () -> Unit) {
+    DetailRow(
+        "Reload Transcript",
+        Modifier
+            .testTag("session-sheet-reload")
+            .background(cardFill(), cardShape)
+            .openCodeHairline(cardShape)
+            .clip(cardShape)
+            .clickable(role = Role.Button, onClick = onClick),
+    ) {
+        OpenCodeIcon(SFSymbol.ArrowClockwise, contentDescription = null, size = 16.dp, tint = OpenCodeTheme.colors.secondaryText)
     }
 }
 

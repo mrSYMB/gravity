@@ -176,7 +176,15 @@ internal object MgyOpenCodeClient {
             }
         },
         transcript = { server, sessionID, limit ->
-            MgyMapping.transcript(canonicalizePromotedIDs(api(server).messages(sessionID, limit, includeImages = true)))
+            val update = canonicalizePromotedIDs(api(server).messages(sessionID, limit, includeImages = true))
+            ai.opencode.server.live.TranscriptContextCapture.current.current()?.record(
+                value = MgyMapping.contextReading(update, null),
+                cursor = ai.opencode.server.live.CursorPayload(
+                    next = if (update.hasMore) update.nextOffset.toString() else null,
+                ),
+                messageCount = update.messages.size,
+            )
+            MgyMapping.transcript(update)
         },
         message = { server, sessionID, messageID ->
             val items = MgyMapping.transcript(canonicalizePromotedIDs(api(server).messages(sessionID, 80, includeImages = true)))

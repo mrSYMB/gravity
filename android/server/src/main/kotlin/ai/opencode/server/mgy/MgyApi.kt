@@ -71,6 +71,12 @@ internal class MgyApi(private val server: OpenCodeServer) {
     private val client = baseClient.newBuilder()
         .callTimeout(30, TimeUnit.SECONDS)
         .build()
+
+    /** Heavy sessions (large tool outputs / media) can take longer than 30s on the gateway. */
+    private val transcriptClient = baseClient.newBuilder()
+        .readTimeout(90, TimeUnit.SECONDS)
+        .callTimeout(95, TimeUnit.SECONDS)
+        .build()
     // `/gateway/` is wrapped in the gateway's GzipHandler. OkHttp advertises gzip, so the handler
     // compresses the WebSocket stream and its bytes are read as malformed control frames. Ask for
     // identity on WS requests; keep permessage-deflate off too, the frames are small JSON.
@@ -219,7 +225,7 @@ internal class MgyApi(private val server: OpenCodeServer) {
             append("&limit=").append(limit)
             if (offset != null) append("&offset=").append(offset)
         }
-        val update = get<MgyStreamUpdate>(query)
+        val update = get<MgyStreamUpdate>(query, transcriptClient)
         if (!includeImages) return update
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
         var previewBytes = 0
@@ -592,8 +598,8 @@ internal class MgyApi(private val server: OpenCodeServer) {
             ?: throw OpenCodeClientError("Gravity did not return the uploaded file path")
     }
 
-    private suspend inline fun <reified T> get(path: String): T {
-        val body = execute(request("GET", path))
+    private suspend inline fun <reified T> get(path: String, httpClient: OkHttpClient = client): T {
+        val body = execute(request("GET", path), httpClient)
         return withContext(Dispatchers.Default) { decode<T>(body) }
     }
 
@@ -636,7 +642,11 @@ internal class MgyApi(private val server: OpenCodeServer) {
             try {
                 val response = httpClient.newCall(request).awaitReply()
                 if (response.code !in 200 until 300) {
-                    throw OpenCodeClientError(message = "Gravity: HTTP ${response.code} on $endpoint", statusCode = response.code)
+                    val detail = runCatching {
+                        json.parseToJsonElement(response.body).jsonObject["error"]?.jsonPrimitive?.contentOrNull
+                    }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.take(160)
+                    val suffix = if (detail != null) " ($detail)" else ""
+                    throw OpenCodeClientError(message = "Gravity: HTTP ${response.code} on $endpoint$suffix", statusCode = response.code)
                 }
                 return response.body
             } catch (error: OpenCodeClientError) {

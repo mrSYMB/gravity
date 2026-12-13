@@ -515,7 +515,7 @@ var (
 	// trajFlightTimeout caps a shared singleflight upstream GetCascadeTrajectory fetch.
 	// Detached from short caller deadlines (e.g. 500ms list probes) and generous enough
 	// for 65-250 MiB / 4,000+ step trajectories on slower disks or CPUs.
-	trajFlightTimeout = 45 * time.Second
+	trajFlightTimeout = 90 * time.Second
 
 	// errUpstreamTrajectoryTooLarge signals that GetCascadeTrajectory exceeded maxUpstreamTrajectoryBytes.
 	errUpstreamTrajectoryTooLarge = errors.New("upstream trajectory response exceeds safety limit")

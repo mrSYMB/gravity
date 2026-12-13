@@ -10,11 +10,11 @@
     "steps": null,
     "allMessages": [
       {
-        "id": "tools-0",
+        "id": "tools-step-0",
         "type": "tools",
         "role": "tools",
-        "text": "已思考并执行 2 项操作",
-        "content": "已思考并执行 2 项操作",
+        "text": "Thought and ran 2 tools",
+        "content": "Thought and ran 2 tools",
         "toolCount": 2,
         "toolNames": [
           "run_command",

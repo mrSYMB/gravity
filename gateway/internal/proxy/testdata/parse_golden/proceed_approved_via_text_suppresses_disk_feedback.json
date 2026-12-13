@@ -19,11 +19,11 @@
         "stepIndex": 0
       },
       {
-        "id": "tools-1",
+        "id": "tools-step-2",
         "type": "tools",
         "role": "tools",
-        "text": "已思考并执行 1 项操作",
-        "content": "已思考并执行 1 项操作",
+        "text": "Thought and ran 1 tools",
+        "content": "Thought and ran 1 tools",
         "toolCount": 1,
         "toolNames": [
           "code_action"

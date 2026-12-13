@@ -131,7 +131,7 @@ func defaultFetchModelsDevJSON(ctx context.Context) ([]byte, error) {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "Multigravity-Gateway/pricing-sync")
+	req.Header.Set("User-Agent", "Gravity-Gateway/pricing-sync")
 	client := &http.Client{Timeout: dynamicPricingHTTPTimeout}
 	resp, err := client.Do(req)
 	if err != nil {

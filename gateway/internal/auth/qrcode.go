@@ -178,11 +178,11 @@ func GenerateMultiHostPairingURI(p MultiHostPairingParams) string {
 		pairs = append(pairs, fmt.Sprintf("%s=%s", url.QueryEscape(it.key), url.QueryEscape(it.value)))
 	}
 
-	return fmt.Sprintf("agy://pair?%s", strings.Join(pairs, "&"))
+	return fmt.Sprintf("gravity://pair?%s", strings.Join(pairs, "&"))
 }
 
-// GeneratePairingURI formats the pairing URI according to the agy:// schema specification.
-// Format: agy://pair?code=<PAIRING_CODE>&host=<HOST>&port=<PORT>&ssl=1&platform=<PLATFORM>
+// GeneratePairingURI formats the pairing URI according to the gravity:// schema specification.
+// Format: gravity://pair?code=<PAIRING_CODE>&host=<HOST>&port=<PORT>&ssl=1&platform=<PLATFORM>
 func GeneratePairingURI(host string, port int, code string, ssl bool) string {
 	return GenerateMultiHostPairingURI(MultiHostPairingParams{
 		PrimaryHost: host,
@@ -419,10 +419,10 @@ func FormatPairingQRCode(primaryHost string, port int, code string, ssl bool, ex
 	}
 
 	b.WriteString(i18n.T4(
-		"\n  📱 Multigravity 客户端扫码一键配对 (5分钟内有效)\n",
-		"\n  📱 Multigravity 用戶端掃碼一鍵配對 (5 分鐘內有效)\n",
-		"\n  📱 Multigravity Mobile One-Tap Pairing (Valid for 5 mins)\n",
-		"\n  📱 Multigravity モバイルワンタップペアリング (5分間有効)\n",
+		"\n  📱 Gravity Mobile One-Tap Pairing (Valid for 5 mins)\n",
+		"\n  📱 Gravity Mobile One-Tap Pairing (Valid for 5 mins)\n",
+		"\n  📱 Gravity Mobile One-Tap Pairing (Valid for 5 mins)\n",
+		"\n  📱 Gravity Mobile One-Tap Pairing (Valid for 5 mins)\n",
 	))
 	qrStr := renderTerminalQRCode(qr)
 	b.WriteString(qrStr)
@@ -430,17 +430,17 @@ func FormatPairingQRCode(primaryHost string, port int, code string, ssl bool, ex
 		b.WriteString("\n")
 	}
 	b.WriteString(i18n.T4(
-		"  请使用 Multigravity 手机客户端扫描上方二维码\n",
-		"  請使用 Multigravity 手機用戶端掃描上方 QR Code\n",
-		"  Scan the QR code above using Multigravity mobile app\n",
-		"  Multigravity モバイルアプリで上の QR コードをスキャンしてください\n",
+		"  Scan the QR code above using Gravity mobile app\n",
+		"  Scan the QR code above using Gravity mobile app\n",
+		"  Scan the QR code above using Gravity mobile app\n",
+		"  Scan the QR code above using Gravity mobile app\n",
 	))
 	if consoleHasLegacyCJKFont() {
 		b.WriteString(i18n.T4(
-			"  💡 若旧版控制台扫码困难，可执行 `mgy pair -c` 复制链接到手机，或改用 Windows Terminal\n",
-			"  💡 若舊版主控台掃碼困難，可執行 `mgy pair -c` 複製連結至手機，或改用 Windows Terminal\n",
-			"  💡 Tip: if scanning fails in legacy console, run `mgy pair -c` to copy the link or use Windows Terminal\n",
-			"  💡 ヒント: 従来のコンソールで読み取りにくい場合は `mgy pair -c` でリンクをコピーするか Windows Terminal をご利用ください\n",
+			"  💡 Tip: if scanning fails in legacy console, run `gravity pair -c` to copy the link or use Windows Terminal\n",
+			"  💡 Tip: if scanning fails in legacy console, run `gravity pair -c` to copy the link or use Windows Terminal\n",
+			"  💡 Tip: if scanning fails in legacy console, run `gravity pair -c` to copy the link or use Windows Terminal\n",
+			"  💡 Tip: if scanning fails in legacy console, run `gravity pair -c` to copy the link or use Windows Terminal\n",
 		))
 	}
 
@@ -526,13 +526,13 @@ func formatRawPairingQRCode(code string, uri string) string {
 		), err, uri)
 	} else {
 		b.WriteString(i18n.T4(
-			"\n  📱 Multigravity 客户端扫码一键配对 (5分钟内有效)\n",
-			"\n  📱 Multigravity 用戶端掃碼一鍵配對 (5 分鐘內有效)\n",
-			"\n  📱 Multigravity Mobile One-Tap Pairing (Valid for 5 mins)\n",
-			"\n  📱 Multigravity モバイルワンタップペアリング (5分間有効)\n",
+			"\n  📱 Gravity Mobile One-Tap Pairing (Valid for 5 mins)\n",
+			"\n  📱 Gravity Mobile One-Tap Pairing (Valid for 5 mins)\n",
+			"\n  📱 Gravity Mobile One-Tap Pairing (Valid for 5 mins)\n",
+			"\n  📱 Gravity Mobile One-Tap Pairing (Valid for 5 mins)\n",
 		))
 		if code != "" {
-			fmt.Fprintf(&b, i18n.T4("  🔑 配对码: %s\n", "  🔑 配對碼: %s\n", "  🔑 Pairing Code: %s\n", "  🔑 ペアリングコード: %s\n"), code)
+			fmt.Fprintf(&b, i18n.T4("  🔑 Pairing Code: %s\n", "  🔑 Pairing Code: %s\n", "  🔑 Pairing Code: %s\n", "  🔑 Pairing Code: %s\n"), code)
 		}
 		qrStr := renderTerminalQRCode(qr)
 		b.WriteString(qrStr)
@@ -540,17 +540,17 @@ func formatRawPairingQRCode(code string, uri string) string {
 			b.WriteString("\n")
 		}
 		b.WriteString(i18n.T4(
-			"  请使用 Multigravity 手机客户端扫描上方二维码\n",
-			"  請使用 Multigravity 手機用戶端掃描上方 QR Code\n",
-			"  Scan the QR code above using Multigravity mobile app\n",
-			"  Multigravity モバイルアプリで上の QR コードをスキャンしてください\n",
+			"  Scan the QR code above using Gravity mobile app\n",
+			"  Scan the QR code above using Gravity mobile app\n",
+			"  Scan the QR code above using Gravity mobile app\n",
+			"  Scan the QR code above using Gravity mobile app\n",
 		))
 		if consoleHasLegacyCJKFont() {
 			b.WriteString(i18n.T4(
-				"  💡 若旧版控制台扫码困难，可执行 `mgy pair -c` 复制链接到手机，或改用 Windows Terminal\n",
-				"  💡 若舊版主控台掃碼困難，可執行 `mgy pair -c` 複製連結至手機，或改用 Windows Terminal\n",
-				"  💡 Tip: if scanning fails in legacy console, run `mgy pair -c` to copy the link or use Windows Terminal\n",
-				"  💡 ヒント: 従来のコンソールで読み取りにくい場合は `mgy pair -c` でリンクをコピーするか Windows Terminal をご利用ください\n",
+				"  💡 Tip: if scanning fails in legacy console, run `gravity pair -c` to copy the link or use Windows Terminal\n",
+				"  💡 Tip: if scanning fails in legacy console, run `gravity pair -c` to copy the link or use Windows Terminal\n",
+				"  💡 Tip: if scanning fails in legacy console, run `gravity pair -c` to copy the link or use Windows Terminal\n",
+				"  💡 Tip: if scanning fails in legacy console, run `gravity pair -c` to copy the link or use Windows Terminal\n",
 			))
 		}
 

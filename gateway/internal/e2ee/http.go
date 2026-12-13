@@ -262,7 +262,7 @@ func RelayGuardMiddlewareWithOptions(next http.Handler, opts RelayGuardOptions) 
 			w.WriteHeader(http.StatusForbidden)
 			_ = json.NewEncoder(w).Encode(map[string]string{
 				"error":   "web_disabled_on_relay",
-				"message": "Web UI static assets are disabled on relay transport (MGY_RELAY_DISABLE_WEB=1); use native Multigravity app.",
+				"message": "Web UI static assets are disabled on relay transport (MGY_RELAY_DISABLE_WEB=1); use native Gravity app.",
 			})
 			return
 		}

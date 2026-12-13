@@ -54,7 +54,7 @@ func (b *linuxBackend) Acquire() error {
 	cmd := exec.Command(
 		b.binPath,
 		"--what=idle",
-		"--who=Multigravity",
+		"--who=Gravity",
 		"--why=Antigravity agent running",
 		"--mode=block",
 		"cat",

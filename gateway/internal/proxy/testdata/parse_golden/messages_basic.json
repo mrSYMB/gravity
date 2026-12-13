@@ -19,11 +19,11 @@
         "stepIndex": 0
       },
       {
-        "id": "tools-1",
+        "id": "tools-step-1",
         "type": "tools",
         "role": "tools",
-        "text": "已思考并执行 3 项操作",
-        "content": "已思考并执行 3 项操作",
+        "text": "Thought and ran 3 tools",
+        "content": "Thought and ran 3 tools",
         "toolCount": 3,
         "toolNames": [
           "view_file",
@@ -67,11 +67,11 @@
         ]
       },
       {
-        "id": "tools-3",
+        "id": "tools-step-7",
         "type": "tools",
         "role": "tools",
-        "text": "已思考并执行 1 项操作",
-        "content": "已思考并执行 1 项操作",
+        "text": "Thought and ran 1 tools",
+        "content": "Thought and ran 1 tools",
         "toolCount": 1,
         "toolNames": [
           "list_dir"
@@ -95,11 +95,11 @@
         "stepIndex": 8
       },
       {
-        "id": "tools-5",
+        "id": "tools-step-9",
         "type": "tools",
         "role": "tools",
-        "text": "已思考并执行 1 项操作",
-        "content": "已思考并执行 1 项操作",
+        "text": "Thought and ran 1 tools",
+        "content": "Thought and ran 1 tools",
         "toolCount": 1,
         "toolNames": [
           "find"

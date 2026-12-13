@@ -106,7 +106,7 @@ func NewHub(opts Options) (*Hub, error) {
 	}
 	hubName := strings.TrimSpace(opts.HubName)
 	if hubName == "" {
-		hubName = "Multigravity Hub"
+		hubName = "Gravity Hub"
 	}
 
 	tr := newNodeTransport()

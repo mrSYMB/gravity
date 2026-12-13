@@ -76,8 +76,8 @@ func TestGenerateDeviceCredentials(t *testing.T) {
 
 func TestGeneratePairingURI(t *testing.T) {
 	uri := GeneratePairingURI("mac.example.com", 58900, "abc123code", true)
-	if !strings.HasPrefix(uri, "agy://pair?") {
-		t.Errorf("expected agy://pair? prefix, got %s", uri)
+	if !strings.HasPrefix(uri, "gravity://pair?") {
+		t.Errorf("expected gravity://pair? prefix, got %s", uri)
 	}
 	if !strings.Contains(uri, "host=mac.example.com") {
 		t.Errorf("expected host in uri, got %s", uri)
@@ -98,7 +98,7 @@ func TestGeneratePairingURI(t *testing.T) {
 		t.Errorf("expected platform=%s in uri, got %s", runtime.GOOS, uri)
 	}
 
-	expected := fmt.Sprintf("agy://pair?code=abc123code&host=mac.example.com&port=58900&ssl=1&platform=%s", runtime.GOOS)
+	expected := fmt.Sprintf("gravity://pair?code=abc123code&host=mac.example.com&port=58900&ssl=1&platform=%s", runtime.GOOS)
 	if uri != expected {
 		t.Errorf("expected ordered URI %s, got %s", expected, uri)
 	}
@@ -137,7 +137,7 @@ func TestGenerateMultiHostPairingURI_Ordering(t *testing.T) {
 		SSL:         true,
 		LANHost:     "192.168.50.9",
 	})
-	expected := fmt.Sprintf("agy://pair?code=testcode123&host=825a5a50&lan=192.168.50.9&platform=%s", runtime.GOOS)
+	expected := fmt.Sprintf("gravity://pair?code=testcode123&host=825a5a50&lan=192.168.50.9&platform=%s", runtime.GOOS)
 	if uri != expected {
 		t.Errorf("expected %s, got %s", expected, uri)
 	}
@@ -188,7 +188,7 @@ func TestFormatPairingQRCode(t *testing.T) {
 	// Default English output
 	i18n.SetLang(i18n.LangEn)
 	enOut := FormatPairingQRCode("825a5a50.jiuge.space", 443, "abc123code", true, "192.168.50.9")
-	if !strings.Contains(enOut, "Multigravity Mobile One-Tap Pairing") {
+	if !strings.Contains(enOut, "Gravity Mobile One-Tap Pairing") {
 		t.Errorf("expected English header banner in output, got: %s", enOut)
 	}
 	if !strings.Contains(enOut, "Cloudflare") || !strings.Contains(enOut, "🔗 Pairing URI:") {
@@ -198,26 +198,9 @@ func TestFormatPairingQRCode(t *testing.T) {
 		t.Errorf("domain should be hidden from output")
 	}
 
-	// Explicit Chinese output
-	i18n.SetLang(i18n.LangZh)
-	out := FormatPairingQRCode("825a5a50.jiuge.space", 443, "abc123code", true, "192.168.50.9")
-	if !strings.Contains(out, "Multigravity 客户端扫码一键配对") && !strings.Contains(out, "Antigravity Mobile 客户端扫码一键配对") {
-		t.Errorf("expected header banner in output")
-	}
-	if !strings.Contains(out, "Cloudflare 专属域名已就绪") {
-		t.Errorf("expected Cloudflare prompt in output")
-	}
-	if strings.Contains(out, "jiuge.space") {
-		t.Errorf("domain should be hidden from output")
-	}
-	if !strings.Contains(out, "🔗 配对 URI:") {
-		t.Errorf("expected unified pairing URI in output")
-	}
-	if strings.Contains(out, "局域网 Wi-Fi 直连 URI:") {
-		t.Errorf("separate LAN URI should no longer be printed")
-	}
-	if !strings.Contains(out, "请使用 Multigravity 手机客户端扫描上方二维码") && !strings.Contains(out, "请使用 Antigravity 手机客户端扫描上方二维码") {
-		t.Errorf("expected footer instructions in output")
+	// Footer instructions
+	if !strings.Contains(enOut, "Scan the QR code above using Gravity mobile app") {
+		t.Errorf("expected footer instructions in output, got: %s", enOut)
 	}
 }
 
@@ -284,8 +267,8 @@ func TestGenerateMultiHostPairingURI(t *testing.T) {
 		DDNSHost:    "mac.example.com",
 	})
 
-	if !strings.HasPrefix(uri, "agy://pair?") {
-		t.Fatalf("expected agy://pair scheme, got %s", uri)
+	if !strings.HasPrefix(uri, "gravity://pair?") {
+		t.Fatalf("expected gravity://pair scheme, got %s", uri)
 	}
 	if !strings.Contains(uri, "host=192.168.1.100") {
 		t.Errorf("missing primary host in %s", uri)

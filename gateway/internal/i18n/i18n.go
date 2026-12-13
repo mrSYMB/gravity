@@ -12,6 +12,7 @@ const (
 	LangZhHant = "zh-Hant"
 	LangEn     = "en"
 	LangJa     = "ja"
+	LangRu     = "ru"
 )
 
 var (
@@ -45,7 +46,7 @@ func Init(override string) {
 		return
 	}
 
-	for _, envKey := range []string{"MGY_LANG", "MULTIGRAVITY_LANG"} {
+	for _, envKey := range []string{"GRAVITY_LANG", "MGY_LANG", "MULTIGRAVITY_LANG"} {
 		if raw := strings.TrimSpace(os.Getenv(envKey)); raw != "" && !strings.EqualFold(raw, "auto") && !strings.EqualFold(raw, "system") {
 			if native := cleanNativeLocaleTag(raw); native != "" {
 				activeNativeLocale = native
@@ -307,6 +308,8 @@ func normalizeLang(s string) string {
 	switch {
 	case norm == "ja" || strings.HasPrefix(norm, "ja-"):
 		return LangJa
+	case norm == "ru" || strings.HasPrefix(norm, "ru-") || norm == "russian":
+		return LangRu
 	case norm == "en" || strings.HasPrefix(norm, "en-"):
 		return LangEn
 	default:
@@ -333,6 +336,8 @@ func windowsLangIDToLang(langID uint16) string {
 		}
 	case 0x11:
 		return LangJa
+	case 0x19:
+		return LangRu
 	default:
 		return LangEn
 	}

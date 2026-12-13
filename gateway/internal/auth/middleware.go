@@ -259,7 +259,7 @@ func AuthMiddlewareWithPolicy(store *AuthStore, next http.Handler, policy AuthPo
 				if hubID, valid := policy.HubTokenValidator(hubTok); valid {
 					device = &PairedDevice{
 						DeviceID:   hubID,
-						DeviceName: "Multigravity Hub",
+						DeviceName: "Gravity Hub",
 						Platform:   "hub",
 						CreatedAt:  time.Now(),
 						LastSeenAt: time.Now(),

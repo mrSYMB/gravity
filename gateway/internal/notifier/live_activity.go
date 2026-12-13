@@ -309,7 +309,7 @@ func BuildContentStateForLang(details *proxy.TrajectoryDetails, now time.Time, l
 	resolvedLang := i18n.ResolveLang(lang)
 	title := strings.TrimSpace(SanitizePushText(details.Title))
 	if isLiveActivityUntitledTitle(title) {
-		title = "Multigravity Agent"
+		title = "Gravity Agent"
 	}
 	title = truncateString(title, 40)
 
@@ -891,7 +891,7 @@ func (d *LiveActivityDispatcher) sendEndWithDismissDelay(ctx context.Context, ca
 
 	title = SanitizePushText(title)
 	if isLiveActivityUntitledTitle(title) {
-		title = "Multigravity Agent"
+		title = "Gravity Agent"
 	}
 	if stepCount < 1 {
 		stepCount = 1

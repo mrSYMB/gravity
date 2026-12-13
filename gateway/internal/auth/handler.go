@@ -1071,7 +1071,7 @@ func (h *AuthHandler) HandleNewPairingSession(w http.ResponseWriter, r *http.Req
 		auditWarn("AUTH_FAILURE", "action", "create_pairing_session", "ip", CleanIP(r.RemoteAddr))
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
-		msg := "unauthorized: administrator token required (see ~/.multigravity/admin_token)"
+		msg := "unauthorized: administrator token required (see ~/.gravity/admin_token)"
 		json.NewEncoder(w).Encode(map[string]string{"error": msg})
 		return
 	}

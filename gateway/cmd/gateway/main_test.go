@@ -758,34 +758,29 @@ func TestResolveCustomRelayResult(t *testing.T) {
 	}
 }
 
-func TestRenderDesktopPairingHTML_FourLanguages(t *testing.T) {
-	zhHantHTML := renderDesktopPairingHTML("zh-TW")
+func TestRenderDesktopPairingHTML_EnAndRu(t *testing.T) {
+	ruHTML := renderDesktopPairingHTML("ru")
 	for _, want := range []string{
-		`<html lang="zh-Hant">`,
-		`data-lang="zh-Hant">繁體中文</button>`,
-		`需要配對此裝置`,
-		`區域網路`,
-		`電腦終端機`,
-		`var curLang = "zh-Hant";`,
+		`<html lang="ru">`,
+		`data-lang="ru">Русский</button>`,
+		`Привязка устройства`,
+		`gravity://pair`,
+		`var curLang = "ru";`,
 	} {
-		if !strings.Contains(zhHantHTML, want) {
-			t.Errorf("zh-TW pairing HTML missing %q", want)
-		}
-	}
-	for _, forbidden := range []string{"局域网", "终端查看", "配对链接"} {
-		if strings.Contains(zhHantHTML, forbidden) {
-			t.Errorf("zh-TW pairing HTML leaked Simplified Chinese %q", forbidden)
+		if !strings.Contains(ruHTML, want) {
+			t.Errorf("ru pairing HTML missing %q", want)
 		}
 	}
 
-	for lang, wantHTML := range map[string]string{
-		i18n.LangZh: `<html lang="zh-CN">`,
-		i18n.LangEn: `<html lang="en">`,
-		i18n.LangJa: `<html lang="ja">`,
+	enHTML := renderDesktopPairingHTML(i18n.LangEn)
+	for _, want := range []string{
+		`<html lang="en">`,
+		`data-lang="en">English</button>`,
+		`Pair This Device`,
+		`gravity://pair`,
 	} {
-		got := renderDesktopPairingHTML(lang)
-		if !strings.Contains(got, wantHTML) {
-			t.Errorf("pairing HTML for %q missing %q", lang, wantHTML)
+		if !strings.Contains(enHTML, want) {
+			t.Errorf("en pairing HTML missing %q", want)
 		}
 	}
 }

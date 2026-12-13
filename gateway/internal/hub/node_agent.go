@@ -347,7 +347,7 @@ func (a *NodeAgent) RegisterWithHub(ctx context.Context, hubURL string) error {
 	a.mu.Unlock()
 
 	_ = SaveNodeCredentials(a.opts.DataDir, credsCopy)
-	slog.Info("[HubNode] Connected to Multigravity Hub", "hub", hubURL, "hub_name", parsed.HubName, "node_id", credsCopy.NodeID)
+	slog.Info("[HubNode] Connected to Gravity Hub", "hub", hubURL, "hub_name", parsed.HubName, "node_id", credsCopy.NodeID)
 	return nil
 }
 

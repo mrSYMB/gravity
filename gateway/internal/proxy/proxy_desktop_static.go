@@ -415,25 +415,14 @@ func (p *Proxy) HandleDesktopStatic(w http.ResponseWriter, r *http.Request) {
 
 func desktopConnectingSplashHTML(lang string) []byte {
 	htmlLang := "en"
-	title := "Starting Multigravity..."
-	heading := "Connecting to Multigravity Agent Service..."
+	title := "Starting Gravity..."
+	heading := "Connecting to Gravity Agent Service..."
 	sub := "The workbench will load automatically once language_server starts"
-	switch i18n.NormalizeLang(lang) {
-	case i18n.LangZh:
-		htmlLang = "zh-CN"
-		title = "Multigravity 启动中..."
-		heading = "正在连接 Multigravity 智能体服务..."
-		sub = "language_server 启动后将自动载入工作台"
-	case i18n.LangZhHant:
-		htmlLang = "zh-Hant"
-		title = "Multigravity 啟動中..."
-		heading = "正在連線至 Multigravity 智能體服務..."
-		sub = "language_server 啟動後將自動載入工作台"
-	case i18n.LangJa:
-		htmlLang = "ja"
-		title = "Multigravity を起動中..."
-		heading = "Multigravity エージェントサービスに接続中..."
-		sub = "language_server の起動後にワークベンチを自動で読み込みます"
+	if i18n.NormalizeLang(lang) == i18n.LangRu {
+		htmlLang = "ru"
+		title = "Запуск Gravity..."
+		heading = "Подключение к сервису Gravity..."
+		sub = "Интерфейс откроется автоматически после запуска language_server"
 	}
 	return []byte(fmt.Sprintf(`<!DOCTYPE html>
 <html lang="%s">
@@ -445,7 +434,7 @@ func desktopConnectingSplashHTML(lang string) []byte {
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=4" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=4" />
   <style>
-    body { background: #131313; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+    body { background: #000000; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
     .spinner { width: 36px; height: 36px; border: 3px solid rgba(255,255,255,0.1); border-top-color: #38bdf8; border-radius: 50%%; animation: spin 0.8s linear infinite; margin-bottom: 16px; }
     @keyframes spin { to { transform: rotate(360deg); } }
   </style>
@@ -601,23 +590,16 @@ func desktopTextInterceptorJS(lang string) string {
 func desktopLangSwitcherJS(lang, pref string) string {
 	autoLabel := "Auto"
 	ariaLabel := "Language"
-	switch i18n.NormalizeLang(lang) {
-	case i18n.LangZh:
-		autoLabel = "自动"
-		ariaLabel = "界面语言"
-	case i18n.LangZhHant:
-		autoLabel = "自動"
-		ariaLabel = "介面語言"
-	case i18n.LangJa:
-		autoLabel = "自動"
-		ariaLabel = "表示言語"
+	if i18n.NormalizeLang(lang) == i18n.LangRu {
+		autoLabel = "Авто"
+		ariaLabel = "Язык"
 	}
 	return fmt.Sprintf(`      // Subtle native-matching Desktop Workbench language selector (sidebar footer next to Settings)
       (() => {
         const currentPref = %q;
         const autoLabel = %q;
         const ariaLabel = %q;
-        const settingsRe = /^(Settings|系统设置|系統設定|設定)$/;
+        const settingsRe = /^(Settings|Настройки)$/;
         function mountLangControl() {
           if (document.getElementById("mgy-desktop-lang-select")) return true;
           const btns = document.querySelectorAll(".bg-sidebar button");
@@ -648,9 +630,7 @@ func desktopLangSwitcherJS(lang, pref string) string {
           const opts = [
             ["auto", autoLabel],
             ["en", "English"],
-            ["ja", "日本語"],
-            ["zh", "简体中文"],
-            ["zh-Hant", "繁體中文"]
+            ["ru", "Русский"]
           ];
           opts.forEach(([v, l]) => {
             const o = document.createElement("option");
@@ -803,25 +783,17 @@ func (p *Proxy) HandleDesktopIndex(w http.ResponseWriter, r *http.Request) {
 		Secure:   r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https"),
 	})
 
-	// 2. Align productName to Multigravity in window.__APP_CONFIG__
-	htmlStr = reDesktopProduct.ReplaceAllString(htmlStr, `"productName":"multigravity"`)
+	// 2. Align productName to Gravity in window.__APP_CONFIG__
+	htmlStr = reDesktopProduct.ReplaceAllString(htmlStr, `"productName":"gravity"`)
 
 	// 3. Align page title
-	htmlStr = reDesktopTitle.ReplaceAllString(htmlStr, "<title>Multigravity</title>")
+	htmlStr = reDesktopTitle.ReplaceAllString(htmlStr, "<title>Gravity</title>")
 
 	// 4. Set <html lang="..."> matching resolved Desktop Web Console language
 	htmlLang := "en"
 	manifestHref := "/manifest-en.json"
-	switch lang {
-	case i18n.LangZh:
-		htmlLang = "zh-CN"
-		manifestHref = "/manifest.json"
-	case i18n.LangZhHant:
-		htmlLang = "zh-Hant"
-		manifestHref = "/manifest-zh-hant.json"
-	case i18n.LangJa:
-		htmlLang = "ja"
-		manifestHref = "/manifest-ja.json"
+	if lang == i18n.LangRu {
+		htmlLang = "ru"
 	}
 	htmlStr = strings.Replace(htmlStr, `<html lang="en">`, fmt.Sprintf(`<html lang="%s">`, htmlLang), 1)
 
@@ -841,10 +813,10 @@ func (p *Proxy) HandleDesktopIndex(w http.ResponseWriter, r *http.Request) {
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=4" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=4" />
     <link rel="manifest" href="` + manifestHref + `" />
-    <meta name="apple-mobile-web-app-title" content="Multigravity" />
+    <meta name="apple-mobile-web-app-title" content="Gravity" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#000000" />
     <script>
       // Seamless iPadOS tablet detection: if masquerading as Mac desktop UA with touch points, redirect to PWA
       if (navigator.maxTouchPoints > 1 && !/Windows|Linux/.test(navigator.userAgent) && !location.search.includes("view=")) {

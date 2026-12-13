@@ -148,7 +148,7 @@ func TestParseTrajectoryDetails_ThinkingOnlyNoToolsCapsule(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := (&Proxy{}).ParseTrajectoryDetails(&raw)
-	if len(d.AllMessages) != 2 || d.AllMessages[1].Type != "tools" || !strings.Contains(d.AllMessages[1].Text, "已深度思考") {
+	if len(d.AllMessages) != 2 || d.AllMessages[1].Type != "tools" || !strings.Contains(d.AllMessages[1].Text, "Thought") {
 		t.Fatalf("expected thinking-only capsule, got %#v", d.AllMessages)
 	}
 	if d.AllMessages[1].Thinking != "Thinking deeply..." {

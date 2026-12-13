@@ -23,59 +23,31 @@ type desktopPairingCopy struct {
 }
 
 func desktopPairingCopyFor(lang string) desktopPairingCopy {
-	switch i18n.NormalizeLang(lang) {
-	case i18n.LangZh:
+	if i18n.NormalizeLang(lang) == i18n.LangRu {
 		return desktopPairingCopy{
-			htmlLang:      "zh-CN",
-			pageTitle:     "Gravity - 设备配对",
-			heading:       "需要配对此设备",
-			desc:          `网关已开启局域网 / 公网访问验证。请输入配对码或配对链接（<code>agy://pair?...&amp;code=...</code>）后继续使用桌面工作台。`,
-			placeholder:   "配对码 / 配对链接",
-			submit:        "配对并进入",
-			hint:          "配对码可在运行网关的电脑终端查看（二维码下方），或在已配对的手机客户端中生成。",
-			errEmpty:      "请输入有效的配对码或配对链接",
-			errHttpPrefix: "配对失败 (HTTP ",
-			errExpired:    "配对失败，请检查配对码是否过期",
+			htmlLang:      "ru",
+			pageTitle:     "Gravity — Подключение устройства",
+			heading:       "Привязка устройства",
+			desc:          `Для удалённого доступа включена авторизация шлюза. Введите код или ссылку (<code>gravity://pair?...&amp;code=...</code>), чтобы продолжить.`,
+			placeholder:   "Код или ссылка привязки",
+			submit:        "Подключить",
+			hint:          "Код можно найти в терминале шлюза (под QR-кодом) или создать с уже подключённого телефона.",
+			errEmpty:      "Введите корректный код или ссылку привязки",
+			errHttpPrefix: "Ошибка привязки (HTTP ",
+			errExpired:    "Не удалось привязать устройство. Проверьте, не истёк ли код.",
 		}
-	case i18n.LangZhHant:
-		return desktopPairingCopy{
-			htmlLang:      "zh-Hant",
-			pageTitle:     "Gravity - 裝置配對",
-			heading:       "需要配對此裝置",
-			desc:          `閘道已開啟區域網路 / 公網存取驗證。請輸入配對碼或配對連結（<code>agy://pair?...&amp;code=...</code>）後繼續使用桌面工作台。`,
-			placeholder:   "配對碼 / 配對連結",
-			submit:        "配對並進入",
-			hint:          "配對碼可在執行閘道的電腦終端機檢視（QR Code 下方），或在已配對的手機用戶端中產生。",
-			errEmpty:      "請輸入有效的配對碼或配對連結",
-			errHttpPrefix: "配對失敗 (HTTP ",
-			errExpired:    "配對失敗，請檢查配對碼是否過期",
-		}
-	case i18n.LangJa:
-		return desktopPairingCopy{
-			htmlLang:      "ja",
-			pageTitle:     "Gravity - デバイスのペアリング",
-			heading:       "このデバイスをペアリング",
-			desc:          `ゲートウェイで LAN / リモート認証が有効です。ペアリングコードまたはリンク（<code>agy://pair?...&amp;code=...</code>）を入力して続行してください。`,
-			placeholder:   "ペアリングコード / リンク",
-			submit:        "ペアリングして開始",
-			hint:          "ペアリングコードはゲートウェイを起動した PC のターミナル（QR コード下）、またはペアリング済みスマホアプリから確認できます。",
-			errEmpty:      "有効なペアリングコードまたはリンクを入力してください",
-			errHttpPrefix: "ペアリングに失敗しました (HTTP ",
-			errExpired:    "ペアリングに失敗しました。コードの有効期限を確認してください。",
-		}
-	default:
-		return desktopPairingCopy{
-			htmlLang:      "en",
-			pageTitle:     "Gravity - Device Pairing",
-			heading:       "Pair This Device",
-			desc:          `Gateway LAN / remote authentication is enabled. Enter a pairing code or link (<code>agy://pair?...&amp;code=...</code>) to continue to the desktop workbench.`,
-			placeholder:   "Pairing code / link",
-			submit:        "Pair & Continue",
-			hint:          "Find the pairing code in the terminal running gravity (below the QR code) or generate one from a paired mobile app.",
-			errEmpty:      "Please enter a valid pairing code or link",
-			errHttpPrefix: "Pairing failed (HTTP ",
-			errExpired:    "Pairing failed. Check whether the code has expired.",
-		}
+	}
+	return desktopPairingCopy{
+		htmlLang:      "en",
+		pageTitle:     "Gravity - Device Pairing",
+		heading:       "Pair This Device",
+		desc:          `Gateway LAN / remote authentication is enabled. Enter a pairing code or link (<code>gravity://pair?...&amp;code=...</code>) to continue to the desktop workbench.`,
+		placeholder:   "Pairing code / link",
+		submit:        "Pair & Continue",
+		hint:          "Find the pairing code in the terminal running gravity (below the QR code) or generate one from a paired mobile app.",
+		errEmpty:      "Please enter a valid pairing code or link",
+		errHttpPrefix: "Pairing failed (HTTP ",
+		errExpired:    "Pairing failed. Check whether the code has expired.",
 	}
 }
 
@@ -94,7 +66,7 @@ func renderDesktopPairingHTML(lang string) string {
 <link rel="icon" type="image/x-icon" href="/favicon.ico?v=4" />
 <style>
   :root { color-scheme: light dark; --bg:#f5f5f7; --card:#fff; --fg:#1d1d1f; --sub:#6e6e73; --line:#d2d2d7; --accent:#0a84ff; --err:#d70015; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#131313; --card:#1e1e20; --fg:#f5f5f7; --sub:#98989f; --line:#38383a; --err:#ff6961; } }
+  @media (prefers-color-scheme: dark) { :root { --bg:#000000; --card:#0d0d0f; --fg:#f5f5f7; --sub:#98989f; --line:#242428; --err:#ff6961; } }
   * { box-sizing: border-box; }
   body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:var(--bg); color:var(--fg);
          font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","PingFang SC","Hiragino Sans","Microsoft JhengHei","Microsoft YaHei",sans-serif; }
@@ -117,9 +89,7 @@ func renderDesktopPairingHTML(lang string) string {
 <form class="card" id="f" autocomplete="off">
   <div class="lang-bar" aria-label="Language">
     <button type="button" data-lang="en">English</button>
-    <button type="button" data-lang="ja">日本語</button>
-    <button type="button" data-lang="zh">简体中文</button>
-    <button type="button" data-lang="zh-Hant">繁體中文</button>
+    <button type="button" data-lang="ru">Русский</button>
   </div>
   <h1>%s</h1>
   <p>%s</p>
@@ -157,7 +127,7 @@ func renderDesktopPairingHTML(lang string) string {
   }
   function parse(raw) {
     raw = (raw || "").trim();
-    if (raw.indexOf("agy://") === 0) {
+    if (raw.indexOf("gravity://") === 0 || raw.indexOf("agy://") === 0) {
       var m = raw.match(/[?&]code=([A-Za-z0-9_-]+)/);
       if (m) return m[1];
     }

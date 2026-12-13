@@ -363,6 +363,7 @@ func buildTrajectoryMessages(steps []TrajectoryStep) ([]CascadeMessageItem, int)
 	var pendingThinkingBlocks []ThinkingBlockItem
 	var pendingFocus string
 	var pendingToolsStartedAt string
+	pendingToolsFirstStepIdx := -1
 	preventToolMerge := false
 	totalToolsCount := 0
 
@@ -420,9 +421,9 @@ func buildTrajectoryMessages(steps []TrajectoryStep) ([]CascadeMessageItem, int)
 				prev.StartedAt = pendingToolsStartedAt
 			}
 			if prev.ToolCount > 0 {
-				prev.Text = fmt.Sprintf("已思考并执行 %d 项操作", prev.ToolCount)
+				prev.Text = fmt.Sprintf("Thought and ran %d tools", prev.ToolCount)
 			} else {
-				prev.Text = "💭 已深度思考"
+				prev.Text = "Thought"
 			}
 			prev.Content = prev.Text
 			pendingTools = 0
@@ -432,15 +433,20 @@ func buildTrajectoryMessages(steps []TrajectoryStep) ([]CascadeMessageItem, int)
 			pendingThinkingDuration = ""
 			pendingThinkingBlocks = nil
 			pendingToolsStartedAt = ""
+			pendingToolsFirstStepIdx = -1
 			return
 		}
-		text := "💭 已深度思考"
+		text := "Thought"
 		if pendingTools > 0 {
-			text = fmt.Sprintf("已思考并执行 %d 项操作", pendingTools)
+			text = fmt.Sprintf("Thought and ran %d tools", pendingTools)
 		}
 		toolsStartedAt := pendingToolsStartedAt
+		capsuleID := fmt.Sprintf("tools-%d", len(allMessages))
+		if pendingToolsFirstStepIdx >= 0 {
+			capsuleID = fmt.Sprintf("tools-step-%d", pendingToolsFirstStepIdx)
+		}
 		item := CascadeMessageItem{
-			ID:               fmt.Sprintf("tools-%d", len(allMessages)),
+			ID:               capsuleID,
 			Type:             "tools",
 			Role:             "tools",
 			Text:             text,
@@ -463,6 +469,7 @@ func buildTrajectoryMessages(steps []TrajectoryStep) ([]CascadeMessageItem, int)
 		pendingThinkingDuration = ""
 		pendingThinkingBlocks = nil
 		pendingToolsStartedAt = ""
+		pendingToolsFirstStepIdx = -1
 	}
 
 	// insertTurnPlan inserts the turn's latest StepPlanItem at the desktop-aligned slot:
@@ -579,7 +586,7 @@ func buildTrajectoryMessages(steps []TrajectoryStep) ([]CascadeMessageItem, int)
 					filePath := strings.TrimPrefix(rawURI, "file://")
 					base := filepath.Base(filePath)
 					ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(base)), ".")
-					sizeStr := "已上传"
+					sizeStr := "uploaded"
 					if st, err := os.Stat(filePath); err == nil && st.Size() > 0 {
 						sizeStr = humanSize(st.Size())
 					}
@@ -648,6 +655,9 @@ func buildTrajectoryMessages(steps []TrajectoryStep) ([]CascadeMessageItem, int)
 					})
 					if pendingToolsStartedAt == "" {
 						pendingToolsStartedAt = stepStartTimestamp(s)
+					}
+					if pendingToolsFirstStepIdx < 0 {
+						pendingToolsFirstStepIdx = idx
 					}
 				}
 			}
@@ -809,6 +819,9 @@ func buildTrajectoryMessages(steps []TrajectoryStep) ([]CascadeMessageItem, int)
 			}
 			if pendingToolsStartedAt == "" {
 				pendingToolsStartedAt = stepStartTimestamp(s)
+			}
+			if pendingToolsFirstStepIdx < 0 {
+				pendingToolsFirstStepIdx = idx
 			}
 			pendingTools++
 			totalToolsCount++
@@ -1738,7 +1751,7 @@ func buildPendingInteraction(rawResp *upstreamTrajectoryResp, steps []Trajectory
 				applyDenyWriteIn(pi)
 			} else if req.ApprovalInteraction != nil {
 				pi.Type = "approval"
-				pi.Title = "操作审批确认"
+				pi.Title = "Approval required"
 				if req.ApprovalInteraction.Title != "" {
 					pi.Title = req.ApprovalInteraction.Title
 				}
@@ -1748,18 +1761,18 @@ func buildPendingInteraction(rawResp *upstreamTrajectoryResp, steps []Trajectory
 				descLower := strings.ToLower(pi.Description + " " + pi.Title)
 				if strings.Contains(descLower, "download") || strings.Contains(descLower, "下载") {
 					pi.Type = "browser_download"
-					if pi.Title == "操作审批确认" {
-						pi.Title = "浏览器文件下载审批"
+					if pi.Title == "Approval required" {
+						pi.Title = "Confirm browser download"
 					}
 				}
 				pi.Options = []InteractionOption{
-					{ID: "1", Text: "允许 (Allow)", Scope: 1},
-					{ID: "2", Text: "拒绝 (Deny)", IsDeny: true},
+					{ID: "1", Text: "Allow", Scope: 1},
+					{ID: "2", Text: "Deny", IsDeny: true},
 				}
 				applyDenyWriteIn(pi)
 			} else if req.Mcp != nil {
 				pi.Type = "mcp"
-				pi.Title = "MCP 工具调用确认"
+				pi.Title = "Confirm MCP tool call"
 				mcpLabel := ""
 				if s.McpTool != nil && s.McpTool.ToolName != "" {
 					if s.McpTool.ServerName != "" {
@@ -1774,7 +1787,7 @@ func buildPendingInteraction(rawResp *upstreamTrajectoryResp, steps []Trajectory
 					mcpLabel = tn
 				}
 				if mcpLabel != "" {
-					pi.Title = "MCP 工具调用确认：" + mcpLabel
+					pi.Title = "Confirm MCP tool: " + mcpLabel
 				}
 				if pi.Target == "" {
 					if args := extractStepToolArgsJSON(s); args != "" {
@@ -1782,13 +1795,13 @@ func buildPendingInteraction(rawResp *upstreamTrajectoryResp, steps []Trajectory
 					}
 				}
 				pi.Options = []InteractionOption{
-					{ID: "1", Text: "允许执行", Scope: 1},
-					{ID: "2", Text: "拒绝", IsDeny: true},
+					{ID: "1", Text: "Allow", Scope: 1},
+					{ID: "2", Text: "Deny", IsDeny: true},
 				}
 				applyDenyWriteIn(pi)
 			} else if req.Elicitation != nil {
 				pi.Type = "elicitation"
-				pi.Title = "MCP 补充信息输入"
+				pi.Title = "MCP input required"
 				if req.Elicitation.ServerName != "" {
 					pi.Title = fmt.Sprintf("MCP 补充信息 (%s)", req.Elicitation.ServerName)
 				}
@@ -2118,15 +2131,15 @@ func applyElicitationSchema(pi *PendingInteraction, schemaJSON string, fallbackM
 				iq.DefaultOptionID = iq.Options[0].ID
 			} else if strings.EqualFold(prop.Type, "boolean") {
 				iq.Options = []InteractionOption{
-					{ID: "true", Text: "是 (True)"},
-					{ID: "false", Text: "否 (False)"},
+					{ID: "true", Text: "Yes"},
+					{ID: "false", Text: "No"},
 				}
 				iq.DefaultOptionID = "true"
 			} else {
 				iq.Options = []InteractionOption{}
 				iq.HasWriteIn = true
-				iq.WriteInLabel = "填写 " + k
-				iq.WriteInPlaceholder = "输入 " + qLabel + "..."
+				iq.WriteInLabel = "Enter " + k
+				iq.WriteInPlaceholder = "Enter " + qLabel + "..."
 				iq.DefaultOptionID = "__write_in__"
 			}
 			questions = append(questions, iq)
@@ -2150,8 +2163,8 @@ func applyElicitationSchema(pi *PendingInteraction, schemaJSON string, fallbackM
 
 	// URL-mode or schema-less confirmation elicitation
 	pi.Options = []InteractionOption{
-		{ID: "1", Text: "确认继续", Scope: 1},
-		{ID: "2", Text: "取消", IsDeny: true},
+		{ID: "1", Text: "Continue", Scope: 1},
+		{ID: "2", Text: "Cancel", IsDeny: true},
 	}
 	pi.DefaultOptionID = "1"
 }

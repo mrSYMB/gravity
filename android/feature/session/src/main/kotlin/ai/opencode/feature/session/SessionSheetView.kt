@@ -22,12 +22,14 @@ import ai.opencode.core.ui.ComposerLevelTint
 import ai.opencode.core.ui.GravityLedPalette
 import ai.opencode.core.ui.GravityLevelWordText
 import ai.opencode.core.ui.GravityMicroDotText
+import ai.opencode.core.ui.GravityWorkingGlyphVisual
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.RollingNumber
 import ai.opencode.core.ui.RollingNumberAlignment
 import ai.opencode.core.ui.SFSymbol
+import ai.opencode.core.ui.WorkingGlyphStyle
 import ai.opencode.core.ui.appFormattingLocale
 import ai.opencode.core.ui.effortStatusDotColor
 import ai.opencode.feature.composer.OpenCodeBottomSheet
@@ -378,7 +380,11 @@ fun SessionSheetPrewarm(
         Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             when (section) {
                 1 -> Hero(warm.state, warm.details, warm.context, statusOrb = { _, size ->
-                    AgentActivityGlyph(AgentActivitySource.Subagent(SubagentActivity(sessionID = null, phase = SubagentActivity.Phase.idle)), size = size)
+                    GravityWorkingGlyphVisual(
+                        style = WorkingGlyphStyle.FeatheredWave,
+                        animate = false,
+                        modifier = Modifier.size(width = size * (32f / 22f), height = size),
+                    )
                 }, onRename = { })
                 2 -> Tiles(warm.state, isListRow = true, warm.context, title = null, ledPalette = GravityLedPalette.Gravity, send = { })
                 3 -> DetailsCard(warm.details, onModelTapped = { }, ledPalette = GravityLedPalette.Gravity, chipStyle = ComposerChipStyle.CleanAccent, levelTint = ComposerLevelTint.Bright)

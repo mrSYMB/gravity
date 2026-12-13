@@ -15,15 +15,18 @@ import ai.opencode.core.haptics.HapticEffect
 import ai.opencode.core.motion.Motion
 import ai.opencode.core.motion.MotionPhase
 import ai.opencode.core.motion.rememberReduceMotion
+import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.store.PresentationAction
 import ai.opencode.core.store.Store
 import ai.opencode.core.store.StoreOf
 import ai.opencode.core.store.observe
 import ai.opencode.core.store.scope
+import ai.opencode.core.ui.GravityWorkingGlyphVisual
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.ProviderIcon
 import ai.opencode.core.ui.SFSymbol
+import ai.opencode.core.ui.WorkingGlyphStyle
 import ai.opencode.feature.composer.AttachmentMenuDismissArea
 import ai.opencode.feature.composer.ComposerDismissTarget
 import ai.opencode.feature.composer.AttachmentMenuItem
@@ -107,6 +110,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -1014,23 +1018,25 @@ private fun SessionSheets(store: StoreOf<State, Action>, listContext: SessionLis
                 onDismissRequest = dismiss,
                 providerIcon = { providerID, canonical, size -> ProviderIcon(providerID, Modifier.size(size), canonical) },
                 statusOrb = { status, size ->
-                    // iOS: the session's own activity, drawn like a subagent's elsewhere.
-                    val activity = SubagentActivity(
-                        sessionID = details.session?.id,
-                        phase = if (status == SessionSheetStatus.Idle) SubagentActivity.Phase.idle else SubagentActivity.Phase.running,
-                        needsInput = status == SessionSheetStatus.Waiting,
-                    )
+                    val workingStyleId by remember { shared(SharedKeys.workingGlyphStyle).flow }.collectAsState()
+                    val workingSpeed by remember { shared(SharedKeys.workingWaveSpeed).flow }.collectAsState()
+                    val workingStyle = remember(workingStyleId) { WorkingGlyphStyle.fromId(workingStyleId) }
+                    val reduceMotion = rememberReduceMotion()
+                    val isActive = status != SessionSheetStatus.Idle
                     val statusDescription = stringResource(R.string.session_sheet_status_description)
                     val statusText = stringResource(status.textRes)
-                    CompositionLocalProvider(
-                        LocalAgentActivityScope provides "${sheet.state.server.persistenceID}|${details.session?.id ?: "draft"}|sheet",
-                    ) {
-                        AgentActivityGlyph(
-                            AgentActivitySource.Subagent(activity),
-                            Modifier.clearAndSetSemantics { contentDescription = statusDescription; stateDescription = statusText },
-                            size = size,
-                        )
-                    }
+                    GravityWorkingGlyphVisual(
+                        style = workingStyle,
+                        speed = workingSpeed,
+                        animate = isActive && !reduceMotion,
+                        modifier = Modifier
+                            .size(width = size * (32f / 22f), height = size)
+                            .alpha(if (isActive) 1f else 0.72f)
+                            .clearAndSetSemantics {
+                                contentDescription = statusDescription
+                                stateDescription = statusText
+                            },
+                    )
                 },
             )
         }

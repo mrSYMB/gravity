@@ -975,6 +975,7 @@ type upstreamTrajectoryResp struct {
 		} `json:"executorMetadatas"`
 	} `json:"trajectory"`
 	Status               string                        `json:"status"`
+	NumTotalSteps        int                           `json:"numTotalSteps,omitempty"`
 	PendingAgentMessages []upstreamPendingAgentMessage `json:"pendingAgentMessages"`
 }
 

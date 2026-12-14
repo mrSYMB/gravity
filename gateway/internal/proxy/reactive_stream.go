@@ -32,6 +32,7 @@ type agentStateStreamSlot struct {
 	cancel      context.CancelFunc
 	lingerTimer *time.Timer
 	usage       *liveContextUsageSnapshot
+	totalSteps  int
 	port        int
 }
 
@@ -225,6 +226,29 @@ func (h *reactiveAgentStateHub) setSlotUsage(slot *agentStateStreamSlot, used, m
 	h.mu.Unlock()
 }
 
+func (h *reactiveAgentStateHub) setSlotTotalSteps(slot *agentStateStreamSlot, total int) {
+	if total <= 0 {
+		return
+	}
+	h.mu.Lock()
+	if cur, ok := h.slots[slot.cascadeID]; ok && cur == slot {
+		slot.totalSteps = total
+	}
+	h.mu.Unlock()
+}
+
+func (h *reactiveAgentStateHub) knownTotalSteps(cascadeID string) int {
+	if cascadeID == "" {
+		return 0
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if slot, ok := h.slots[cascadeID]; ok && slot != nil {
+		return slot.totalSteps
+	}
+	return 0
+}
+
 func (h *reactiveAgentStateHub) runSlot(ctx context.Context, p *Proxy, slot *agentStateStreamSlot, cascadeID string) {
 	defer h.setSlotLive(slot, false)
 
@@ -350,6 +374,9 @@ func (h *reactiveAgentStateHub) streamOnce(
 		// 2. Capture live contextWindowUsage tokens if pushed by Antigravity 2.32+.
 		if cwu := state.Update.ContextWindowUsage; cwu != nil {
 			h.setSlotUsage(slot, int64(cwu.EstimatedTokensUsed), int64(cwu.MaxContextTokens))
+		}
+		if mtu := state.Update.MainTrajectoryUpdate; mtu != nil && mtu.StepsUpdate != nil && mtu.StepsUpdate.TotalLength > 0 {
+			h.setSlotTotalSteps(slot, int(mtu.StepsUpdate.TotalLength))
 		}
 
 		// 3. On live delta frames (frames > 1), expire trajectory cache freshness and wake all WS stream listeners immediately.

@@ -58,8 +58,9 @@ type upstreamAgentStateUpdate struct {
 		PendingAgentMessages []upstreamAgentMessage `json:"pendingAgentMessages"`
 		MainTrajectoryUpdate *struct {
 			StepsUpdate *struct {
-				Indices     []uint32 `json:"indices"`
-				TotalLength uint32   `json:"totalLength"`
+				Indices     []uint32         `json:"indices"`
+				Steps       []TrajectoryStep `json:"steps"`
+				TotalLength uint32           `json:"totalLength"`
 			} `json:"stepsUpdate"`
 		} `json:"mainTrajectoryUpdate"`
 		ContextWindowUsage *struct {

@@ -60,10 +60,15 @@ data class SystemQuickAction(
         serverKey?.let { intent.putExtra("server", it) }
         sessionID?.let { intent.putExtra("session", it) }
         val label = title.ifEmpty { context.getString(R.string.system_quick_action_session_fallback) }
+        val shortcutIcon = when (kind) {
+            Kind.NewSession -> R.drawable.ic_shortcut_new_session
+            Kind.StartCall -> R.drawable.ic_shortcut_call
+            Kind.OpenSession -> R.drawable.ic_shortcut_session
+        }
         return ShortcutInfoCompat.Builder(context, shortcutID)
             .setShortLabel(label)
             .setLongLabel(subtitle?.takeIf { it.isNotEmpty() }?.let { context.getString(R.string.system_quick_action_long_label, label, it) } ?: label)
-            .setIcon(IconCompat.createWithResource(context, symbol.drawable))
+            .setIcon(IconCompat.createWithResource(context, shortcutIcon))
             .setIntent(intent)
             .setRank(rank)
             .apply {

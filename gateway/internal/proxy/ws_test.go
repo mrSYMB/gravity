@@ -284,4 +284,27 @@ func TestVoiceUpgraderSubprotocolAndBinaryFrames(t *testing.T) {
 	}
 }
 
+func TestIsAllowedOrigin_Tailscale(t *testing.T) {
+	cases := []struct {
+		name   string
+		origin string
+		host   string
+		want   bool
+	}{
+		{"same-origin Tailscale CGNAT", "http://100.123.223.105:58900", "100.123.223.105:58900", true},
+		{"same-origin Tailscale MagicDNS", "https://msi.tail1234.ts.net", "msi.tail1234.ts.net", true},
+		{"cross-origin to Tailscale host", "http://evil.example", "100.123.223.105:58900", false},
+		{"cross-port on Tailscale host", "http://100.123.223.105:9999", "100.123.223.105:58900", false},
+		{"non-Tailscale public IP", "http://8.8.8.8:58900", "8.8.8.8:58900", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := IsAllowedOrigin(tc.origin, tc.host); got != tc.want {
+				t.Errorf("IsAllowedOrigin(%q, %q) = %v, want %v", tc.origin, tc.host, got, tc.want)
+			}
+		})
+	}
+}
+
+
 

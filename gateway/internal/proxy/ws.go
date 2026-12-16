@@ -41,6 +41,11 @@ func init() {
 	}
 }
 
+func isTailscaleCGNATIP(ip net.IP) bool {
+	ip4 := ip.To4()
+	return ip4 != nil && ip4[0] == 100 && ip4[1] >= 64 && ip4[1] <= 127
+}
+
 func isLoopbackHostname(h string) bool {
 	if strings.EqualFold(h, "localhost") || h == "127.0.0.1" || h == "::1" {
 		return true
@@ -139,7 +144,9 @@ func IsAllowedOrigin(origin string, requestHost string) bool {
 		isSafeReqHost := false
 		if reqHostname == "localhost" || reqHostname == "127.0.0.1" || reqHostname == "::1" {
 			isSafeReqHost = true
-		} else if ip := net.ParseIP(reqHostname); ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast()) {
+		} else if ip := net.ParseIP(reqHostname); ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || isTailscaleCGNATIP(ip)) {
+			isSafeReqHost = true
+		} else if strings.HasSuffix(strings.ToLower(reqHostname), ".ts.net") {
 			isSafeReqHost = true
 		} else {
 			for _, th := range trustedHosts {

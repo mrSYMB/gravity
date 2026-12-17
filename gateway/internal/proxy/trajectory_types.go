@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 )
 
@@ -137,10 +138,11 @@ type QueuedMessageItem struct {
 	// ClientMessageID is the X-Client-Message-Id the sender used, recovered from the message's tags.
 	// Empty for messages not sent through the gateway. Lets clients match their own optimistic item
 	// to the server id exactly instead of comparing text.
-	ClientMessageID string   `json:"clientMessageId,omitempty"`
-	CreatedAt       string   `json:"createdAt,omitempty"`
-	Media           []string `json:"media,omitempty"`     // Base64 thumbnails or image data
-	ImageURLs       []string `json:"imageUrls,omitempty"` // Image URLs
+	ClientMessageID string          `json:"clientMessageId,omitempty"`
+	CreatedAt       string          `json:"createdAt,omitempty"`
+	Media           []string        `json:"media,omitempty"`     // Base64 thumbnails or image data
+	ImageURLs       []string        `json:"imageUrls,omitempty"` // Image URLs
+	Quotes          []UserQuoteItem `json:"quotes,omitempty"`
 }
 
 // RunningTaskItem represents an asynchronous background task currently running in Antigravity.
@@ -591,6 +593,49 @@ func (ui *TrajectoryUserInput) ExtractQuotes() []UserQuoteItem {
 		}
 	}
 	return quotes
+}
+
+var inlineQuoteBlockRe = regexp.MustCompile(`(?m)^\[Quote\]\r?\n((?:>[^\r\n]*(?:\r?\n|$))+)\[/Quote\](?:(\r?\n\r?\n)|(\r?\n))?`)
+
+// extractInlineQuoteBlocks extracts `[Quote]\n> ...\n[/Quote]` blocks emitted when quotes
+// are sent via queued/steering delivery (where Antigravity strips native textBlock items)
+// and replaces each block with `@[Quote]` (preserving blank-line separator) so downstream
+// interleaving parsers handle them identically to native quote items.
+func extractInlineQuoteBlocks(raw string) ([]UserQuoteItem, string) {
+	if !strings.Contains(raw, "[Quote]") {
+		return nil, raw
+	}
+	locs := inlineQuoteBlockRe.FindAllStringSubmatchIndex(raw, -1)
+	if len(locs) == 0 {
+		return nil, raw
+	}
+	quotes := make([]UserQuoteItem, 0, len(locs))
+	var sb strings.Builder
+	sb.Grow(len(raw))
+	cursor := 0
+	for _, loc := range locs {
+		sb.WriteString(raw[cursor:loc[0]])
+		body := strings.ReplaceAll(raw[loc[2]:loc[3]], "\r\n", "\n")
+		body = strings.TrimRight(body, "\n")
+		lines := strings.Split(body, "\n")
+		for i, line := range lines {
+			if strings.HasPrefix(line, "> ") {
+				lines[i] = line[2:]
+			} else if strings.HasPrefix(line, ">") {
+				lines[i] = line[1:]
+			}
+		}
+		extracted := strings.TrimSpace(strings.Join(lines, "\n"))
+		quotes = append(quotes, UserQuoteItem{Text: extracted})
+		if loc[4] >= 0 && loc[5] > loc[4] {
+			sb.WriteString("@[Quote]\n\n")
+		} else {
+			sb.WriteString("@[Quote]")
+		}
+		cursor = loc[1]
+	}
+	sb.WriteString(raw[cursor:])
+	return quotes, sb.String()
 }
 
 type TrajectoryCommandOutput struct {

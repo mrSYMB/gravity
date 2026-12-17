@@ -405,6 +405,10 @@ func extractQueuedMessageText(pam upstreamAgentMessage) string {
 						Name string `json:"name"`
 					} `json:"info"`
 				} `json:"slashCommand"`
+				TextBlock *struct {
+					Content string `json:"content"`
+					Label   string `json:"label"`
+				} `json:"textBlock"`
 			} `json:"item"`
 		}
 		var combined struct {
@@ -437,6 +441,10 @@ func extractQueuedMessageText(pam upstreamAgentMessage) string {
 							b.WriteString(name)
 							continue
 						}
+					}
+					if it.Item != nil && it.Item.TextBlock != nil && it.Item.TextBlock.Label == "Quote" {
+						b.WriteString("@[Quote]")
+						continue
 					}
 					if it.Text != "" {
 						b.WriteString(it.Text)
@@ -761,6 +769,60 @@ func findMediaInGenericMap(m map[string]interface{}, mediaList *[]string, imageU
 	}
 }
 
+// extractQueuedMessageQuotes extracts native textBlock Quote items from an upstreamAgentMessage's JSON payload.
+func extractQueuedMessageQuotes(pam upstreamAgentMessage) []UserQuoteItem {
+	rawCandidates := make([]json.RawMessage, 0, 2)
+	if pam.Payload != nil && (pam.Payload.Case == "stepPayload" || pam.Payload.Case == "userInput") && len(pam.Payload.Value) > 0 {
+		rawCandidates = append(rawCandidates, pam.Payload.Value)
+	}
+	if len(pam.StepPayload) > 0 {
+		rawCandidates = append(rawCandidates, pam.StepPayload)
+	}
+	type quoteInputItem struct {
+		Item *struct {
+			TextBlock *struct {
+				Content string `json:"content"`
+				Label   string `json:"label"`
+			} `json:"textBlock"`
+		} `json:"item"`
+	}
+	var quotes []UserQuoteItem
+	for _, raw := range rawCandidates {
+		trimmed := bytes.TrimSpace(raw)
+		if len(trimmed) == 0 || trimmed[0] == '"' {
+			continue
+		}
+		var combined struct {
+			Step struct {
+				Value struct {
+					Items []quoteInputItem `json:"items"`
+				} `json:"value"`
+			} `json:"step"`
+			UserInput struct {
+				Items []quoteInputItem `json:"items"`
+			} `json:"userInput"`
+			Items []quoteInputItem `json:"items"`
+		}
+		if err := json.Unmarshal(raw, &combined); err != nil {
+			continue
+		}
+		for _, list := range [][]quoteInputItem{combined.Step.Value.Items, combined.UserInput.Items, combined.Items} {
+			for _, it := range list {
+				if it.Item == nil || it.Item.TextBlock == nil || it.Item.TextBlock.Label != "Quote" {
+					continue
+				}
+				if text := strings.TrimSpace(it.Item.TextBlock.Content); text != "" {
+					quotes = append(quotes, UserQuoteItem{Text: text})
+				}
+			}
+		}
+		if len(quotes) > 0 {
+			return quotes
+		}
+	}
+	return nil
+}
+
 // parseAgentStateQueuedMessages parses QueuedMessageItem list from upstreamAgentStateUpdate.
 func parseAgentStateQueuedMessages(state *upstreamAgentStateUpdate) []QueuedMessageItem {
 	if state == nil {
@@ -783,8 +845,15 @@ func parseAgentStateQueuedMessages(state *upstreamAgentStateUpdate) []QueuedMess
 			continue
 		}
 		text := extractQueuedMessageText(pam)
+		quotes := extractQueuedMessageQuotes(pam)
+		if len(quotes) == 0 {
+			if inlineQuotes, normalized := extractInlineQuoteBlocks(text); len(inlineQuotes) > 0 {
+				quotes = inlineQuotes
+				text = normalized
+			}
+		}
 		media, imageUrls := extractQueuedMessageMedia(pam)
-		if (text == "" && len(media) == 0 && len(imageUrls) == 0) || isInternalAgentMessage(false, "", nil, text) {
+		if (text == "" && len(quotes) == 0 && len(media) == 0 && len(imageUrls) == 0) || isInternalAgentMessage(false, "", nil, text) {
 			continue
 		}
 		createdAt := parseAgentMessageTimestamp(pam.Timestamp)
@@ -793,8 +862,9 @@ func parseAgentStateQueuedMessages(state *upstreamAgentStateUpdate) []QueuedMess
 			Text:            text,
 			ClientMessageID: extractQueuedClientMessageID(pam),
 			CreatedAt:       createdAt,
-			Media:     media,
-			ImageURLs: imageUrls,
+			Media:           media,
+			ImageURLs:       imageUrls,
+			Quotes:          quotes,
 		})
 	}
 	return items

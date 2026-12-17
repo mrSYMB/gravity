@@ -406,8 +406,19 @@ private fun SessionFeature.pendingInputsResponse(sessionID: String, fetched: Lis
     for (input in inputs) byID[input.id] = input
     val previousIDs = next.queuedInputs.map { it.id }.toSet()
     val retainedIDs = pendingLocal.map { it.id }.toSet()
-    var queued = next.queuedInputs.mapNotNull { byID[it.id] ?: if (it.id in retainedIDs) it else null } +
-        inputs.filter { it.id !in previousIDs }
+    var queued = next.queuedInputs.mapNotNull { local ->
+        val server = byID[local.id]
+        when {
+            server == null -> if (local.id in retainedIDs) local else null
+            server.quotes.isEmpty() && local.quotes.isNotEmpty() -> server.copy(
+                text = local.text,
+                quotes = local.quotes,
+                files = server.files.ifEmpty { local.files },
+                inlineFiles = server.inlineFiles.ifEmpty { local.inlineFiles },
+            )
+            else -> server
+        }
+    } + inputs.filter { it.id !in previousIDs }
     // A delivery changed here holds until the server lists it.
     var overrides = next.deliveryOverrides
     for ((id, delivery) in next.deliveryOverrides) {

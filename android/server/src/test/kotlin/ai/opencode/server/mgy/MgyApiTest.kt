@@ -1116,4 +1116,64 @@ class MgyApiTest {
         }
     }
 
+    @Test
+    fun sendsQuotesAsInlineBlocksWhenDeliveryStrategyPresent() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"status":"ok"}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(url = gateway.url("/").toString(), username = "mgy", password = "token")
+            MgyApi(server).sendMessage(
+                cascadeId = "cascade-1",
+                text = "Да",
+                deliveryStrategy = 1,
+                quotes = listOf(
+                    OpenCodeQuote(text = "Line 1\nLine 2", comment = "Comment 1"),
+                    OpenCodeQuote(text = "Quoted 2", comment = null),
+                ),
+            )
+            val body = gateway.takeRequest().body.readUtf8()
+            assertTrue(body, !body.contains(""""textBlock""""))
+            assertTrue(body, body.contains("""[Quote]\n> Line 1\n> Line 2\n[/Quote]\nComment 1\n\n"""))
+            assertTrue(body, body.contains("""[Quote]\n> Quoted 2\n[/Quote]\n\n"""))
+        } finally {
+            gateway.shutdown()
+        }
+    }
+
+    @Test
+    fun transcriptAndPendingInputRoundTripInlineQuoteBlocks() {
+        val update = MgyStreamUpdate(
+            messages = listOf(
+                MgyMessage(
+                    id = "step-1",
+                    type = "user",
+                    quotes = emptyList(),
+                    text = "[Quote]\n> Line 1\n> Line 2\n[/Quote]\nComment 1\n\n[Quote]\n> Quoted 2\n[/Quote]\n\n[Brick 1]\nMy brick\n\nДа",
+                ),
+            ),
+        )
+        val items = MgyMapping.transcript(update)
+        val userText = items.single() as ai.opencode.server.model.OpenCodeTranscriptItem.UserText
+        assertEquals(2, userText.quotes.size)
+        assertEquals("Line 1\nLine 2", userText.quotes[0].text)
+        assertEquals("Comment 1", userText.quotes[0].comment)
+        assertEquals("Quoted 2", userText.quotes[1].text)
+        assertEquals(null, userText.quotes[1].comment)
+        assertEquals("[Brick 1]\nMy brick\n\nДа", userText.text)
+
+        val pending = MgyMapping.pendingInput(
+            MgyQueuedMessage(
+                id = "q-1",
+                clientMessageId = "msg-1",
+                text = "[Quote]\n> Alpha\n[/Quote]\nComment A\n\nTrailing",
+            ),
+        )
+        assertEquals("msg-1", pending.id)
+        assertEquals(1, pending.quotes.size)
+        assertEquals("Alpha", pending.quotes.single().text)
+        assertEquals("Comment A", pending.quotes.single().comment)
+        assertEquals("Trailing", pending.text)
+    }
+
 }

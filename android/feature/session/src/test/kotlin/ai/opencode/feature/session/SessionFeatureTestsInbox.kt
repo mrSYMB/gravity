@@ -216,6 +216,19 @@ class SessionFeatureTestsInbox {
         assertTrue(store.state.pendingNoticeIDs.isEmpty())
     }
 
+    @Test fun pendingInputsResponsePreservesLocalQuotesWhenServerOmitsThem() = sessionTest { h ->
+        val quote = ai.opencode.server.model.OpenCodeQuote(text = "Quoted text", comment = "My comment")
+        val local = OpenCodePendingInput(
+            id = "msg_steer_q",
+            text = "Main",
+            delivery = OpenCodeDelivery.Steer,
+            quotes = listOf(quote),
+        )
+        val store = h.noticeStore(emptyList()) { it.copy(queuedInputs = listOf(local)) }
+        inbox(store, listOf(OpenCodePendingInput(id = "msg_steer_q", text = "Main", delivery = OpenCodeDelivery.Queue)))
+        assertEquals(listOf(quote), store.state.queuedInputs.single().quotes)
+    }
+
     /**
      * The next step can stream over SSE before REST has the delivered
      * notice. The notice stays above the new reply through a page captured

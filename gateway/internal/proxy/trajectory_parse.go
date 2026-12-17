@@ -608,6 +608,13 @@ func buildTrajectoryMessages(steps []TrajectoryStep) ([]CascadeMessageItem, int)
 			isSystemApproval := strings.HasPrefix(trimmed, "Comments on artifact URI:") || strings.Contains(trimmed, "The user has approved this document")
 
 			if (trimmed != "" && !isSystemApproval) || len(mediaList) > 0 || len(userImageURLs) > 0 || len(nonImageMediaFiles) > 0 {
+				quotes := s.UserInput.ExtractQuotes()
+				if len(quotes) == 0 {
+					if inlineQuotes, normalized := extractInlineQuoteBlocks(text); len(inlineQuotes) > 0 {
+						quotes = inlineQuotes
+						text = normalized
+					}
+				}
 				stepIdx := idx
 				allMessages = append(allMessages, CascadeMessageItem{
 					ID:              fmt.Sprintf("step-%d", idx),
@@ -619,7 +626,7 @@ func buildTrajectoryMessages(steps []TrajectoryStep) ([]CascadeMessageItem, int)
 					Media:           mediaList,
 					ImageURLs:       userImageURLs,
 					SlashCommands:   slashCommands,
-					Quotes:          s.UserInput.ExtractQuotes(),
+					Quotes:          quotes,
 					Timestamp:       s.Metadata.CreatedAt,
 					ClientMessageID: s.UserInput.ResolvedClientMessageID(),
 				})

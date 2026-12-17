@@ -112,6 +112,54 @@ func TestV234_NativeQuoteItemsBecomeQuotes(t *testing.T) {
 	}
 }
 
+func TestV234_InlineQuoteBlocksExtractedOnQueuedDelivery(t *testing.T) {
+	steps := []TrajectoryStep{
+		{
+			Type: "CORTEX_STEP_TYPE_USER_INPUT",
+			UserInput: &TrajectoryUserInput{
+				Items: []struct {
+					Text string `json:"text"`
+					Item *struct {
+						SlashCommand *struct {
+							Info *struct {
+								Name           string `json:"name"`
+								Type           string `json:"type,omitempty"`
+								Icon           string `json:"icon,omitempty"`
+								DefinitionPath string `json:"definitionPath,omitempty"`
+							} `json:"info"`
+						} `json:"slashCommand"`
+						TextBlock *struct {
+							Content string `json:"content"`
+							Label   string `json:"label"`
+						} `json:"textBlock"`
+					} `json:"item,omitempty"`
+				}{
+					{Text: "[Quote]\n> First line\n> Second line\n[/Quote]\nComment 1\n\n"},
+					{Text: "[Quote]\n> Third line\n[/Quote]\n\n"},
+					{Text: "Trailing text"},
+				},
+			},
+		},
+	}
+	msgs, _ := buildTrajectoryMessages(steps)
+	if len(msgs) != 1 {
+		t.Fatalf("len(msgs) = %d, want 1", len(msgs))
+	}
+	if len(msgs[0].Quotes) != 2 {
+		t.Fatalf("len(quotes) = %d, want 2 (%+v)", len(msgs[0].Quotes), msgs[0].Quotes)
+	}
+	if msgs[0].Quotes[0].Text != "First line\nSecond line" {
+		t.Fatalf("quote[0] = %q, want multiline", msgs[0].Quotes[0].Text)
+	}
+	if msgs[0].Quotes[1].Text != "Third line" {
+		t.Fatalf("quote[1] = %q, want Third line", msgs[0].Quotes[1].Text)
+	}
+	wantText := "@[Quote]Comment 1\n\n@[Quote]\n\nTrailing text"
+	if msgs[0].Text != wantText {
+		t.Fatalf("text = %q, want %q", msgs[0].Text, wantText)
+	}
+}
+
 func TestV234_McpAppResourceBridgeAndFileContentRouting(t *testing.T) {
 	var calls []string
 	var resourceCalls int

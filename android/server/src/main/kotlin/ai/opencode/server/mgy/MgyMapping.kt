@@ -358,11 +358,21 @@ internal object MgyMapping {
                             text = finalText,
                             quotes = mappedQuotes,
                         )
-                    } else if (message.text.isNotBlank()) {
-                        items += OpenCodeTranscriptItem.UserText(
-                            id = message.clientMessageId ?: message.id,
-                            text = message.text,
-                        )
+                    } else {
+                        val (inlineQuotes, normalizedText) = extractInlineQuoteBlocks(message.text)
+                        if (inlineQuotes.isNotEmpty()) {
+                            val (mappedQuotes, finalText) = parseInterleavedQuotesAndBricks(inlineQuotes, normalizedText)
+                            items += OpenCodeTranscriptItem.UserText(
+                                id = message.clientMessageId ?: message.id,
+                                text = finalText,
+                                quotes = mappedQuotes,
+                            )
+                        } else if (message.text.isNotBlank()) {
+                            items += OpenCodeTranscriptItem.UserText(
+                                id = message.clientMessageId ?: message.id,
+                                text = message.text,
+                            )
+                        }
                     }
                 }
 
@@ -694,6 +704,57 @@ internal object MgyMapping {
     fun folderName(value: String?): String {
         val path = value.orEmpty().replace('\\', '/').trimEnd('/')
         return path.substringAfterLast('/').ifEmpty { path.ifEmpty { "Project" } }
+    }
+
+    fun pendingInput(queued: MgyQueuedMessage): OpenCodePendingInput {
+        val nativeQuotes = queued.quotes.map { OpenCodeQuote(it.text) }
+        val (mappedQuotes, finalText) = if (nativeQuotes.isNotEmpty()) {
+            parseInterleavedQuotesAndBricks(nativeQuotes, queued.text)
+        } else {
+            val (inlineQuotes, normalizedText) = extractInlineQuoteBlocks(queued.text)
+            if (inlineQuotes.isNotEmpty()) {
+                parseInterleavedQuotesAndBricks(inlineQuotes, normalizedText)
+            } else {
+                emptyList<OpenCodeQuote>() to queued.text
+            }
+        }
+        return OpenCodePendingInput(
+            id = queued.clientMessageId ?: queued.id,
+            text = finalText,
+            delivery = OpenCodeDelivery.Queue,
+            quotes = mappedQuotes,
+        )
+    }
+
+    internal fun extractInlineQuoteBlocks(rawText: String): Pair<List<OpenCodeQuote>, String> {
+        val blockRegex = Regex("""(?m)^\[Quote\]\r?\n((?:>[^\r\n]*(?:\r?\n|$))+)\[/Quote\](?:(\r?\n\r?\n)|(\r?\n))?""")
+        val matches = blockRegex.findAll(rawText).toList()
+        if (matches.isEmpty()) return emptyList<OpenCodeQuote>() to rawText
+
+        val quotes = ArrayList<OpenCodeQuote>(matches.size)
+        val sb = StringBuilder(rawText.length)
+        var cursor = 0
+        for (match in matches) {
+            sb.append(rawText, cursor, match.range.first)
+            val body = match.groupValues[1]
+            val extracted = body.replace("\r\n", "\n")
+                .trimEnd('\n')
+                .lines()
+                .joinToString("\n") { line ->
+                    when {
+                        line.startsWith("> ") -> line.drop(2)
+                        line.startsWith(">") -> line.drop(1)
+                        else -> line
+                    }
+                }
+                .trim()
+            quotes += OpenCodeQuote(text = extracted)
+            val hasDoubleNewline = match.groupValues[2].isNotEmpty()
+            sb.append(if (hasDoubleNewline) "@[Quote]\n\n" else "@[Quote]")
+            cursor = match.range.last + 1
+        }
+        sb.append(rawText, cursor, rawText.length)
+        return quotes to sb.toString()
     }
 
     private fun parseInterleavedQuotesAndBricks(

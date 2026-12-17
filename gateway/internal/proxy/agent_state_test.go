@@ -263,6 +263,71 @@ func TestParseAgentStateQueuedMessages(t *testing.T) {
 	}
 }
 
+func TestParseAgentStateQueuedMessages_WithInlineAndNativeQuotes(t *testing.T) {
+	updateJSON := `{
+		"update": {
+			"conversationId": "casc-quotes",
+			"status": "CASCADE_RUN_STATUS_RUNNING",
+			"pendingAgentMessagesUpdate": {
+				"pendingAgentMessages": [
+					{
+						"id": "msg-inline",
+						"stepPayload": {
+							"step": {
+								"case": "userInput",
+								"value": {
+									"items": [
+										{"text": "[Quote]\n> Alpha\n[/Quote]\nComment A\n\n"},
+										{"text": "Main text"}
+									]
+								}
+							}
+						},
+						"deliveryStrategy": 2
+					},
+					{
+						"id": "msg-native",
+						"stepPayload": {
+							"step": {
+								"case": "userInput",
+								"value": {
+									"items": [
+										{"item": {"textBlock": {"content": "Beta", "label": "Quote"}}},
+										{"text": "Comment B\n\n"}
+									]
+								}
+							}
+						},
+						"deliveryStrategy": 2
+					}
+				]
+			}
+		}
+	}`
+
+	var state upstreamAgentStateUpdate
+	if err := json.Unmarshal([]byte(updateJSON), &state); err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+
+	items := parseAgentStateQueuedMessages(&state)
+	if len(items) != 2 {
+		t.Fatalf("expected 2 queued messages, got %d", len(items))
+	}
+	if len(items[0].Quotes) != 1 || items[0].Quotes[0].Text != "Alpha" {
+		t.Fatalf("msg-inline quotes = %+v, want Alpha", items[0].Quotes)
+	}
+	if items[0].Text != "@[Quote]Comment A\n\nMain text" {
+		t.Fatalf("msg-inline text = %q", items[0].Text)
+	}
+	if len(items[1].Quotes) != 1 || items[1].Quotes[0].Text != "Beta" {
+		t.Fatalf("msg-native quotes = %+v, want Beta", items[1].Quotes)
+	}
+	if items[1].Text != "@[Quote]Comment B" {
+		t.Fatalf("msg-native text = %q", items[1].Text)
+	}
+}
+
 func TestParseAgentStateQueuedMessages_FiltersTaskCancellation(t *testing.T) {
 	// Replicating actual message structure observed in conversation 466ce6f7-bd84-4a3c-b1f6-642fadeb550e
 	updateJSON := `{

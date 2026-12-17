@@ -403,6 +403,22 @@ internal class MgyApi(private val server: OpenCodeServer) {
                         }
                         val blockText = if (trimmedComment != null) "$header\n$trimmedComment\n\n" else "$header\n\n"
                         add(buildJsonObject { put("text", blockText) })
+                    } else if (deliveryStrategy != null) {
+                        val quotedLines = quote.text.trim()
+                            .replace("\r\n", "\n")
+                            .lines()
+                            .joinToString("\n") { "> $it" }
+                        val quoteBlock = "[Quote]\n$quotedLines\n[/Quote]"
+                        val blockText = if (mediaLabels.isNotEmpty() && trimmedComment != null) {
+                            "$quoteBlock\n[Attached to quote: ${mediaLabels.joinToString(", ")}]\n$trimmedComment\n\n"
+                        } else if (mediaLabels.isNotEmpty()) {
+                            "$quoteBlock\n[Attached to quote: ${mediaLabels.joinToString(", ")}]\n\n"
+                        } else if (trimmedComment != null) {
+                            "$quoteBlock\n$trimmedComment\n\n"
+                        } else {
+                            "$quoteBlock\n\n"
+                        }
+                        add(buildJsonObject { put("text", blockText) })
                     } else {
                         add(buildJsonObject {
                             put("item", buildJsonObject {

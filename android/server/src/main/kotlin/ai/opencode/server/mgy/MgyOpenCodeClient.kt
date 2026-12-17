@@ -317,7 +317,7 @@ internal object MgyOpenCodeClient {
         },
         pendingInputs = { server, sessionID ->
             api(server).messages(sessionID, 1).queuedMessages.map { queued ->
-                OpenCodePendingInput(id = queued.clientMessageId ?: queued.id, text = queued.text, delivery = OpenCodeDelivery.Queue)
+                MgyMapping.pendingInput(queued)
             }
         },
         setPendingInputDelivery = { server, sessionID, inputID, delivery ->
@@ -333,14 +333,16 @@ internal object MgyOpenCodeClient {
                 }
                 val strategy = if (delivery == OpenCodeDelivery.Queue) 2 else DELIVERY_NEXT_INVOCATION
                 val replacementID = ai.opencode.server.ServerIDClient.currentMessageID()
+                val mapped = MgyMapping.pendingInput(queued)
                 recordPromotedAlias(inputID, replacementID)
                 try {
                     mgy.sendMessage(
                         cascadeId = sessionID,
-                        text = queued.text,
+                        text = mapped.text,
                         model = resolvedSendModel(server, sessionID),
                         clientMessageId = replacementID,
                         deliveryStrategy = strategy,
+                        quotes = mapped.quotes,
                         extraHeaders = extraHeaders,
                     )
                 } catch (error: Throwable) {

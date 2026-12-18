@@ -40,6 +40,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import okhttp3.Request
 
 /**
@@ -88,7 +90,23 @@ class AgentFileViewerModel(
 
         /** Rendered in a sandboxed WebView preview with the source a toggle away. */
         class Html(val source: String, val document: AgentTextDocument, val isSvg: Boolean = false) : Content
+
+        /** Directory listing returned by the gateway when a link points to a folder. */
+        class Folder(val path: String, val entries: List<FolderEntry>) : Content
     }
+
+    @Serializable
+    data class FolderEntry(
+        val name: String,
+        val isDir: Boolean = false,
+        val size: Long? = null,
+    )
+
+    @Serializable
+    internal data class FolderListingPayload(
+        val path: String = "",
+        val entries: List<FolderEntry> = emptyList(),
+    )
 
     sealed interface Phase {
         data object Opening : Phase
@@ -224,7 +242,8 @@ class AgentFileViewerModel(
                     if (fresh) return
                 }
             }
-            if (shown == null && !confirmed && !reference.kind.isTimeBased && reference.media == null && destination.isFile) {
+            val looksLikeFolder = reference.path.endsWith("/") || reference.path.endsWith("\\")
+            if (shown == null && !confirmed && !looksLikeFolder && !reference.kind.isTimeBased && reference.media == null && destination.isFile) {
                 if ((phase as? Phase.Ready)?.localFile != destination) present(destination)
                 shown = phase as? Phase.Ready
                 copyUnchecked = shown != null
@@ -237,6 +256,12 @@ class AgentFileViewerModel(
                 }
                 val probe = probe ?: return
                 if (!scope.isActive) return
+                if (probe.mime == DIRECTORY_MIME) {
+                    val folderFile = AgentFileLoader.download(original.request, destination, server, maxBytes = AgentFileLoader.confirmationBytes) { _, _ -> }
+                    val listing = decodeFolderListing(folderFile.readText(), fallbackPath = target?.absolutePath ?: reference.path)
+                    phase = Phase.Ready(listing, localFile = null)
+                    return
+                }
                 if (reference.kind.isTimeBased && probe.supportsRanges) {
                     startStreaming(original.request, reference.media?.mime ?: probe.mime)
                     return
@@ -439,6 +464,16 @@ class AgentFileViewerModel(
         }
 
         private const val MAX_IMAGE_PIXELS = 24L * 1024 * 1024
+        const val DIRECTORY_MIME = "application/vnd.gravity.directory+json"
+        private val folderJson = Json { ignoreUnknownKeys = true; isLenient = true }
+
+        internal fun decodeFolderListing(rawJson: String, fallbackPath: String): Content.Folder {
+            val payload = folderJson.decodeFromString(FolderListingPayload.serializer(), rawJson)
+            return Content.Folder(
+                path = payload.path.ifBlank { fallbackPath },
+                entries = payload.entries,
+            )
+        }
 
         suspend fun loadTextContent(file: File, fileName: String, focusLine: Int?, isMarkdown: Boolean): Content? =
             withContext(Dispatchers.Default) {

@@ -156,6 +156,16 @@ func (p *Proxy) handleCascadeMessages(w http.ResponseWriter, r *http.Request) {
 	}
 
 	details := p.ParseTrajectoryDetailsCached(rawResp)
+	if offset >= 0 && offset <= limit && rawResp.HydratedStartIndex > 0 {
+		oldTotalMsgs := len(details.AllMessages)
+		if backfilled, didBackfill, bfErr := p.backfillEarlierTrajectorySteps(r.Context(), cascadeID, port, token, tailStepChunkSize); bfErr == nil && didBackfill && backfilled != nil {
+			rawResp = backfilled
+			details = p.ParseTrajectoryDetailsCached(rawResp)
+			if added := len(details.AllMessages) - oldTotalMsgs; added > 0 {
+				offset += added
+			}
+		}
+	}
 	if !details.IsScheduledTask && details.ParentConversation == "" {
 		parentBranchID := ""
 		if details.BranchOrigin != nil {
@@ -236,7 +246,7 @@ func (p *Proxy) handleCascadeMessages(w http.ResponseWriter, r *http.Request) {
 			start = 0
 		}
 		sliced = details.AllMessages[start:totalMsgs]
-		hasMore = (start > 0)
+		hasMore = (start > 0) || (rawResp.HydratedStartIndex > 0)
 		nextOffset = start
 	} else {
 		// Paging back: return 'limit' messages before 'offset'
@@ -249,7 +259,7 @@ func (p *Proxy) handleCascadeMessages(w http.ResponseWriter, r *http.Request) {
 			targetStart = 0
 		}
 		sliced = details.AllMessages[targetStart:targetEnd]
-		hasMore = (targetStart > 0)
+		hasMore = (targetStart > 0) || (rawResp.HydratedStartIndex > 0)
 		nextOffset = targetStart
 	}
 	if sliced == nil {

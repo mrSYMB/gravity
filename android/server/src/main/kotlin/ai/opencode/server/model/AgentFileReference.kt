@@ -36,15 +36,22 @@ data class AgentFileReference(
     /** The MIME type implied by the extension; the server guesses the same way. */
     val mime: String get() = media?.mime ?: mimeForExtension(AttachmentFileType.fileExtension(name)) ?: "application/octet-stream"
 
+    private val isFolderPath: Boolean
+        get() = media == null && (path.endsWith("/") || path.endsWith("\\"))
+
     val typeLabel: String
-        get() = when (kind) {
+        get() = if (isFolderPath) {
+            "Folder"
+        } else when (kind) {
             Kind.Video -> "Video · " + AttachmentFileType.fileExtension(name).uppercase()
             Kind.Audio -> "Audio · " + AttachmentFileType.fileExtension(name).uppercase()
             else -> AttachmentFileType.label(name, mime)
         }
 
     val symbolName: String
-        get() = when (kind) {
+        get() = if (isFolderPath) {
+            "folder"
+        } else when (kind) {
             Kind.Video -> "film"
             Kind.Audio -> "waveform"
             Kind.Image -> "photo"

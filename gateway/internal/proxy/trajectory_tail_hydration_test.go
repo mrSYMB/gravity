@@ -373,3 +373,118 @@ func TestHydrateEmptyTrajectoryTailViaStreamAgentStateUpdates(t *testing.T) {
 		t.Fatalf("expected 6 hydrated steps when GetCascadeTrajectory returned empty, got %d", len(raw.Trajectory.Steps))
 	}
 }
+
+func TestDecodeAgentStateStepsUpdateStreaming_SkipsLargeUnknownFields(t *testing.T) {
+	bigNoise := strings.Repeat("x", 1024*1024)
+	payload := fmt.Sprintf(`{
+		"update": {
+			"status": "CASCADE_RUN_STATUS_IDLE",
+			"generatorMetadata": {"huge": %q},
+			"mainTrajectoryUpdate": {
+				"otherField": %q,
+				"stepsUpdate": {
+					"totalLength": 10,
+					"indices": [8, 9],
+					"steps": [
+						{"type": "CORTEX_STEP_TYPE_USER_INPUT", "userInput": {"userResponse": "u8"}},
+						{"type": "CORTEX_STEP_TYPE_PLANNER_RESPONSE", "plannerResponse": {"response": "a9"}}
+					]
+				}
+			}
+		}
+	}`, bigNoise, bigNoise)
+
+	steps, indices, totalLength, status, _, err := decodeAgentStateStepsUpdateStreaming(strings.NewReader(payload))
+	if err != nil {
+		t.Fatalf("decodeAgentStateStepsUpdateStreaming: %v", err)
+	}
+	if status != "CASCADE_RUN_STATUS_IDLE" || totalLength != 10 {
+		t.Fatalf("status=%q totalLength=%d", status, totalLength)
+	}
+	if len(indices) != 2 || indices[0] != 8 || indices[1] != 9 {
+		t.Fatalf("indices=%v", indices)
+	}
+	if len(steps) != 2 || steps[0].UserInput.UserResponse != "u8" || steps[1].PlannerResponse.Response != "a9" {
+		t.Fatalf("unexpected steps: %+v", steps)
+	}
+}
+
+func TestDirectTailPaginationAndLazyScrollBackfill(t *testing.T) {
+	origThresh := directTailPaginationThreshold
+	directTailPaginationThreshold = 5
+	t.Cleanup(func() { directTailPaginationThreshold = origThresh })
+
+	origChunk := tailStepChunkSize
+	tailStepChunkSize = 4
+	t.Cleanup(func() { tailStepChunkSize = origChunk })
+
+	cid := "cid-reverse-page"
+	p, port, mock := newMockTailStepProxy(t, cid, 10, 0)
+
+	if _, err := p.fetchAllTrajectoriesRaw(context.Background(), port, "test-token"); err != nil {
+		t.Fatalf("fetchAllTrajectoriesRaw: %v", err)
+	}
+
+	// 1. Initial load: fetches only tail [6..10), skips GetCascadeTrajectory.
+	req1 := httptest.NewRequest(http.MethodGet, "/gateway/cascade/messages?cascadeId="+cid+"&limit=3", nil)
+	rec1 := httptest.NewRecorder()
+	p.handleCascadeMessages(rec1, req1)
+	if rec1.Code != http.StatusOK {
+		t.Fatalf("req1 status=%d body=%s", rec1.Code, rec1.Body.String())
+	}
+	var resp1 struct {
+		Messages   []CascadeMessageItem `json:"messages"`
+		HasMore    bool                 `json:"hasMore"`
+		NextOffset int                  `json:"nextOffset"`
+	}
+	if err := json.Unmarshal(rec1.Body.Bytes(), &resp1); err != nil {
+		t.Fatalf("decode resp1: %v", err)
+	}
+	if !resp1.HasMore || len(resp1.Messages) != 3 {
+		t.Fatalf("resp1: hasMore=%v len=%d", resp1.HasMore, len(resp1.Messages))
+	}
+	mock.mu.Lock()
+	getCount := mock.getCascadeCount
+	mock.mu.Unlock()
+	if getCount != 0 {
+		t.Fatalf("expected 0 GetCascadeTrajectory calls on direct tail pagination, got %d", getCount)
+	}
+
+	// 2. Scroll up past hydratedStartIndex (6): backfills [2..6).
+	req2 := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/gateway/cascade/messages?cascadeId=%s&offset=%d&limit=3", cid, resp1.NextOffset), nil)
+	rec2 := httptest.NewRecorder()
+	p.handleCascadeMessages(rec2, req2)
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("req2 status=%d body=%s", rec2.Code, rec2.Body.String())
+	}
+	var resp2 struct {
+		Messages   []CascadeMessageItem `json:"messages"`
+		HasMore    bool                 `json:"hasMore"`
+		NextOffset int                  `json:"nextOffset"`
+	}
+	if err := json.Unmarshal(rec2.Body.Bytes(), &resp2); err != nil {
+		t.Fatalf("decode resp2: %v", err)
+	}
+	if !resp2.HasMore || len(resp2.Messages) != 3 {
+		t.Fatalf("resp2: hasMore=%v len=%d", resp2.HasMore, len(resp2.Messages))
+	}
+
+	// 3. Scroll up to start [0..2): reaches 0, eventually hasMore becomes false.
+	req3 := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/gateway/cascade/messages?cascadeId=%s&offset=%d&limit=10", cid, resp2.NextOffset), nil)
+	rec3 := httptest.NewRecorder()
+	p.handleCascadeMessages(rec3, req3)
+	if rec3.Code != http.StatusOK {
+		t.Fatalf("req3 status=%d body=%s", rec3.Code, rec3.Body.String())
+	}
+	var resp3 struct {
+		Messages   []CascadeMessageItem `json:"messages"`
+		HasMore    bool                 `json:"hasMore"`
+		NextOffset int                  `json:"nextOffset"`
+	}
+	if err := json.Unmarshal(rec3.Body.Bytes(), &resp3); err != nil {
+		t.Fatalf("decode resp3: %v", err)
+	}
+	if resp3.HasMore || resp3.NextOffset != 0 {
+		t.Fatalf("resp3: expected hasMore=false nextOffset=0 at step 0, got hasMore=%v nextOffset=%d", resp3.HasMore, resp3.NextOffset)
+	}
+}

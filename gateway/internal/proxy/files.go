@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -1443,6 +1444,61 @@ func (p *Proxy) HandleFileContent(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data)
 }
 
+func serveDirectoryListing(w http.ResponseWriter, r *http.Request, dirPath string) {
+	dirEntries, readErr := os.ReadDir(dirPath)
+	if readErr != nil {
+		http.Error(w, "failed to read directory", http.StatusInternalServerError)
+		return
+	}
+	type fsDirEntry struct {
+		Name  string `json:"name"`
+		IsDir bool   `json:"isDir"`
+		Size  int64  `json:"size,omitempty"`
+	}
+	list := make([]fsDirEntry, 0, len(dirEntries))
+	for _, entry := range dirEntries {
+		name := entry.Name()
+		if !IsSafeReadableFilePath(filepath.Join(dirPath, name)) {
+			continue
+		}
+		isDir := entry.IsDir()
+		var size int64
+		if !isDir {
+			if info, infoErr := entry.Info(); infoErr == nil {
+				size = info.Size()
+			}
+		}
+		list = append(list, fsDirEntry{
+			Name:  name,
+			IsDir: isDir,
+			Size:  size,
+		})
+	}
+	sort.Slice(list, func(i, j int) bool {
+		if list[i].IsDir != list[j].IsDir {
+			return list[i].IsDir
+		}
+		return strings.ToLower(list[i].Name) < strings.ToLower(list[j].Name)
+	})
+	payload, marshalErr := json.Marshal(struct {
+		Path    string       `json:"path"`
+		Entries []fsDirEntry `json:"entries"`
+	}{
+		Path:    dirPath,
+		Entries: list,
+	})
+	if marshalErr != nil {
+		http.Error(w, "failed to encode directory", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/vnd.gravity.directory+json; charset=utf-8")
+	w.Header().Set("Content-Length", strconv.Itoa(len(payload)))
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(payload)
+	}
+}
+
 // HandleFsReadCompat serves the OpenCode-style file read the Android client uses:
 // GET /api/fs/read/<relative>?location[directory]=<absolute directory>.
 // Gravity's native raw-file route has a different shape; without this bridge the proxy
@@ -1492,7 +1548,7 @@ func (p *Proxy) HandleFsReadCompat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if fi.IsDir() {
-		http.Error(w, "path is a directory", http.StatusBadRequest)
+		serveDirectoryListing(w, r, path)
 		return
 	}
 	if !fi.Mode().IsRegular() {
@@ -1560,7 +1616,7 @@ func (p *Proxy) HandleFileRaw(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if fi.IsDir() {
-		http.Error(w, "path is a directory", http.StatusBadRequest)
+		serveDirectoryListing(w, r, filePath)
 		return
 	}
 	if !fi.Mode().IsRegular() {

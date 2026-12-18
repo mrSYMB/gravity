@@ -13,13 +13,14 @@ import (
 )
 
 type trajectoryCacheEntry struct {
-	fetchedAt    time.Time
-	port         int
-	data         *upstreamTrajectoryResp
-	rawJSON      []byte
-	parsedSig    string
-	parsed       *TrajectoryDetails
-	tailHydrated bool
+	fetchedAt          time.Time
+	port               int
+	data               *upstreamTrajectoryResp
+	rawJSON            []byte
+	parsedSig          string
+	parsed             *TrajectoryDetails
+	tailHydrated       bool
+	hydratedStartIndex int
 }
 
 const maxTrajCacheSize = 50 // Maximum number of cached trajectory entries to prevent unbounded memory growth

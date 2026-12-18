@@ -1022,6 +1022,7 @@ type upstreamTrajectoryResp struct {
 	Status               string                        `json:"status"`
 	NumTotalSteps        int                           `json:"numTotalSteps,omitempty"`
 	PendingAgentMessages []upstreamPendingAgentMessage `json:"pendingAgentMessages"`
+	HydratedStartIndex   int                           `json:"-"`
 }
 
 // TrajectoryDetails represents parsed and processed trajectory information.

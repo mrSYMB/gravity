@@ -46,7 +46,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -64,6 +66,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -81,6 +84,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
@@ -161,6 +165,20 @@ internal fun AgentFilePage(
                     )
                 }
             }
+            is AgentFileViewerModel.Content.Folder -> AgentFolderView(
+                content = content,
+                onOpenEntry = { entry ->
+                    val base = content.path.trimEnd('/', '\\')
+                    val sep = if (base.contains('\\')) "\\" else "/"
+                    val entryPath = if (entry.isDir) "$base$sep${entry.name}$sep" else "$base$sep${entry.name}"
+                    onOpen(
+                        AgentFileDestination(
+                            reference = AgentFileReference(path = entryPath),
+                            directory = model.target?.absolutePath ?: model.directory,
+                        ),
+                    )
+                },
+            )
             is AgentFileViewerModel.Content.Markdown -> {
                 if (showsSource || markdown == null) {
                     AgentCodeView(content.document, wrapsLines)
@@ -184,6 +202,83 @@ internal fun AgentFilePage(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AgentFolderView(
+    content: AgentFileViewerModel.Content.Folder,
+    onOpenEntry: (AgentFileViewerModel.FolderEntry) -> Unit,
+) {
+    val colors = OpenCodeTheme.colors
+    if (content.entries.isEmpty()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()
+                .testTag("agent-file-folder"),
+            contentAlignment = Alignment.Center,
+        ) {
+            OpenCodeContentUnavailable(
+                symbol = SFSymbol.Folder,
+                title = "Empty Folder",
+                description = content.path,
+            )
+        }
+        return
+    }
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .navigationBarsPadding()
+            .testTag("agent-file-folder"),
+        contentPadding = PaddingValues(horizontal = TranscriptMetrics.contentGutter, vertical = TranscriptMetrics.turn),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        items(content.entries, key = { "${if (it.isDir) "d" else "f"}:${it.name}" }) { entry ->
+            val shape = RoundedCornerShape(12.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(colors.groupedCanvas)
+                    .clickable { onOpenEntry(entry) }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OpenCodeIcon(
+                    sfName = if (entry.isDir) "folder" else "doc.text",
+                    contentDescription = null,
+                    size = 18.dp,
+                    tint = if (entry.isDir) colors.accent else colors.secondaryText,
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = entry.name,
+                        style = OpenCodeTextStyles.body,
+                        color = colors.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val subtitle = if (entry.isDir) "Folder" else entry.size?.let(::fileSizeText)
+                    if (subtitle != null) {
+                        Text(
+                            text = subtitle,
+                            style = OpenCodeTextStyles.caption1,
+                            color = colors.secondaryText,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                OpenCodeIcon(
+                    sfName = "chevron.right",
+                    contentDescription = null,
+                    size = 14.dp,
+                    tint = colors.secondaryText,
+                )
             }
         }
     }

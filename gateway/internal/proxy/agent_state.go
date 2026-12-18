@@ -242,7 +242,7 @@ func encodeConnectEnvelope(data []byte) []byte {
 	return buf
 }
 
-const maxConnectEnvelopeBytes = 64 * 1024 * 1024
+const maxConnectEnvelopeBytes = 512 * 1024 * 1024
 
 // readConnectEnvelope reads a single Connect streaming envelope.
 func readConnectEnvelope(r io.Reader) (byte, []byte, error) {

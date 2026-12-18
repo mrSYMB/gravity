@@ -820,7 +820,7 @@ func (g *trajFlightGroup) doCtx(ctx context.Context, key string, fn func(context
 }
 
 var (
-	tailStepChunkSize    = 200
+	tailStepChunkSize    = 400
 	errTailStepsReverted = errors.New("trajectory step count shrank")
 )
 
@@ -856,7 +856,7 @@ func (p *Proxy) fetchAgentStateStepsPage(
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	chunkCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	chunkCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 
 	reqPayload := map[string]interface{}{

@@ -289,3 +289,87 @@ func TestHydrateTruncatedTrajectoryTail_RevertFallsBackToFullFetch(t *testing.T)
 		t.Fatalf("expected fallback to GetCascadeTrajectory once on revert, got %d", fullCount)
 	}
 }
+
+func TestHandleCascadeMessages_CallsLoadTrajectoryWhenEmptyStepsReturned(t *testing.T) {
+	cid := "cid-empty-load"
+	ClearTrajectoryCache(cid)
+	t.Cleanup(func() { ClearTrajectoryCache(cid) })
+
+	var mu sync.Mutex
+	loaded := false
+	loadCalls := 0
+	p, _ := newMockTLSProxy(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/LoadTrajectory"):
+			var body struct {
+				CascadeID string `json:"cascadeId"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if body.CascadeID == cid {
+				mu.Lock()
+				loaded = true
+				loadCalls++
+				mu.Unlock()
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{}`))
+		case strings.HasSuffix(r.URL.Path, "/GetCascadeTrajectory"):
+			mu.Lock()
+			isLoaded := loaded
+			mu.Unlock()
+			w.Header().Set("Content-Type", "application/json")
+			if !isLoaded {
+				_, _ = w.Write([]byte(`{"status":"CASCADE_RUN_STATUS_IDLE","trajectory":{"cascadeId":"` + cid + `","steps":[]}}`))
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"status": "CASCADE_RUN_STATUS_IDLE",
+				"trajectory": map[string]interface{}{
+					"cascadeId": cid,
+					"steps":     []map[string]interface{}{makeTailTestStep(0), makeTailTestStep(1)},
+				},
+			})
+		default:
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{}`))
+		}
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/gateway/cascade/messages?cascadeId="+cid+"&limit=10", nil)
+	rec := httptest.NewRecorder()
+	p.handleCascadeMessages(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp struct {
+		Messages []CascadeMessageItem `json:"messages"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if len(resp.Messages) != 2 {
+		t.Fatalf("expected 2 messages after LoadTrajectory recovery, got %d", len(resp.Messages))
+	}
+	mu.Lock()
+	calls := loadCalls
+	mu.Unlock()
+	if calls != 1 {
+		t.Fatalf("expected 1 LoadTrajectory call, got %d", calls)
+	}
+}
+
+func TestHydrateEmptyTrajectoryTailViaStreamAgentStateUpdates(t *testing.T) {
+	cid := "cid-empty-tail"
+	p, port, _ := newMockTailStepProxy(t, cid, 6, 0)
+
+	if _, err := p.fetchAllTrajectoriesRaw(context.Background(), port, "test-token"); err != nil {
+		t.Fatalf("fetchAllTrajectoriesRaw: %v", err)
+	}
+	raw, err := p.fetchUpstreamTrajectoryWithContext(context.Background(), cid, port, "test-token")
+	if err != nil {
+		t.Fatalf("fetchUpstreamTrajectoryWithContext: %v", err)
+	}
+	if len(raw.Trajectory.Steps) != 6 {
+		t.Fatalf("expected 6 hydrated steps when GetCascadeTrajectory returned empty, got %d", len(raw.Trajectory.Steps))
+	}
+}

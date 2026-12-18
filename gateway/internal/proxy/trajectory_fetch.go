@@ -94,6 +94,10 @@ func (p *Proxy) fetchUpstreamTrajectoryWithContext(ctx context.Context, cascadeI
 		tc.trajCacheMu.RUnlock()
 	}
 
+	return p.fetchUpstreamTrajectoryWithLoadFallback(ctx, cascadeID, port, token, maxAge)
+}
+
+func (p *Proxy) fetchUpstreamTrajectoryWithLoadFallback(ctx context.Context, cascadeID string, port int, token string, maxAge time.Duration) (*upstreamTrajectoryResp, error) {
 	resp, err := p.fetchUpstreamTrajectoryWithMaxAgeContext(ctx, cascadeID, port, token, maxAge)
 	// Fallback: If not found or empty steps, try loading from disk via LoadTrajectory and retry once.
 	// Skip pointless LoadTrajectory retries when the trajectory was already loaded but exceeded our size cap.
@@ -102,9 +106,9 @@ func (p *Proxy) fetchUpstreamTrajectoryWithContext(ctx context.Context, cascadeI
 			return nil, ctx.Err()
 		}
 		if loadErr := p.LoadTrajectory(cascadeID, port, token); loadErr == nil {
-			tc.trajCacheMu.Lock()
-			delete(tc.trajCache, cascadeID)
-			tc.trajCacheMu.Unlock()
+			defaultTrajCache.trajCacheMu.Lock()
+			delete(defaultTrajCache.trajCache, cascadeID)
+			defaultTrajCache.trajCacheMu.Unlock()
 			trajFlights.forget(cascadeID)
 			if retryResp, retryErr := p.fetchUpstreamTrajectoryWithMaxAgeContext(ctx, cascadeID, port, token, 0); retryErr == nil && retryResp != nil {
 				return retryResp, nil
@@ -1157,6 +1161,22 @@ func (p *Proxy) fetchUpstreamTrajectoryUncached(ctx context.Context, cascadeID s
 			preservedRaw = nil
 			slog.Info("[Proxy] Hydrated truncated trajectory tail via StreamAgentStateUpdates",
 				"cascadeId", cascadeID, "totalSteps", len(data.Trajectory.Steps))
+		}
+	} else if len(data.Trajectory.Steps) == 0 && expectedSteps > 0 {
+		startIdx := expectedSteps - 400
+		if startIdx < 0 {
+			startIdx = 0
+		}
+		didHydrate, tailErr := p.hydrateTrajectoryTailSteps(ctx, &data, cascadeID, port, token, startIdx)
+		if tailErr != nil {
+			slog.Warn("[Proxy] Failed to hydrate empty trajectory tail",
+				"cascadeId", cascadeID, "expectedSteps", expectedSteps, "err", tailErr)
+		}
+		if didHydrate {
+			tailHydrated = true
+			preservedRaw = nil
+			slog.Info("[Proxy] Hydrated empty trajectory tail via StreamAgentStateUpdates",
+				"cascadeId", cascadeID, "startIndex", startIdx, "totalSteps", len(data.Trajectory.Steps))
 		}
 	}
 

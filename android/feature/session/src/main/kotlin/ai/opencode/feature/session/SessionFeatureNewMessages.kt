@@ -77,12 +77,16 @@ fun SessionFeature.State.noteOpening(
  */
 fun SessionFeature.State.absorbFittingNewMessages(): SessionFeature.State {
     val through = newMessagesFitThrough ?: return this
-    val s = copy(newMessagesFitThrough = null)
-    val baseline = s.newMessagesBaseline ?: return s
-    val end = s.items.indexOfFirst { it.id == through }
-    if (end < 0) return s
-    return s.copy(
-        newMessagesBaseline = baseline + s.items.subList(0, end + 1).map { it.id },
+    return copy(newMessagesFitThrough = null).absorbReadNewMessages(through)
+}
+
+/** Marks rows up through [through] (or all currently loaded rows when [through] is absent) as read in the active baseline. */
+fun SessionFeature.State.absorbReadNewMessages(through: String?): SessionFeature.State {
+    val baseline = newMessagesBaseline ?: return this
+    val end = through?.let { id -> items.indexOfFirst { it.id == id } } ?: -1
+    val readIDs = if (end >= 0) items.subList(0, end + 1).map { it.id } else items.map { it.id }
+    return copy(
+        newMessagesBaseline = baseline + readIDs,
         newMessagesBaselineTimestamp = null,
         newMessagesUnread = false,
     )

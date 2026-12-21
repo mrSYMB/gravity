@@ -25,11 +25,13 @@ internal fun SessionFeature.reduceHistory(
     action: Action,
 ): Reduced<SessionFeature.State, Action>? = when (action) {
     is Action.NewMessagesPassed -> Reduced(
-        if (state.newMessages?.generation == action.generation) {
-            state.copy(newMessages = null, newMessagesEarlierBaseline = null)
-        } else {
-            state
-        },
+        state.newMessages?.takeIf { it.generation == action.generation }?.let { mark ->
+            state.copy(
+                newMessages = null,
+                newMessagesEarlierBaseline = null,
+                newMessagesFitThrough = null,
+            ).absorbReadNewMessages(mark.lastItemID ?: state.items.lastOrNull()?.id)
+        } ?: state,
     )
 
 

@@ -788,5 +788,32 @@ class NewMessagesTests {
         h.skipInFlightEffects()
     }
 
+    @Test fun passingDividerBeforeRefreshSettlesDoesNotRePlaceDivider() = sessionTest { h ->
+        val items = listOf(user("m1"), reply("m2"), reply("m3"), reply("m4"))
+        val state = h.state {
+            h.sessionState("ses_pass_absorb", items)
+                .copy(isVisible = true)
+                .noteOpening(seen = setOf("m1", "m2"), viewedMilliseconds = 1_000L, unread = true)
+        }
+        assertEquals("m3", state.newMessages?.itemID)
+        val generation = state.newMessages?.generation ?: 0
+        val store = h.store(state)
+        store.exhaustive = false
+        store.send(Action.NewMessagesPassed(generation = generation))
+        assertNull(store.state.newMessages)
+        assertEquals(setOf("m1", "m2", "m3", "m4"), store.state.newMessagesBaseline)
+        assertNull(store.state.newMessagesBaselineTimestamp)
+        assertEquals(false, store.state.newMessagesUnread)
+
+        var settledSame = store.state
+        var settledWithNewer = store.state
+        h.state {
+            settledSame = store.state.updateNewMessagesMark(settles = true)
+            settledWithNewer = store.state.copy(items = items + reply("m5")).updateNewMessagesMark(settles = true)
+        }
+        assertNull("passing the divider before refresh settles must not re-place it", settledSame.newMessages)
+        assertEquals("m5", settledWithNewer.newMessages?.itemID)
+    }
+
     // endregion
 }

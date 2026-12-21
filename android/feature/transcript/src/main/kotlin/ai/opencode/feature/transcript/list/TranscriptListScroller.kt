@@ -45,6 +45,8 @@ internal class TranscriptListScroller(
 
     private var glide: Job? = null
 
+    private var landing: Job? = null
+
     val isAtEnd: Boolean get() = !state.canScrollBackward
 
     val isFollowing: Boolean get() = isAtEnd && !selectionHoldsEnd
@@ -55,6 +57,7 @@ internal class TranscriptListScroller(
         if (selection.isSelected) selection.clear()
         selectionHoldsEnd = false
         cancelBorrowedDrag()
+        landing?.cancel()
         glide?.cancel()
         glidingToEnd = true
         val job = scope.launch {
@@ -223,19 +226,24 @@ internal class TranscriptListScroller(
         holdRowTop(top.key, keys)
     }
 
-    fun showRowTop(index: Int): Job = scope.launch {
-        holdsEarlierHistory = true
-        snapshotFlow { state.layoutInfo }.drop(1).first()
-        if (state.layoutInfo.visibleItemsInfo.none { it.index == index }) {
-            if (index >= state.layoutInfo.totalItemsCount) return@launch
-            state.scrollToItem(index)
+    fun showRowTop(index: Int): Job {
+        landing?.cancel()
+        val job = scope.launch {
+            holdsEarlierHistory = true
+            snapshotFlow { state.layoutInfo }.drop(1).first()
+            if (state.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+                if (index >= state.layoutInfo.totalItemsCount) return@launch
+                state.scrollToItem(index)
+            }
+            val info = state.layoutInfo
+            val row = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return@launch
+            val visibleHeight = info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding
+            // Offsets count up from the bottom.
+            val distance = (row.offset + row.size - visibleHeight).toFloat()
+            if (reduceMotion) state.scrollBy(distance) else state.animateScrollBy(distance)
         }
-        val info = state.layoutInfo
-        val row = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return@launch
-        val visibleHeight = info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding
-        // Offsets count up from the bottom.
-        val distance = (row.offset + row.size - visibleHeight).toFloat()
-        if (reduceMotion) state.scrollBy(distance) else state.animateScrollBy(distance)
+        landing = job
+        return job
     }
 
     fun selectionActiveChanged(active: Boolean, byReader: Boolean) {
@@ -263,6 +271,7 @@ internal class TranscriptListScroller(
             if (source == NestedScrollSource.UserInput) {
                 selectionHoldsEnd = false
                 holdsEarlierHistory = false
+                landing?.cancel()
                 glide?.cancel()
             }
             return Offset.Zero
@@ -311,6 +320,7 @@ internal class TranscriptListScroller(
             borrowedHeld = true
             return null
         }
+        landing?.cancel()
         glide?.cancel()
         selectionHoldsEnd = false
         holdsEarlierHistory = false

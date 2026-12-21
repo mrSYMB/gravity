@@ -1141,7 +1141,7 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
             if (localNetwork.blocks(attempt.server)) localNetwork.request()
             val result = try {
                 val probed = withTimeoutOrNull(CONNECT_TIMEOUT_MILLIS) { link.probe(attempt.server) }
-                    ?: throw OpenCodeClientError("mgy did not answer within ${CONNECT_TIMEOUT_MILLIS / 1000} seconds")
+                    ?: throw OpenCodeClientError("Gravity gateway did not answer within ${CONNECT_TIMEOUT_MILLIS / 1000} seconds")
                 Result.success(probed)
             } catch (error: OpenCodeClientError) {
                 Result.failure(error)
@@ -1149,7 +1149,7 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
                 throw error
             } catch (error: Throwable) {
                 // Never leave the connection screen spinning on an error it doesn't know how to show.
-                Result.failure(OpenCodeClientError("mgy connection failed: ${error.describe()}"))
+                Result.failure(OpenCodeClientError("Gravity gateway connection failed: ${error.describe()}"))
             }
             send(Action.HealthResponse(attempt.id, result))
         }

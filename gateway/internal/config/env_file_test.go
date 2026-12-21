@@ -9,6 +9,7 @@ import (
 
 func TestUpdateEnvVariables(t *testing.T) {
 	tmpDir := t.TempDir()
+	t.Setenv("GRAVITY_DATA_DIR", tmpDir)
 	t.Setenv("MULTIGRAVITY_DATA_DIR", tmpDir)
 
 	initialContent := `# Multigravity Config

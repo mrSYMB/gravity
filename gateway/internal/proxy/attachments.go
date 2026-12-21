@@ -151,16 +151,18 @@ func envInt(key string, def int) int {
 }
 
 // AttachmentInboxDir returns the directory uploaded attachments are stored in.
-// It deliberately lives outside ~/.multigravity so IsSafeFilePath still allows previews.
+// It deliberately lives outside ~/.gravity so IsSafeFilePath still allows previews.
 func AttachmentInboxDir() (string, error) {
-	if d := strings.TrimSpace(os.Getenv("MGY_INBOX_DIR")); d != "" {
-		return d, nil
+	for _, envKey := range []string{"GRAVITY_INBOX_DIR", "MGY_INBOX_DIR"} {
+		if d := strings.TrimSpace(os.Getenv(envKey)); d != "" {
+			return d, nil
+		}
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, "Multigravity", "Inbox"), nil
+	return filepath.Join(home, "Gravity", "Inbox"), nil
 }
 
 // Attachment describes an uploaded file.

@@ -26,7 +26,7 @@ type NotificationConfig struct {
 	APNSEnabled             bool
 	APNSRelayURL            string // Stateless APNs relay endpoint (defaults to DefaultAPNSRelayURL)
 	LiveActivityPushEnabled bool   // Enable remote Dynamic Island / Live Activity updates via APNs
-	PushStorePath           string // Persisted push token store path (defaults to ~/.multigravity/push_devices.json)
+	PushStorePath           string // Persisted push token store path (defaults to ~/.gravity/push_devices.json)
 	PushRedact              bool   // Strip session titles, commands, paths, and text previews from outgoing push relays
 
 	// FCM (Android Push) fields
@@ -36,7 +36,7 @@ type NotificationConfig struct {
 	FCMEndpoint    string // Custom FCM endpoint (defaults to https://fcm.googleapis.com/fcm/send)
 }
 
-// GetDataDir returns the active configuration and data directory (~/.multigravity or MULTIGRAVITY_DATA_DIR).
+// GetDataDir returns the active configuration and data directory (~/.gravity, GRAVITY_DATA_DIR, or MULTIGRAVITY_DATA_DIR).
 func GetDataDir() string {
 	if custom := strings.TrimSpace(os.Getenv("GRAVITY_DATA_DIR")); custom != "" {
 		return custom
@@ -52,20 +52,23 @@ func GetDataDir() string {
 }
 
 // LoadDotEnv searches for a .env file in standard locations
-// (explicit env, CWD, ~/.multigravity/.env, binary directory)
+// (explicit env, CWD, ~/.gravity/.env, binary directory)
 // and populates environment variables that are not already set.
 func LoadDotEnv(paths ...string) {
 	searchPaths := make([]string, 0, len(paths)+8)
 	searchPaths = append(searchPaths, paths...)
 
-	if custom := os.Getenv("MULTIGRAVITY_ENV"); custom != "" {
-		searchPaths = append(searchPaths, custom)
+	for _, envKey := range []string{"GRAVITY_ENV", "MULTIGRAVITY_ENV"} {
+		if custom := os.Getenv(envKey); custom != "" {
+			searchPaths = append(searchPaths, custom)
+			break
+		}
 	}
 
 	// 1. Current directory and parent (for local development)
 	searchPaths = append(searchPaths, ".env", "../.env")
 
-	// 2. Global user directory (~/.multigravity/.env)
+	// 2. Global user directory (~/.gravity/.env)
 	if home, err := os.UserHomeDir(); err == nil {
 		searchPaths = append(searchPaths, filepath.Join(home, ".gravity", ".env"))
 	}
@@ -311,16 +314,14 @@ func GetCloudflareConfig() CloudflareConfig {
 }
 
 // GetTrustLAN reports whether LAN clients are trusted without requiring pairing tokens.
-// Controlled via MULTIGRAVITY_TRUST_LAN, TRUST_LAN, or ALLOW_LAN. Defaults to false (secure pairing required).
+// Controlled via GRAVITY_TRUST_LAN, MULTIGRAVITY_TRUST_LAN, TRUST_LAN, or ALLOW_LAN. Defaults to false (secure pairing required).
 func GetTrustLAN() bool {
-	v := strings.ToLower(strings.TrimSpace(os.Getenv("MULTIGRAVITY_TRUST_LAN")))
-	if v == "" {
-		v = strings.ToLower(strings.TrimSpace(os.Getenv("TRUST_LAN")))
+	for _, key := range []string{"GRAVITY_TRUST_LAN", "MULTIGRAVITY_TRUST_LAN", "TRUST_LAN", "ALLOW_LAN"} {
+		if v := strings.ToLower(strings.TrimSpace(os.Getenv(key))); v != "" {
+			return v == "1" || v == "true" || v == "yes"
+		}
 	}
-	if v == "" {
-		v = strings.ToLower(strings.TrimSpace(os.Getenv("ALLOW_LAN")))
-	}
-	return v == "1" || v == "true" || v == "yes"
+	return false
 }
 
 // DefaultGatewayName returns a clean human-readable display name for this host gateway.

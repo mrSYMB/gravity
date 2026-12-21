@@ -549,7 +549,8 @@ func isWindowsDriveLetter(b byte) bool {
 func resolveMovedInboxAttachment(home, cleanPath, cascadeID string) (string, bool) {
 	slashPath := filepath.ToSlash(cleanPath)
 	inboxDir, err := AttachmentInboxDir()
-	isInboxPath := strings.Contains(slashPath, "/Multigravity/Inbox/") ||
+	isInboxPath := strings.Contains(slashPath, "/Gravity/Inbox/") ||
+		strings.Contains(slashPath, "/Multigravity/Inbox/") ||
 		(err == nil && inboxDir != "" && strings.HasPrefix(cleanPath, filepath.Clean(inboxDir)+string(filepath.Separator)))
 	if !isInboxPath {
 		return "", false
@@ -634,6 +635,7 @@ var sensitiveDirSubstrings = []string{
 	"/library/cookies/", "/library/safari/", "/library/mail/",
 	"/library/messages/", "/library/containers/", "/library/group containers/",
 	"/.kube/", "/.config/gcloud/", "/gcloud/",
+	"/.gravity/",
 	"/.multigravity/",
 	"/.antigravity-mobile/",
 	"/.antigravity_cockpit/", "/.cockpit-tools/", "/.hal9000/",

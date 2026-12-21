@@ -127,11 +127,11 @@ class ConnectionProbeClient(
             val gateway = try {
                 json.decodeFromString<MgyStatus>(body)
             } catch (_: Exception) {
-                throw IOException("Invalid mgy health response")
+                throw IOException("Invalid Gravity health response")
             }
             MgyCompatibilityStore.update(server.persistenceID, gateway.compat)
             if (gateway.status != "connected" || gateway.upstream?.is_healthy == false) {
-                throw IOException("mgy is not connected to Antigravity")
+                throw IOException("Gravity is not connected to Antigravity")
             }
             contact.heard(server.persistenceID, finalUrl)
             val version = gateway.upstream?.version

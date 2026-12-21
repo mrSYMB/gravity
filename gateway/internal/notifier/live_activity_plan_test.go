@@ -208,13 +208,13 @@ func TestLiveActivity_PerDeviceLocaleAndHashIsolation(t *testing.T) {
 	if len(enStates) != 1 || len(jaStates) != 1 || len(frStates) != 1 {
 		t.Fatalf("expected 1 push per device, got en=%d ja=%d fr=%d", len(enStates), len(jaStates), len(frStates))
 	}
-	if enStates[0].ConversationTitle != "Multigravity Agent" || enStates[0].LatestAction != "Running unit tests" {
+	if enStates[0].ConversationTitle != "Gravity Agent" || enStates[0].LatestAction != "Running unit tests" {
 		t.Fatalf("dev-en unexpected state: %+v", enStates[0])
 	}
-	if jaStates[0].ConversationTitle != "Multigravity Agent" || jaStates[0].LatestAction != "ユニットテストを実行中" {
+	if jaStates[0].ConversationTitle != "Gravity Agent" || jaStates[0].LatestAction != "ユニットテストを実行中" {
 		t.Fatalf("dev-ja unexpected state: %+v", jaStates[0])
 	}
-	if frStates[0].ConversationTitle != "Multigravity Agent" || frStates[0].LatestAction != "Exécution des tests unitaires" {
+	if frStates[0].ConversationTitle != "Gravity Agent" || frStates[0].LatestAction != "Exécution des tests unitaires" {
 		t.Fatalf("dev-fr unexpected state: %+v", frStates[0])
 	}
 

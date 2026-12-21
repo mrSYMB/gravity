@@ -25,14 +25,14 @@ const (
 
 var safeNodeIDRe = regexp.MustCompile(`[^a-zA-Z0-9._-]+`)
 
-// persistedHubState is saved to ~/.multigravity/hub_nodes.json (0600).
+// persistedHubState is saved to ~/.gravity/hub_nodes.json (0600).
 type persistedHubState struct {
 	HubSecret    string       `json:"hub_secret,omitempty"`
 	ActiveFilter string       `json:"active_filter,omitempty"`
 	Nodes        []NodeConfig `json:"nodes"`
 }
 
-// NodeCredentials is saved on a LAN node at ~/.multigravity/hub_node.json (0600).
+// NodeCredentials is saved on a LAN node at ~/.gravity/hub_node.json (0600).
 type NodeCredentials struct {
 	NodeID    string `json:"node_id"`
 	NodeName  string `json:"node_name"`
@@ -58,7 +58,7 @@ func NewStore(dataDir, secretOverride string) (*Store, error) {
 		if err != nil {
 			return nil, fmt.Errorf("resolve home dir: %w", err)
 		}
-		dataDir = filepath.Join(home, ".multigravity")
+		dataDir = filepath.Join(home, ".gravity")
 	}
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return nil, fmt.Errorf("create hub data dir: %w", err)
@@ -317,7 +317,7 @@ func LoadOrCreateNodeCredentials(dataDir, defaultName string) (NodeCredentials, 
 		if err != nil {
 			return NodeCredentials{}, err
 		}
-		dataDir = filepath.Join(home, ".multigravity")
+		dataDir = filepath.Join(home, ".gravity")
 	}
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return NodeCredentials{}, err
@@ -360,7 +360,7 @@ func SaveNodeCredentials(dataDir string, creds NodeCredentials) error {
 		if err != nil {
 			return err
 		}
-		dataDir = filepath.Join(home, ".multigravity")
+		dataDir = filepath.Join(home, ".gravity")
 	}
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return err

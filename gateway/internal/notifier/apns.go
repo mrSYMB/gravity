@@ -226,7 +226,7 @@ func (c *APNsRelayClient) Send(ctx context.Context, payload PushPayload) error {
 				}
 			}
 			targetSubtitle := ""
-			threadID := "multigravity"
+			threadID := "gravity"
 			if t.ShowGatewayLabel {
 				if !c.Redact() {
 					lbl := strings.TrimSpace(t.GatewayLabel)
@@ -238,7 +238,7 @@ func (c *APNsRelayClient) Send(ctx context.Context, payload PushPayload) error {
 					}
 				}
 				if gw := strings.TrimSpace(payload.GatewayID); gw != "" {
-					threadID = "multigravity-" + gw
+					threadID = "gravity-" + gw
 				}
 			}
 			req := APNsRelayAlertRequest{

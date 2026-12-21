@@ -255,17 +255,17 @@ func runGatewayServerOnce(mode gatewayMode, args []string) string {
 	fs := flag.NewFlagSet(fsName, flag.ExitOnError)
 	host := fs.String("host", defaultHost, i18n.T("网关监听的主机/IP 地址（默认 \"\" 绑定所有 IPv4 网卡，配合 -ipv6 启用 IPv4/IPv6 双栈；设为 127.0.0.1 仅限本机访问）", "Gateway listening host/IP (default \"\" binds all IPv4 interfaces, or IPv4/IPv6 dual-stack with -ipv6; 127.0.0.1 for local only)"))
 	port := fs.Int("port", defaultPort, i18n.T("网关 HTTP/WebSocket 监听端口（默认 58900）", "Gateway HTTP/WebSocket listening port (default 58900)"))
-	enableIPv6 := fs.Bool("ipv6", config.GetEnableIPv6(), i18n.T("启用 IPv4/IPv6 双栈监听，支持 IPv6 局域网/Tailscale/反代/DDNS 直连（默认关闭仅监听 IPv4，环境变量: MULTIGRAVITY_ENABLE_IPV6=1）", "Enable IPv4/IPv6 dual-stack listening for IPv6 LAN/Tailscale/reverse-proxy/DDNS direct access (default: false/IPv4-only, env: MULTIGRAVITY_ENABLE_IPV6=1)"))
+	enableIPv6 := fs.Bool("ipv6", config.GetEnableIPv6(), i18n.T("启用 IPv4/IPv6 双栈监听，支持 IPv6 局域网/Tailscale/反代/DDNS 直连（默认关闭仅监听 IPv4，环境变量: GRAVITY_ENABLE_IPV6=1）", "Enable IPv4/IPv6 dual-stack listening for IPv6 LAN/Tailscale/reverse-proxy/DDNS direct access (default: false/IPv4-only, env: GRAVITY_ENABLE_IPV6=1)"))
 	tlsCfg := config.GetTLSConfig()
-	tlsCertFlag := fs.String("tls-cert", tlsCfg.CertFile, i18n.T("可选原生 HTTPS 证书文件路径 (PEM，与 -tls-key 配合在独立端口启用原生 TLS，免反代，环境变量: MGY_TLS_CERT)", "Optional native HTTPS certificate file path (PEM, pair with -tls-key for reverse-proxy-free TLS, env: MGY_TLS_CERT)"))
-	tlsKeyFlag := fs.String("tls-key", tlsCfg.KeyFile, i18n.T("可选原生 HTTPS 私钥文件路径 (PEM，与 -tls-cert 配合，环境变量: MGY_TLS_KEY)", "Optional native HTTPS private key file path (PEM, pair with -tls-cert, env: MGY_TLS_KEY)"))
-	tlsPortFlag := fs.Int("tls-port", tlsCfg.Port, i18n.T("可选原生 HTTPS 独立监听端口（默认 58943，仅在配置 -tls-cert 与 -tls-key 时启用，环境变量: MGY_TLS_PORT）", "Optional dedicated native HTTPS listening port (default 58943, active only when -tls-cert and -tls-key are set, env: MGY_TLS_PORT)"))
+	tlsCertFlag := fs.String("tls-cert", tlsCfg.CertFile, i18n.T("可选原生 HTTPS 证书文件路径 (PEM，与 -tls-key 配合在独立端口启用原生 TLS，免反代，环境变量: GRAVITY_TLS_CERT)", "Optional native HTTPS certificate file path (PEM, pair with -tls-key for reverse-proxy-free TLS, env: GRAVITY_TLS_CERT)"))
+	tlsKeyFlag := fs.String("tls-key", tlsCfg.KeyFile, i18n.T("可选原生 HTTPS 私钥文件路径 (PEM，与 -tls-cert 配合，环境变量: GRAVITY_TLS_KEY)", "Optional native HTTPS private key file path (PEM, pair with -tls-cert, env: GRAVITY_TLS_KEY)"))
+	tlsPortFlag := fs.Int("tls-port", tlsCfg.Port, i18n.T("可选原生 HTTPS 独立监听端口（默认 58943，仅在配置 -tls-cert 与 -tls-key 时启用，环境变量: GRAVITY_TLS_PORT）", "Optional dedicated native HTTPS listening port (default 58943, active only when -tls-cert and -tls-key are set, env: GRAVITY_TLS_PORT)"))
 	printQR := fs.Bool("qr", false, i18n.T("启动时是否输出配对二维码（默认: 未配对时自动输出，已配对时默认隐藏）", "Print pairing QR code on startup (default: auto for unpaired, hidden when paired)"))
 	pollSec := fs.Int("poll", 5, i18n.T("探测本地 Antigravity 实例与健康检查的轮询间隔秒数（默认 5 秒）", "Polling interval in seconds for Antigravity health checks (default 5s)"))
 	ddnsHost := fs.String("ddns", os.Getenv("DDNS_HOST"), i18n.T("公网 DDNS 域名，用于生成扫码配对链接及外部直连", "Public DDNS hostname for pairing link and direct external access"))
 	trustLAN := fs.Bool("trust-lan", config.GetTrustLAN(), i18n.T("是否信任局域网访问（允许免配对直接使用，默认: 需配对码）", "Trust LAN access without pairing code (default: false, pairing code required)"))
 	preventSleepDefault := !envDisabled("MGY_PREVENT_SLEEP") && !envDisabled("MULTIGRAVITY_PREVENT_SLEEP")
-	preventSleep := fs.Bool("prevent-sleep", preventSleepDefault, i18n.T("仅在有活跃 Antigravity 任务时自动阻止宿主机空闲休眠（默认开启，MGY_PREVENT_SLEEP=0 可关闭）", "Prevent host idle sleep only while Antigravity sessions are running (default: true, env: MGY_PREVENT_SLEEP=0 to disable)"))
+	preventSleep := fs.Bool("prevent-sleep", preventSleepDefault, i18n.T("仅在有活跃 Antigravity 任务时自动阻止宿主机空闲休眠（默认开启，GRAVITY_PREVENT_SLEEP=0 可关闭）", "Prevent host idle sleep only while Antigravity sessions are running (default: true, env: GRAVITY_PREVENT_SLEEP=0 to disable)"))
 	langFlag := fs.String("lang", "", i18n.T4(
 		"界面与终端语言 (zh/zh-Hant/en/ja，默认自适应系统)",
 		"介面與終端機語言 (zh/zh-Hant/en/ja，預設自動偵測系統)",
@@ -361,7 +361,7 @@ func runGatewayServerOnce(mode gatewayMode, args []string) string {
 		tlsListenAddr  string
 	)
 	if (tlsCertPath != "") != (tlsKeyPath != "") {
-		log.Fatalf("❌ Both -tls-cert (MGY_TLS_CERT) and -tls-key (MGY_TLS_KEY) must be configured together")
+		log.Fatalf("❌ Both -tls-cert (GRAVITY_TLS_CERT) and -tls-key (GRAVITY_TLS_KEY) must be configured together")
 	}
 	if tlsCertPath != "" && tlsKeyPath != "" {
 		if *tlsPortFlag <= 0 || *tlsPortFlag > 65535 {
@@ -385,7 +385,7 @@ func runGatewayServerOnce(mode gatewayMode, args []string) string {
 	}
 
 	if _, _, err := auth.EnsureAdminToken(true); err != nil {
-		log.Fatalf("❌ Failed to initialize MULTIGRAVITY_ADMIN_TOKEN: %v", err)
+		log.Fatalf("❌ Failed to initialize GRAVITY_ADMIN_TOKEN: %v", err)
 	}
 
 	// 1. Initialize Inspector (skipped polling in headless Hub mode where no local LS runs)
@@ -1707,19 +1707,19 @@ Common Subcommands:
   help              Show this help message
 
 Gateway Startup Flags (for gravity or gravity run):
-  -port <number>           HTTP/WebSocket listening port (default: 58900, env: MULTIGRAVITY_PORT)
+  -port <number>           HTTP/WebSocket listening port (default: 58900, env: GRAVITY_PORT)
   -host <host/IP>          Listening address (default: "" binds all IPv4 interfaces, or dual-stack with -ipv6; 127.0.0.1 for local only)
-  -ipv6                    Enable IPv4/IPv6 dual-stack listening for IPv6 proxy/DDNS/Tailscale direct access (default: false, env: MULTIGRAVITY_ENABLE_IPV6=1)
-  -tls-cert <cert-path>    Optional native HTTPS PEM cert file (pair with -tls-key for dedicated HTTPS port, env: MGY_TLS_CERT)
-  -tls-key <key-path>      Optional native HTTPS PEM private key file (supports ACME auto-reload, env: MGY_TLS_KEY)
-  -tls-port <number>       Dedicated native HTTPS listening port (default: 58943, env: MGY_TLS_PORT)
+  -ipv6                    Enable IPv4/IPv6 dual-stack listening for IPv6 proxy/DDNS/Tailscale direct access (default: false, env: GRAVITY_ENABLE_IPV6=1)
+  -tls-cert <cert-path>    Optional native HTTPS PEM cert file (pair with -tls-key for dedicated HTTPS port, env: GRAVITY_TLS_CERT)
+  -tls-key <key-path>      Optional native HTTPS PEM private key file (supports ACME auto-reload, env: GRAVITY_TLS_KEY)
+  -tls-port <number>       Dedicated native HTTPS listening port (default: 58943, env: GRAVITY_TLS_PORT)
   -qr=<true|false>         Print pairing QR code on startup (default: true)
   -poll <seconds>          Antigravity instance health check polling interval (default: 5s)
   -ddns <domain/IP>        Public DDNS domain or fixed IP address
-  -trust-lan=<true|false>  Trust LAN access without pairing code (default: false, env: MULTIGRAVITY_TRUST_LAN)
-  -prevent-sleep=<bool>    Prevent host idle sleep only while tasks run (default: true, env: MGY_PREVENT_SLEEP)
-  -lang <zh|zh-Hant|en|ja> Interface and terminal language (default: auto-detect system locale, env: MGY_LANG)
-  -log-file <file-path>    Append runtime logs with automatic 10MB rotation (env: MULTIGRAVITY_LOG_FILE)
+  -trust-lan=<true|false>  Trust LAN access without pairing code (default: false, env: GRAVITY_TRUST_LAN)
+  -prevent-sleep=<bool>    Prevent host idle sleep only while tasks run (default: true, env: GRAVITY_PREVENT_SLEEP)
+  -lang <zh|zh-Hant|en|ja> Interface and terminal language (default: auto-detect system locale, env: GRAVITY_LANG)
+  -log-file <file-path>    Append runtime logs with automatic 10MB rotation (env: GRAVITY_LOG_FILE)
 `, Version)
 	}
 }

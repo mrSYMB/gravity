@@ -214,8 +214,8 @@ Flags:
   -port <port>        Local gateway port to probe (default: %d)
 
 Environment:
-  MULTIGRAVITY_REPO            Custom GitHub repository (default: %s)
-  MULTIGRAVITY_UPDATE_CHECK    Set to 0/false to disable startup update checks
+  GRAVITY_REPO                 Custom GitHub repository (default: %s)
+  GRAVITY_UPDATE_CHECK         Set to 0/false to disable startup update checks
 `, `Gravity (gravity) %s - ゲートウェイバイナリの確認と更新
 
 使い方:

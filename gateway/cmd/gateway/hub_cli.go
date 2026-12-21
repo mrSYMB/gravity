@@ -189,15 +189,15 @@ Usage:
 Hub Flags (gravity hub):
   -headless                 Run without local Antigravity LS (ideal for NAS / always-on host)
   -name <name>              Hub display name (default: hostname)
-  -secret <secret>          Cluster secret for zero-touch LAN gravity node auto-join (env: MGY_HUB_SECRET)
+  -secret <secret>          Cluster secret for zero-touch LAN gravity node auto-join (env: GRAVITY_HUB_SECRET)
   -nodes <list>             Comma-separated static nodes, e.g. M1=http://192.168.50.12:58900
   -discovery-port <port>    LAN UDP discovery port (default: 58901)
-  -no-discovery             Disable UDP LAN discovery (env: MGY_DISABLE_DISCOVERY=1)
+  -no-discovery             Disable UDP LAN discovery (env: GRAVITY_DISABLE_DISCOVERY=1)
 
 Node Flags (gravity node):
   -hub <url>                Hub LAN URL, e.g. http://192.168.50.10:58900 (auto-discovered if secret matches)
   -code <join-code>         6-char join code shown on Hub startup banner
-  -secret <secret>          Shared cluster secret matching Hub (env: MGY_HUB_SECRET)
+  -secret <secret>          Shared cluster secret matching Hub (env: GRAVITY_HUB_SECRET)
   -name <name>              Node display name prefixed as [name] in lists (default: hostname)
 `)
 }

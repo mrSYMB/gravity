@@ -130,7 +130,7 @@ func resolveHubLinksPath(dataDir string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		dataDir = filepath.Join(home, ".multigravity")
+		dataDir = filepath.Join(home, ".gravity")
 	}
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return "", err

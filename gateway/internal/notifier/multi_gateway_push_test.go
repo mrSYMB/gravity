@@ -68,8 +68,8 @@ func TestAPNsMultiGatewayLabelAndGatewayID(t *testing.T) {
 	if rSingle.Subtitle != "" {
 		t.Errorf("expected empty subtitle when show_gateway_label=false, got %q", rSingle.Subtitle)
 	}
-	if rSingle.ThreadID != "multigravity" {
-		t.Errorf("expected default thread_id=multigravity, got %q", rSingle.ThreadID)
+	if rSingle.ThreadID != "gravity" {
+		t.Errorf("expected default thread_id=gravity, got %q", rSingle.ThreadID)
 	}
 	if !strings.Contains(rSingle.URL, "gw=gw_1234567890abcdef") {
 		t.Errorf("expected URL to carry gw query param, got %q", rSingle.URL)
@@ -79,7 +79,7 @@ func TestAPNsMultiGatewayLabelAndGatewayID(t *testing.T) {
 	if rMulti.Subtitle != "Mac mini" {
 		t.Errorf("expected custom subtitle 'Mac mini', got %q", rMulti.Subtitle)
 	}
-	if rMulti.ThreadID != "multigravity-gw_1234567890abcdef" {
+	if rMulti.ThreadID != "gravity-gw_1234567890abcdef" {
 		t.Errorf("expected per-gateway thread_id, got %q", rMulti.ThreadID)
 	}
 }

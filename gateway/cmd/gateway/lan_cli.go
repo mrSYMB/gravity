@@ -88,7 +88,7 @@ func applyLanPolicy(trust bool) {
 	}
 
 	path, err := config.UpdateEnvVariables(map[string]string{
-		"MULTIGRAVITY_TRUST_LAN": val,
+		"GRAVITY_TRUST_LAN": val,
 	})
 	if err != nil {
 		fmt.Fprint(os.Stderr, i18n.Sprintf("❌ 保存配置失败: %v\n", "❌ Failed to save configuration: %v\n", err))
@@ -114,13 +114,13 @@ func runLanStatus() {
 	fmt.Println("--------------------------------------------------")
 	fmt.Print(i18n.Sprintf("  局域网 IP:      %s\n", "  LAN IP:         %s\n", lanIP))
 	if currentTrust {
-		fmt.Println(i18n.T("  配对模式:       已信任免密放行 (MULTIGRAVITY_TRUST_LAN=1)",
-			"  Pairing Mode:   Trusted without pairing (MULTIGRAVITY_TRUST_LAN=1)"))
+		fmt.Println(i18n.T("  配对模式:       已信任免密放行 (GRAVITY_TRUST_LAN=1)",
+			"  Pairing Mode:   Trusted without pairing (GRAVITY_TRUST_LAN=1)"))
 		fmt.Println(i18n.T("  说明:           局域网内任意客户端均可直接接入控制台，无需扫码配对。",
 			"  Description:    Any client in the LAN can access the console directly without pairing."))
 	} else {
-		fmt.Println(i18n.T("  配对模式:       标准安全配对 (MULTIGRAVITY_TRUST_LAN=0)",
-			"  Pairing Mode:   Standard Pairing (MULTIGRAVITY_TRUST_LAN=0)"))
+		fmt.Println(i18n.T("  配对模式:       标准安全配对 (GRAVITY_TRUST_LAN=0)",
+			"  Pairing Mode:   Standard Pairing (GRAVITY_TRUST_LAN=0)"))
 		fmt.Println(i18n.T("  说明:           局域网设备首次访问必须在终端执行 `gravity pair` 扫码或输入配对码。",
 			"  Description:    LAN devices must run `gravity pair` on the terminal to pair on first access."))
 	}

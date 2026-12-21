@@ -122,8 +122,8 @@ func TestFetchLiveQuotaFullClaude5hWithoutResetTime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if acc.Claude5h == nil || acc.Claude5h.RemainingPercent != 100 || acc.Claude5h.ResetFriendly != "已就绪" {
-		t.Fatalf("expected Claude5h 100%% 已就绪, got %+v", acc.Claude5h)
+	if acc.Claude5h == nil || acc.Claude5h.RemainingPercent != 100 || acc.Claude5h.ResetFriendly != "Ready" {
+		t.Fatalf("expected Claude5h 100%% Ready, got %+v", acc.Claude5h)
 	}
 }
 

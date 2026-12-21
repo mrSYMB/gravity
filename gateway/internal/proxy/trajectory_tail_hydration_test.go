@@ -488,3 +488,56 @@ func TestDirectTailPaginationAndLazyScrollBackfill(t *testing.T) {
 		t.Fatalf("resp3: expected hasMore=false nextOffset=0 at step 0, got hasMore=%v nextOffset=%d", resp3.HasMore, resp3.NextOffset)
 	}
 }
+
+func TestInitialFetchBackfillsPastToolHeavyTurn(t *testing.T) {
+	origThresh := directTailPaginationThreshold
+	directTailPaginationThreshold = 5
+	t.Cleanup(func() { directTailPaginationThreshold = origThresh })
+
+	origChunk := tailStepChunkSize
+	tailStepChunkSize = 4
+	t.Cleanup(func() { tailStepChunkSize = origChunk })
+
+	cid := "cid-tool-heavy-initial"
+	p, port, mock := newMockTailStepProxy(t, cid, 10, 0)
+
+	// Replace steps 6..9 (the first 400-step/4-step window) with 4 tool steps that collapse into 1 tools message.
+	mock.mu.Lock()
+	for i := 6; i < 10; i++ {
+		mock.allSteps[i] = map[string]interface{}{
+			"type":   "CORTEX_STEP_TYPE_RUN_COMMAND",
+			"status": "CORTEX_STEP_STATUS_DONE",
+			"metadata": map[string]interface{}{
+				"createdAt": fmt.Sprintf("2026-12-14T05:00:%02dZ", i),
+			},
+			"runCommand": map[string]interface{}{
+				"commandLine": "echo hi",
+			},
+		}
+	}
+	mock.mu.Unlock()
+
+	if _, err := p.fetchAllTrajectoriesRaw(context.Background(), port, "test-token"); err != nil {
+		t.Fatalf("fetchAllTrajectoriesRaw: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/gateway/cascade/messages?cascadeId="+cid+"&limit=3", nil)
+	rec := httptest.NewRecorder()
+	p.handleCascadeMessages(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var resp struct {
+		Messages []CascadeMessageItem `json:"messages"`
+		HasMore  bool                 `json:"hasMore"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(resp.Messages) < 3 {
+		t.Fatalf("expected >= 3 messages after initial tool-heavy backfill, got %d", len(resp.Messages))
+	}
+	if !resp.HasMore {
+		t.Fatalf("expected hasMore=true when earlier steps still remain")
+	}
+}

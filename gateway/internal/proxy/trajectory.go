@@ -156,9 +156,27 @@ func (p *Proxy) handleCascadeMessages(w http.ResponseWriter, r *http.Request) {
 	}
 
 	details := p.ParseTrajectoryDetailsCached(rawResp)
-	if offset >= 0 && offset <= limit && rawResp.HydratedStartIndex > 0 {
-		oldTotalMsgs := len(details.AllMessages)
-		if backfilled, didBackfill, bfErr := p.backfillEarlierTrajectorySteps(r.Context(), cascadeID, port, token, tailStepChunkSize); bfErr == nil && didBackfill && backfilled != nil {
+	if offset < 0 && fromOffset < 0 {
+		// On initial open of a tool-heavy turn (e.g. 200+ tools in one turn), 400 steps may yield
+		// only 1-2 messages, leaving the screen mostly empty and unscrollable. Backfill earlier
+		// windows until we have at least `limit` messages or reach step 0.
+		const maxInitialBackfillChunks = 6
+		for i := 0; i < maxInitialBackfillChunks && len(details.AllMessages) < limit && rawResp.HydratedStartIndex > 0; i++ {
+			backfilled, didBackfill, bfErr := p.backfillEarlierTrajectorySteps(r.Context(), cascadeID, port, token, tailStepChunkSize)
+			if bfErr != nil || !didBackfill || backfilled == nil {
+				break
+			}
+			rawResp = backfilled
+			details = p.ParseTrajectoryDetailsCached(rawResp)
+		}
+	} else if offset >= 0 && offset <= limit && rawResp.HydratedStartIndex > 0 {
+		const maxScrollBackfillChunks = 4
+		for i := 0; i < maxScrollBackfillChunks && offset < limit && rawResp.HydratedStartIndex > 0; i++ {
+			oldTotalMsgs := len(details.AllMessages)
+			backfilled, didBackfill, bfErr := p.backfillEarlierTrajectorySteps(r.Context(), cascadeID, port, token, tailStepChunkSize)
+			if bfErr != nil || !didBackfill || backfilled == nil {
+				break
+			}
 			rawResp = backfilled
 			details = p.ParseTrajectoryDetailsCached(rawResp)
 			if added := len(details.AllMessages) - oldTotalMsgs; added > 0 {

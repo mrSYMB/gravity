@@ -1,11 +1,15 @@
 package ai.opencode.feature.transcript.rows
 
 import ai.opencode.core.motion.rememberReduceMotion
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
+import ai.opencode.core.ui.GravityWorkingGlyphVisual
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeIconSize
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.RollingNumber
+import ai.opencode.core.ui.WorkingGlyphStyle
 import ai.opencode.feature.media.AgentFileCards
 import ai.opencode.feature.media.TranscriptImagePreview
 import ai.opencode.feature.media.TranscriptMetrics
@@ -16,6 +20,7 @@ import ai.opencode.feature.transcript.TranscriptAction
 import ai.opencode.feature.transcript.TranscriptDisclosureState
 import ai.opencode.feature.transcript.TranscriptEntry
 import ai.opencode.feature.transcript.TranscriptSubagent
+import ai.opencode.feature.transcript.list.LocalTranscriptTimelinePaused
 import ai.opencode.feature.transcript.markdown.ui.BandClock
 import ai.opencode.feature.transcript.markdown.ui.DisclosedContent
 import ai.opencode.feature.transcript.markdown.ui.DisclosedTransition
@@ -57,6 +62,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -122,11 +128,8 @@ internal fun SubagentToolView(call: OpenCodeToolCall, subagents: Map<String, Tra
     val name = AgentDisplayName.of(child?.agent ?: call.input.obj?.get("agent")?.string) ?: TranscriptNoticeKind.Source.Subagent.title
     val running = call.isRunningOrStreaming() || child?.isRunning == true
     val failed = call.status == OpenCodeToolCall.Status.Error
-    val phase = when {
-        failed -> AgentGlyphState.Phase.Failed
-        running -> if (call.status == OpenCodeToolCall.Status.Streaming || childID == null) AgentGlyphState.Phase.Spawning else AgentGlyphState.Phase.Running
-        else -> AgentGlyphState.Phase.Done
-    }
+    val workingStyleId by remember { shared(SharedKeys.workingGlyphStyle).flow }.collectAsState()
+    val timelinePaused = LocalTranscriptTimelinePaused.current
     val shape = RoundedCornerShape(TranscriptMetrics.cardCornerRadius)
     val failedLabel = stringResource(R.string.transcript_tool_failed)
     val runningLabel = stringResource(R.string.transcript_tool_running)
@@ -148,7 +151,18 @@ internal fun SubagentToolView(call: OpenCodeToolCall, subagents: Map<String, Tra
         verticalAlignment = Alignment.Top,
     ) {
         Box(Modifier.width(18.dp).heightIn(min = 20.dp), contentAlignment = Alignment.Center) {
-            AgentActivityGlyph(AgentGlyphState(childID, phase, needsInput = child?.needsInput == true), Modifier.clearAndSetSemantics {})
+            if (failed) {
+                OpenCodeIcon("exclamationmark.circle.fill", contentDescription = null, size = 16.dp, tint = colors.danger)
+            } else {
+                GravityWorkingGlyphVisual(
+                    style = WorkingGlyphStyle.fromId(workingStyleId),
+                    animate = running && !timelinePaused,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer { alpha = if (running) 1f else 0.72f }
+                        .clearAndSetSemantics {},
+                )
+            }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TranscriptMetrics.compact)) {
             Text(name, style = OpenCodeTextStyles.subheadline.copy(fontWeight = FontWeight.Medium), color = colors.text)

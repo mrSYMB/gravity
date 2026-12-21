@@ -419,10 +419,10 @@ func GetCockpitDataDir() (string, error) {
 	return officialDir, nil
 }
 
-// formatResetFriendly converts an ISO timestamp to "3d 11h 34m" (if >24h), "7h 3m" (if <24h), "<1m", or "已就绪".
+// formatResetFriendly converts an ISO timestamp to "3d 11h 34m" (if >24h), "7h 3m" (if <24h), "<1m", or "Ready".
 func formatResetFriendly(isoStr string) string {
 	if strings.TrimSpace(isoStr) == "" {
-		return "未知"
+		return "Unknown"
 	}
 	t, err := time.Parse(time.RFC3339Nano, isoStr)
 	if err != nil {
@@ -433,7 +433,7 @@ func formatResetFriendly(isoStr string) string {
 	}
 	diff := time.Until(t)
 	if diff <= 0 {
-		return "已就绪"
+		return "Ready"
 	}
 
 	totalMinutes := int(diff.Minutes())
@@ -475,7 +475,7 @@ func makeMetric(fraction *float64, resetTime string) *QuotaMetric {
 	// to 100% while 3p-weekly is partially used). Treat full + empty resetTime
 	// as ready rather than unknown.
 	if resetTime == "" && val >= 1.0 {
-		friendly = "已就绪"
+		friendly = "Ready"
 	}
 	return &QuotaMetric{
 		RemainingFraction: val,
@@ -489,7 +489,7 @@ func placeholderReadyMetric() *QuotaMetric {
 	return &QuotaMetric{
 		RemainingFraction: 1.0,
 		RemainingPercent:  100,
-		ResetFriendly:     "就绪",
+		ResetFriendly:     "Ready",
 		IsPlaceholder:     true,
 	}
 }

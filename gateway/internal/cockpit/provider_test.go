@@ -152,14 +152,14 @@ func TestFormatResetFriendly(t *testing.T) {
 	now := time.Now()
 
 	// 1. Empty string
-	if got := formatResetFriendly(""); got != "未知" {
-		t.Errorf("expected '未知', got '%s'", got)
+	if got := formatResetFriendly(""); got != "Unknown" {
+		t.Errorf("expected 'Unknown', got '%s'", got)
 	}
 
 	// 2. Past time (already reset)
 	past := now.Add(-5 * time.Minute).Format(time.RFC3339)
-	if got := formatResetFriendly(past); got != "已就绪" {
-		t.Errorf("expected '已就绪', got '%s'", got)
+	if got := formatResetFriendly(past); got != "Ready" {
+		t.Errorf("expected 'Ready', got '%s'", got)
 	}
 
 	// 3. Less than 24h: 7h 3m
@@ -196,8 +196,8 @@ func TestMakeMetricFullQuotaWithoutResetTimeIsReady(t *testing.T) {
 	if m.RemainingPercent != 100.0 {
 		t.Errorf("expected RemainingPercent 100.0, got %v", m.RemainingPercent)
 	}
-	if m.ResetFriendly != "已就绪" {
-		t.Errorf("expected ResetFriendly '已就绪' for full bucket without resetTime, got %q", m.ResetFriendly)
+	if m.ResetFriendly != "Ready" {
+		t.Errorf("expected ResetFriendly 'Ready' for full bucket without resetTime, got %q", m.ResetFriendly)
 	}
 	if m.ResetTime != "" {
 		t.Errorf("expected empty ResetTime, got %q", m.ResetTime)
@@ -205,15 +205,15 @@ func TestMakeMetricFullQuotaWithoutResetTimeIsReady(t *testing.T) {
 
 	// Whitespace-only resetTime at full quota should also resolve to ready.
 	mWS := makeMetric(&full, "   ")
-	if mWS == nil || mWS.ResetFriendly != "已就绪" || mWS.ResetTime != "" {
+	if mWS == nil || mWS.ResetFriendly != "Ready" || mWS.ResetTime != "" {
 		t.Errorf("expected whitespace resetTime at 100%% to normalize to ready, got %+v", mWS)
 	}
 
 	// Partial quota without resetTime must still report unknown.
 	partial := 0.8
 	mPartial := makeMetric(&partial, "")
-	if mPartial == nil || mPartial.ResetFriendly != "未知" {
-		t.Errorf("expected ResetFriendly '未知' for partial bucket without resetTime, got %+v", mPartial)
+	if mPartial == nil || mPartial.ResetFriendly != "Unknown" {
+		t.Errorf("expected ResetFriendly 'Unknown' for partial bucket without resetTime, got %+v", mPartial)
 	}
 
 	// Full quota with an explicit future resetTime preserves the formatted countdown.

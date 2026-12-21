@@ -12,6 +12,7 @@ import ai.opencode.feature.session.R
 import ai.opencode.server.mgy.MgyQuota
 import ai.opencode.server.mgy.MgyQuotaWindow
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -104,7 +105,14 @@ private fun QuotaGauge(style: QuotaGaugeStyle, label: String, window: MgyQuotaWi
             progress = animated,
             tint = tint,
         )
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+        DropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false },
+            shape = RoundedCornerShape(12.dp),
+            containerColor = colors.canvas,
+            shadowElevation = 8.dp,
+            border = BorderStroke(1.dp, colors.border),
+        ) {
             DropdownMenuItem(
                 text = {
                     Column {
@@ -114,9 +122,14 @@ private fun QuotaGauge(style: QuotaGaugeStyle, label: String, window: MgyQuotaWi
                             style = OpenCodeTextStyles.footnote,
                             color = colors.secondaryText,
                         )
-                        window.resetFriendly?.takeIf { it.isNotBlank() }?.let { reset ->
+                        val sanitizedReset = when (val raw = window.resetFriendly?.trim().orEmpty()) {
+                            "已就绪", "就绪" -> "Ready"
+                            "未知" -> "Unknown"
+                            else -> raw
+                        }
+                        if (sanitizedReset.isNotEmpty()) {
                             Text(
-                                stringResource(R.string.session_quota_reset, reset),
+                                stringResource(R.string.session_quota_reset, sanitizedReset),
                                 style = OpenCodeTextStyles.footnote,
                                 color = colors.secondaryText,
                             )

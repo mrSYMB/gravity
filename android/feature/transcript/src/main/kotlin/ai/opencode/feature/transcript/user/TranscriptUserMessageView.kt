@@ -116,12 +116,15 @@ private fun UserMessage(
         if (parsedBricks == null) pendingBricksFromQuotes(message.id, message.quotes, message.displayText) else null
     }
     val effectiveBricks = parsedBricks ?: pendingBricks?.parsed
-    val effectiveBrickImages = if (parsedBricks != null) message.images else pendingBricks?.images.orEmpty()
     val displayQuotes = remember(message.quotes, pendingBricks) {
         if (pendingBricks != null) message.quotes.filterNot { it.isBrick } else message.quotes
     }
-    val claimedIndices = remember(parsedBricks) {
-        parsedBricks?.claimedImageIndices().orEmpty()
+    val quoteMedia = remember(displayQuotes, message.displayText, message.id) {
+        parseQuoteBrickMedia(displayQuotes, message.displayText, message.id)
+    }
+    val effectiveBrickImages = if (pendingBricks != null) pendingBricks.images else message.images
+    val claimedIndices = remember(parsedBricks, quoteMedia) {
+        claimedBrickImageIndices(parsedBricks, quoteMedia)
     }
     val topImages = remember(message.images, claimedIndices) {
         if (claimedIndices.isEmpty()) message.images else message.images.filterIndexed { i, _ -> i !in claimedIndices }

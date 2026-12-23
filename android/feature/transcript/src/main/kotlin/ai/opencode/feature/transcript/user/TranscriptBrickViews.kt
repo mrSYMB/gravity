@@ -70,15 +70,41 @@ internal data class ParsedBrickMessage(
     val trailingText: String,
 )
 
-internal fun ParsedBrickMessage.resolvedImageIndices(brick: ParsedTranscriptBrick): List<Int> {
-    val allFileIndices = bricks.flatMap { it.fileIndices }.toSet()
-    return brick.imageIndices.map { attIdx -> (attIdx - allFileIndices.count { it < attIdx }).coerceAtLeast(0) }
-}
+internal fun ParsedBrickMessage.resolvedImageIndices(brick: ParsedTranscriptBrick): List<Int> =
+    resolvedAttachmentImageIndices(brick.imageIndices, bricks.flatMap { it.fileIndices }.toSet())
+
+internal fun resolvedAttachmentImageIndices(imageIndices: List<Int>, allFileIndices: Set<Int>): List<Int> =
+    imageIndices.map { attIdx -> (attIdx - allFileIndices.count { it < attIdx }).coerceAtLeast(0) }
 
 internal fun ParsedBrickMessage.claimedImageIndices(): Set<Int> =
     bricks.flatMap { resolvedImageIndices(it) }.toSet()
 
+internal fun claimedBrickImageIndices(
+    parsedBricks: ParsedBrickMessage?,
+    quoteMedia: List<ParsedQuoteBrickMedia>,
+): Set<Int> {
+    val allFileIndices = buildSet {
+        parsedBricks?.bricks?.forEach { addAll(it.fileIndices) }
+        quoteMedia.forEach { addAll(it.fileIndices) }
+    }
+    return buildSet {
+        parsedBricks?.bricks?.forEach { addAll(resolvedAttachmentImageIndices(it.imageIndices, allFileIndices)) }
+        quoteMedia.forEach { addAll(resolvedAttachmentImageIndices(it.imageIndices, allFileIndices)) }
+    }
+}
+
+internal data class ParsedQuoteBrickMedia(
+    val cleanedComment: String,
+    val imageIndices: List<Int> = emptyList(),
+    val fileIndices: List<Int> = emptyList(),
+    val fileLabels: List<String> = emptyList(),
+    val fileSizes: List<String?> = emptyList(),
+    val filePaths: List<String?> = emptyList(),
+    val pendingImages: List<OpenCodeImageAttachment> = emptyList(),
+)
+
 private val BRICK_HEADER_REGEX = Regex("""(?m)^\[Brick\s+(\d+)(?:\s+[—-]\s+(.+?))?\][ \t]*""")
+private val QUOTE_ATTACHED_HEADER_REGEX = Regex("""(?m)^\[Attached to quote:\s*(.+?)\][ \t]*(?:\r?\n|$)""")
 private val BRICK_IMAGE_REGEX = Regex("""Image\s+#(\d+)(?:\s*\([^)]*\))?""")
 private val BRICK_FILE_REGEX = Regex("""File\s+#(\d+)(?:\s*\((.+?)\)(?=\s*(?:,\s*(?:Image|File)\s+#|$)))?""")
 private val GATEWAY_ATTACHMENT_FOOTER_REGEX =
@@ -89,18 +115,87 @@ private val BLANK_LINE_REGEX = Regex("""\r?\n\r?\n""")
 
 private data class FooterAttachmentEntry(val path: String?, val size: String?)
 
+private fun extractFooterAttachmentEntries(text: String): Pair<List<FooterAttachmentEntry>, String> {
+    val footerMatch = GATEWAY_ATTACHMENT_FOOTER_REGEX.find(text) ?: return emptyList<FooterAttachmentEntry>() to text
+    val entries = GATEWAY_ATTACHMENT_LINE_REGEX.findAll(footerMatch.value).map { match ->
+        FooterAttachmentEntry(
+            path = match.groupValues[1].trim().takeIf { it.isNotEmpty() },
+            size = match.groupValues[2].trim().takeIf { it.isNotEmpty() },
+        )
+    }.toList()
+    return entries to text.substring(0, footerMatch.range.first)
+}
+
+internal fun stripGatewayAttachmentFooter(text: String): String =
+    extractFooterAttachmentEntries(text).second
+
+internal fun parseQuoteBrickMedia(
+    quotes: List<OpenCodeQuote>,
+    rawText: String,
+    messageID: String?,
+): List<ParsedQuoteBrickMedia> {
+    if (quotes.isEmpty()) return emptyList()
+    val (extractedEntries, _) = extractFooterAttachmentEntries(rawText)
+    var entryCursor = 0
+    return quotes.mapIndexed { quoteIndex, quote ->
+        val rawComment = quote.comment?.replace(Regex("""^@\[Quote\]\s*"""), "").orEmpty()
+        val headerMatch = QUOTE_ATTACHED_HEADER_REGEX.find(rawComment)
+        if (headerMatch != null) {
+            val meta = headerMatch.groupValues[1]
+            val imageIndices = BRICK_IMAGE_REGEX.findAll(meta)
+                .mapNotNull { it.groupValues[1].toIntOrNull()?.minus(1)?.takeIf { idx -> idx >= 0 } }
+                .distinct()
+                .toList()
+            val fileMatches = BRICK_FILE_REGEX.findAll(meta).toList()
+            val fileIndices = fileMatches
+                .mapNotNull { it.groupValues[1].toIntOrNull()?.minus(1)?.takeIf { idx -> idx >= 0 } }
+                .distinct()
+                .toList()
+            val fileLabels = fileMatches
+                .map { it.groupValues[2].trim().ifEmpty { "File" } }
+                .toList()
+            val entriesForQuote = fileLabels.map { extractedEntries.getOrNull(entryCursor++) }
+            val cleaned = rawComment.removeRange(headerMatch.range).trim()
+            ParsedQuoteBrickMedia(
+                cleanedComment = cleaned,
+                imageIndices = imageIndices,
+                fileIndices = fileIndices,
+                fileLabels = fileLabels,
+                fileSizes = entriesForQuote.map { it?.size },
+                filePaths = entriesForQuote.map { it?.path },
+            )
+        } else {
+            val pendingImages = ArrayList<OpenCodeImageAttachment>()
+            val fileLabels = ArrayList<String>()
+            val fileSizes = ArrayList<String?>()
+            quote.attachments.forEachIndexed { attIdx, att ->
+                if (att.isImage) {
+                    pendingImages += OpenCodeImageAttachment(
+                        id = "${messageID.orEmpty()}-pending-quote-${quoteIndex + 1}-img-$attIdx",
+                        data = att.data,
+                        mediaHash = att.mediaHash,
+                        name = att.name,
+                        mime = att.mime,
+                        byteCount = att.byteCount,
+                    )
+                } else {
+                    fileLabels += att.name?.takeIf { it.isNotBlank() } ?: "File"
+                    fileSizes += formatPendingByteSize(att.byteCount)
+                }
+            }
+            ParsedQuoteBrickMedia(
+                cleanedComment = rawComment.trim(),
+                fileLabels = fileLabels,
+                fileSizes = fileSizes,
+                pendingImages = pendingImages,
+            )
+        }
+    }
+}
+
 internal fun parseTranscriptBricks(text: String): ParsedBrickMessage? {
     if (!text.contains("[Brick ")) return null
-    val footerMatch = GATEWAY_ATTACHMENT_FOOTER_REGEX.find(text)
-    val extractedEntries = footerMatch?.let { m ->
-        GATEWAY_ATTACHMENT_LINE_REGEX.findAll(m.value).map { match ->
-            FooterAttachmentEntry(
-                path = match.groupValues[1].trim().takeIf { it.isNotEmpty() },
-                size = match.groupValues[2].trim().takeIf { it.isNotEmpty() },
-            )
-        }.toList()
-    }.orEmpty()
-    val cleanText = if (footerMatch != null) text.substring(0, footerMatch.range.first) else text
+    val (extractedEntries, cleanText) = extractFooterAttachmentEntries(text)
     val matches = BRICK_HEADER_REGEX.findAll(cleanText).toList()
     if (matches.isEmpty()) return null
 
@@ -260,13 +355,23 @@ internal fun TranscriptBrickBubble(
         ChatBubbleStyle.OledHairline -> colors.text.copy(alpha = 0.22f)
         ChatBubbleStyle.TerminalMono -> colors.border
     }
-    val copyText = remember(rawText, quotes) {
+    val quoteMedia = remember(quotes, rawText, messageID) {
+        parseQuoteBrickMedia(quotes, rawText, messageID)
+    }
+    val allFileIndices = remember(parsed, quoteMedia) {
+        buildSet {
+            parsed?.bricks?.forEach { addAll(it.fileIndices) }
+            quoteMedia.forEach { addAll(it.fileIndices) }
+        }
+    }
+    val copyText = remember(rawText, quotes, quoteMedia) {
         val parts = ArrayList<String>()
-        for (quote in quotes) {
-            val cleaned = quote.comment?.replace(Regex("""^@\[Quote\]\s*"""), "")?.trim().orEmpty()
+        quotes.forEachIndexed { idx, quote ->
+            val cleaned = quoteMedia.getOrNull(idx)?.cleanedComment.orEmpty()
             parts += if (cleaned.isNotEmpty()) "${quote.text.trim()}\n$cleaned" else quote.text.trim()
         }
-        if (rawText.isNotBlank()) parts += rawText.trim()
+        val strippedRaw = stripGatewayAttachmentFooter(rawText).trim()
+        if (strippedRaw.isNotEmpty()) parts += strippedRaw
         parts.filter { it.isNotEmpty() }.joinToString("\n\n")
     }
     val hasMenu = !isPending && (copyText.isNotEmpty() || onRevertToHere != null)
@@ -306,16 +411,31 @@ internal fun TranscriptBrickBubble(
                     verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     quotes.forEachIndexed { quoteIndex, quote ->
+                        val qm = quoteMedia.getOrNull(quoteIndex)
+                        val quoteImages = if (qm != null && qm.pendingImages.isNotEmpty()) {
+                            qm.pendingImages
+                        } else {
+                            resolvedAttachmentImageIndices(qm?.imageIndices.orEmpty(), allFileIndices).mapNotNull { allImages.getOrNull(it) }
+                        }
                         CompactQuoteBrickSection(
+                            messageID = messageID,
                             number = quoteIndex + 1,
                             quote = quote,
+                            cleanedComment = qm?.cleanedComment.orEmpty(),
+                            images = quoteImages,
+                            fileLabels = qm?.fileLabels.orEmpty(),
+                            fileSizes = qm?.fileSizes.orEmpty(),
+                            filePaths = qm?.filePaths.orEmpty(),
                             bubbleStyle = bubbleStyle,
+                            isPending = isPending,
+                            onPreviewImage = onPreviewImage,
+                            onOpenFile = onOpenFile,
                             onOpen = { openedQuote = quote },
                             onLongClick = if (hasMenu) ({ menu = true }) else null,
                         )
                     }
                     parsed?.bricks?.forEachIndexed { brickIndex, brick ->
-                        val brickImages = parsed.resolvedImageIndices(brick).mapNotNull { allImages.getOrNull(it) }
+                        val brickImages = resolvedAttachmentImageIndices(brick.imageIndices, allFileIndices).mapNotNull { allImages.getOrNull(it) }
                         CompactBrickSection(
                             messageID = messageID,
                             brick = brick.copy(number = quotes.size + brickIndex + 1),
@@ -327,7 +447,7 @@ internal fun TranscriptBrickBubble(
                         )
                     }
                     val trailingText = parsed?.trailingText?.takeIf { it.isNotEmpty() }
-                        ?: rawText.takeIf { parsed == null && it.isNotBlank() }?.trim()
+                        ?: stripGatewayAttachmentFooter(rawText).trim().takeIf { parsed == null && it.isNotEmpty() }
                     if (trailingText != null) {
                         TranscriptBrickDottedLine(colors.text.copy(alpha = 0.14f))
                         val textStyle = if (bubbleStyle == ChatBubbleStyle.TerminalMono) {
@@ -360,16 +480,24 @@ internal fun TranscriptBrickBubble(
 
 @Composable
 private fun CompactQuoteBrickSection(
+    messageID: String?,
     number: Int,
     quote: OpenCodeQuote,
+    cleanedComment: String,
+    images: List<OpenCodeImageAttachment>,
+    fileLabels: List<String>,
+    fileSizes: List<String?>,
+    filePaths: List<String?>,
     bubbleStyle: ChatBubbleStyle,
+    isPending: Boolean,
+    onPreviewImage: (TranscriptImagePreview) -> Unit,
+    onOpenFile: ((AgentFileReference) -> Unit)?,
     onOpen: () -> Unit,
     onLongClick: (() -> Unit)?,
 ) {
     val colors = OpenCodeTheme.colors
     val cardShape = RoundedCornerShape(12.dp)
     val dotColor = colors.text.copy(alpha = 0.05f)
-    val cleanedComment = quote.comment?.replace(Regex("""^@\[Quote\]\s*"""), "")?.trim().orEmpty()
     val textStyle = if (bubbleStyle == ChatBubbleStyle.TerminalMono) {
         UserBubbleTextStyle.copy(fontFamily = FontFamily.Monospace, fontSize = 13.5.sp, lineHeight = 19.sp)
     } else {
@@ -421,18 +549,24 @@ private fun CompactQuoteBrickSection(
                 modifier = Modifier.weight(1f),
             )
         }
-        if (cleanedComment.isNotEmpty()) {
+        if (cleanedComment.isNotEmpty() || images.isNotEmpty() || fileLabels.isNotEmpty()) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(colors.text.copy(alpha = 0.12f)))
-            Text(
-                text = cleanedComment,
-                style = textStyle,
-                color = colors.text,
+            BrickMediaAndBody(
+                imageScopeID = "$messageID-quote-$number",
+                body = cleanedComment,
+                images = images,
+                fileLabels = fileLabels,
+                fileSizes = fileSizes,
+                filePaths = filePaths,
+                textStyle = textStyle,
+                isPending = isPending,
+                onPreviewImage = onPreviewImage,
+                onOpenFile = onOpenFile,
             )
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CompactBrickSection(
     messageID: String?,
@@ -473,114 +607,143 @@ private fun CompactBrickSection(
             }
             .padding(horizontal = 12.dp, vertical = 9.dp),
     ) {
-        when {
-            images.size == 1 && brick.fileLabels.isEmpty() -> {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (brick.body.isNotEmpty()) {
-                        Text(
-                            text = brick.body,
-                            style = textStyle,
-                            color = colors.text,
-                            modifier = Modifier.weight(1f),
-                        )
-                    } else {
-                        Box(Modifier.weight(1f))
-                    }
-                    UserImageAttachmentTile(
-                        messageID = "$messageID-brick-${brick.number}",
-                        images = images,
-                        attachment = images[0],
-                        index = 0,
-                        side = 44.dp,
-                        corners = UserSurfaceCorners.round,
-                        isPending = isPending,
-                        onPreviewImage = onPreviewImage,
-                    )
-                }
-            }
+        BrickMediaAndBody(
+            imageScopeID = "$messageID-brick-${brick.number}",
+            body = brick.body,
+            images = images,
+            fileLabels = brick.fileLabels,
+            fileSizes = brick.fileSizes,
+            filePaths = brick.filePaths,
+            textStyle = textStyle,
+            isPending = isPending,
+            onPreviewImage = onPreviewImage,
+            onOpenFile = onOpenFile,
+        )
+    }
+}
 
-            images.isEmpty() && brick.fileLabels.isEmpty() -> {
-                if (brick.body.isNotEmpty()) {
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BrickMediaAndBody(
+    imageScopeID: String,
+    body: String,
+    images: List<OpenCodeImageAttachment>,
+    fileLabels: List<String>,
+    fileSizes: List<String?>,
+    filePaths: List<String?>,
+    textStyle: androidx.compose.ui.text.TextStyle,
+    isPending: Boolean,
+    onPreviewImage: (TranscriptImagePreview) -> Unit,
+    onOpenFile: ((AgentFileReference) -> Unit)?,
+) {
+    val colors = OpenCodeTheme.colors
+    when {
+        images.size == 1 && fileLabels.isEmpty() -> {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (body.isNotEmpty()) {
                     Text(
-                        text = brick.body,
+                        text = body,
+                        style = textStyle,
+                        color = colors.text,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    Box(Modifier.weight(1f))
+                }
+                UserImageAttachmentTile(
+                    messageID = imageScopeID,
+                    images = images,
+                    attachment = images[0],
+                    index = 0,
+                    side = 44.dp,
+                    corners = UserSurfaceCorners.round,
+                    isPending = isPending,
+                    onPreviewImage = onPreviewImage,
+                )
+            }
+        }
+
+        images.isEmpty() && fileLabels.isEmpty() -> {
+            if (body.isNotEmpty()) {
+                Text(
+                    text = body,
+                    style = textStyle,
+                    color = colors.text,
+                )
+            }
+        }
+
+        else -> {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (body.isNotEmpty()) {
+                    Text(
+                        text = body,
                         style = textStyle,
                         color = colors.text,
                     )
                 }
-            }
 
-            else -> {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    if (brick.body.isNotEmpty()) {
-                        Text(
-                            text = brick.body,
-                            style = textStyle,
-                            color = colors.text,
+                    val thumbSide = if (fileLabels.isEmpty()) 38.dp else 36.dp
+                    images.forEachIndexed { index, attachment ->
+                        UserImageAttachmentTile(
+                            messageID = imageScopeID,
+                            images = images,
+                            attachment = attachment,
+                            index = index,
+                            side = thumbSide,
+                            corners = UserSurfaceCorners.round,
+                            isPending = isPending,
+                            onPreviewImage = onPreviewImage,
                         )
                     }
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        val thumbSide = if (brick.fileLabels.isEmpty()) 38.dp else 36.dp
-                        images.forEachIndexed { index, attachment ->
-                            UserImageAttachmentTile(
-                                messageID = "$messageID-brick-${brick.number}",
-                                images = images,
-                                attachment = attachment,
-                                index = index,
-                                side = thumbSide,
-                                corners = UserSurfaceCorners.round,
-                                isPending = isPending,
-                                onPreviewImage = onPreviewImage,
-                            )
-                        }
-                        brick.fileLabels.forEachIndexed { fileIndex, name ->
-                            val sizeLabel = brick.fileSizes.getOrNull(fileIndex)
-                            val filePath = brick.filePaths.getOrNull(fileIndex)
-                            val pillShape = RoundedCornerShape(8.dp)
-                            Row(
-                                modifier = Modifier
-                                    .height(36.dp)
-                                    .clip(pillShape)
-                                    .background(colors.canvas.copy(alpha = 0.65f))
-                                    .border(1.dp, colors.border.copy(alpha = 0.85f), pillShape)
-                                    .then(
-                                        if (!isPending && onOpenFile != null && !filePath.isNullOrBlank()) {
-                                            Modifier.clickable(role = Role.Button) { onOpenFile(AgentFileReference(filePath)) }
-                                        } else {
-                                            Modifier
-                                        },
-                                    )
-                                    .padding(horizontal = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                OpenCodeIcon(SFSymbol.Doc, contentDescription = null, size = 12.dp, tint = colors.secondaryText)
-                                Text(
-                                    text = name,
-                                    style = OpenCodeTextStyles.caption2.copy(fontFamily = FontFamily.Monospace),
-                                    color = colors.text.copy(alpha = 0.9f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false),
+                    fileLabels.forEachIndexed { fileIndex, name ->
+                        val sizeLabel = fileSizes.getOrNull(fileIndex)
+                        val filePath = filePaths.getOrNull(fileIndex)
+                        val pillShape = RoundedCornerShape(8.dp)
+                        Row(
+                            modifier = Modifier
+                                .height(36.dp)
+                                .clip(pillShape)
+                                .background(colors.canvas.copy(alpha = 0.65f))
+                                .border(1.dp, colors.border.copy(alpha = 0.85f), pillShape)
+                                .then(
+                                    if (!isPending && onOpenFile != null && !filePath.isNullOrBlank()) {
+                                        Modifier.clickable(role = Role.Button) { onOpenFile(AgentFileReference(filePath)) }
+                                    } else {
+                                        Modifier
+                                    },
                                 )
-                                if (!sizeLabel.isNullOrBlank()) {
-                                    Text(
-                                        text = sizeLabel,
-                                        style = OpenCodeTextStyles.caption2.copy(fontFamily = FontFamily.Monospace),
-                                        color = colors.secondaryText,
-                                        maxLines = 1,
-                                    )
-                                }
+                                .padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            OpenCodeIcon(SFSymbol.Doc, contentDescription = null, size = 12.dp, tint = colors.secondaryText)
+                            Text(
+                                text = name,
+                                style = OpenCodeTextStyles.caption2.copy(fontFamily = FontFamily.Monospace),
+                                color = colors.text.copy(alpha = 0.9f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            if (!sizeLabel.isNullOrBlank()) {
+                                Text(
+                                    text = sizeLabel,
+                                    style = OpenCodeTextStyles.caption2.copy(fontFamily = FontFamily.Monospace),
+                                    color = colors.secondaryText,
+                                    maxLines = 1,
+                                )
                             }
                         }
                     }

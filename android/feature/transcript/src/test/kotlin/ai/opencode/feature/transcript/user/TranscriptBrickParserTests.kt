@@ -1,5 +1,7 @@
 package ai.opencode.feature.transcript.user
 
+import ai.opencode.server.model.OpenCodeOutgoingAttachment
+import ai.opencode.server.model.OpenCodeQuote
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -173,5 +175,62 @@ class TranscriptBrickParserTests {
         assertEquals(listOf(0), parsedMulti.resolvedImageIndices(parsedMulti.bricks[0]))
         assertEquals(listOf(1), parsedMulti.resolvedImageIndices(parsedMulti.bricks[1]))
         assertEquals(setOf(0, 1), parsedMulti.claimedImageIndices())
+    }
+
+    @Test
+    fun `parses attached image header inside quote brick and claims image index`() {
+        val quotes = listOf(
+            OpenCodeQuote(
+                text = "3. Подчистить экран «Темы»",
+                comment = "[Attached to quote: Image #1 (1000114564.png)]\nУбирай лишнее.",
+            ),
+        )
+        val media = parseQuoteBrickMedia(quotes, rawText = "", messageID = "msg-q1")
+        assertEquals(1, media.size)
+        assertEquals("Убирай лишнее.", media[0].cleanedComment)
+        assertEquals(listOf(0), media[0].imageIndices)
+        assertEquals(setOf(0), claimedBrickImageIndices(null, media))
+    }
+
+    @Test
+    fun `resolves mixed file and image inside quote brick using gateway footer`() {
+        val quotes = listOf(
+            OpenCodeQuote(
+                text = "Quoted block",
+                comment = "@[Quote] [Attached to quote: File #1 (log.txt), Image #2 (shot.png)]\nCheck both",
+            ),
+        )
+        val raw = """
+            📎 附件（已上传到本机，可直接读取）：
+            - C:/tmp/log.txt (txt, 14 KB)
+        """.trimIndent()
+        val media = parseQuoteBrickMedia(quotes, rawText = raw, messageID = "msg-q2")
+        assertEquals(1, media.size)
+        assertEquals("Check both", media[0].cleanedComment)
+        assertEquals(listOf("log.txt"), media[0].fileLabels)
+        assertEquals(listOf("14 KB"), media[0].fileSizes)
+        assertEquals(listOf("C:/tmp/log.txt"), media[0].filePaths)
+        assertEquals(listOf(0), resolvedAttachmentImageIndices(media[0].imageIndices, media[0].fileIndices.toSet()))
+        assertEquals(setOf(0), claimedBrickImageIndices(null, media))
+    }
+
+    @Test
+    fun `builds pending quote brick images and file labels from attachments`() {
+        val quotes = listOf(
+            OpenCodeQuote(
+                text = "Quoted text",
+                comment = "Pending comment",
+                attachments = listOf(
+                    OpenCodeOutgoingAttachment(data = byteArrayOf(1, 2, 3), mime = "image/png", name = "shot.png"),
+                    OpenCodeOutgoingAttachment(data = byteArrayOf(4, 5), mime = "text/plain", name = "notes.txt"),
+                ),
+            ),
+        )
+        val media = parseQuoteBrickMedia(quotes, rawText = "", messageID = "pending-1")
+        assertEquals(1, media.size)
+        assertEquals("Pending comment", media[0].cleanedComment)
+        assertEquals(1, media[0].pendingImages.size)
+        assertEquals("shot.png", media[0].pendingImages[0].name)
+        assertEquals(listOf("notes.txt"), media[0].fileLabels)
     }
 }

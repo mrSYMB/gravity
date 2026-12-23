@@ -947,6 +947,38 @@ class BackgroundWorkTests {
         assertEquals(listOf("${session.directory}:sh_1"), calls.value)
     }
 
+    @Test fun stoppingACapsuleToolShellUsesGravityIDAndHidesWhenEnded() = sessionTest { h ->
+        val runningTool = OpenCodeTranscriptItem.Tool(
+            id = "step-12-tool-call-1",
+            call = OpenCodeToolCall(
+                callID = "call-1",
+                messageID = "msg-1",
+                name = "bash",
+                status = OpenCodeToolCall.Status.Running,
+                input = OpenCodeJSONValue.Object(mapOf("command" to OpenCodeJSONValue.Str("sleep 100"))),
+                output = emptyList(),
+                metadata = mapOf(
+                    "mgyKind" to OpenCodeJSONValue.Str("terminal"),
+                    "stepIndex" to OpenCodeJSONValue.Number(12.0),
+                ),
+            ),
+        )
+        val initial = h.state(cachedItems = listOf(runningTool), isRunning = true)
+        val expectedID = "gravity:${session.id}:task-12"
+        assertEquals(listOf(expectedID), initial.capsuleShells.map { it.id })
+
+        val calls = LockIsolated(listOf<String>())
+        val store = h.store(initial) {
+            this[OpenCodeClient] = this[OpenCodeClient].copy(stopShell = { _, _, id -> calls.append(id) })
+        }
+        store.send(Action.BackgroundShellStopTapped(expectedID)) { it.copy(stoppingIDs = setOf(expectedID)) }
+        store.receive(Action.BackgroundShellStopFinished(expectedID, failed = false)) {
+            it.copy(stoppingIDs = emptySet(), shells = emptyList(), endedShellIDs = setOf(expectedID))
+        }
+        assertEquals(listOf(expectedID), calls.value)
+        assertTrue(store.state.capsuleShells.isEmpty())
+    }
+
     @Test fun aFailedShellStopSaysSo() = sessionTest { h ->
         val shell = OpenCodeShell(id = "sh_1", command = "bun dev", sessionID = session.id, isListed = true)
         val store = h.store(h.state().copy(shells = listOf(shell))) {

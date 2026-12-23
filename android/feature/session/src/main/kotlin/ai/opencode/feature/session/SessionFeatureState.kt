@@ -19,6 +19,7 @@ import ai.opencode.feature.voice.VoiceLabDemo
 import ai.opencode.feature.voice.VoiceReadiness
 import ai.opencode.feature.voice.VoiceRoute
 import ai.opencode.server.model.OpenCodeDelivery
+import ai.opencode.server.model.OpenCodeJSONValue
 import ai.opencode.server.model.OpenCodeModelRef
 import ai.opencode.server.model.OpenCodeOutgoingAttachment
 import ai.opencode.server.model.OpenCodeProject
@@ -97,6 +98,7 @@ val State.backgroundShells: List<OpenCodeShell>
         if (shells.isEmpty()) return emptyList()
         return shells.filter { shell ->
             if (shell.sessionID != sessionID) return@filter false
+            if (shell.id in endedShellIDs) return@filter false
             if (shell.isUserCommand) return@filter true
             val status = shellToolStatuses[shell.id] ?: return@filter shell.isListed
             status == OpenCodeToolCall.Status.Completed || status == OpenCodeToolCall.Status.Error
@@ -118,9 +120,16 @@ val State.capsuleShells: List<OpenCodeShell>
             val call = tool.call
             if (!call.isShell) return@mapNotNull null
             if (call.status != OpenCodeToolCall.Status.Running && call.status != OpenCodeToolCall.Status.Streaming) return@mapNotNull null
-            if (call.callID in knownIDs) return@mapNotNull null
+            val stepIndex = (call.metadata["stepIndex"] as? OpenCodeJSONValue.Number)?.value?.toInt()
+            val shellID = when {
+                call.callID.startsWith("gravity:") -> call.callID
+                stepIndex != null && stepIndex >= 0 && call.metadata["mgyKind"] != null ->
+                    "gravity:$sessionID:task-$stepIndex"
+                else -> call.callID
+            }
+            if (shellID in knownIDs || call.callID in knownIDs || shellID in endedShellIDs || call.callID in endedShellIDs) return@mapNotNull null
             OpenCodeShell(
-                id = call.callID,
+                id = shellID,
                 command = call.subtitle ?: call.displayName,
                 sessionID = sessionID,
                 isListed = true,

@@ -1478,6 +1478,36 @@ func TestHandleCascadeTaskStop_CamelAndSnakeCase(t *testing.T) {
 	}
 }
 
+func TestHandleCascadeTaskStop_AlreadyCompletedReturns404(t *testing.T) {
+	mockUpstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/exa.language_server_pb.LanguageServerService/CancelCascadeSteps" {
+			w.WriteHeader(http.StatusPreconditionFailed)
+			w.Write([]byte(`{"code":"failed_precondition","message":"step already completed"}`))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer mockUpstream.Close()
+
+	port := mockUpstream.Listener.Addr().(*net.TCPAddr).Port
+	p := NewProxy(inspector.NewInspector(10 * time.Second))
+	p.mediumClient = mockUpstream.Client()
+	p.updateUpstream(inspector.InstanceInfo{
+		PID:       1234,
+		Port:      port,
+		CSRFToken: "test-token",
+		IsHealthy: true,
+	})
+
+	req := httptest.NewRequest(http.MethodPost, "/gateway/cascade/task/stop", strings.NewReader(`{"cascadeId":"cas-1","taskId":"task-10"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	p.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for already completed step, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestGetAllCascadeTrajectoriesSummaryOverridesPromptFallback(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

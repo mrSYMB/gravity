@@ -1542,6 +1542,23 @@ func (p *Proxy) handleCascadeTaskStop(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := p.CancelCascadeStep(cascadeID, stepIndex, port, token); err != nil {
+		lowerErr := strings.ToLower(err.Error())
+		if strings.Contains(lowerErr, "not_found") ||
+			strings.Contains(lowerErr, "not found") ||
+			strings.Contains(lowerErr, "failed_precondition") ||
+			strings.Contains(lowerErr, "not running") ||
+			strings.Contains(lowerErr, "already") ||
+			strings.Contains(lowerErr, "completed") ||
+			strings.Contains(lowerErr, "finished") ||
+			strings.Contains(lowerErr, "canceled") ||
+			strings.Contains(lowerErr, "cancelled") {
+			ClearTrajectoryCache(cascadeID)
+			MarkCascadeMutated(cascadeID, 4*time.Second)
+			ClearPendingMessagesCache(cascadeID)
+			p.notifyStreamTouch(cascadeID)
+			writeJSONError(w, "no matching running task found", http.StatusNotFound)
+			return
+		}
 		slog.Warn(fmt.Sprintf("[Proxy] CancelCascadeStep failed (cascade: %s, step: %d)", cascadeID, stepIndex), "err", err)
 		writeJSONError(w, "cancel step failed: "+err.Error(), http.StatusInternalServerError)
 		return

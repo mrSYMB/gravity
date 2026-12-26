@@ -225,7 +225,7 @@ func searchConversationsViaSQLiteCLI(ctx context.Context, dbPath, query string, 
 	for _, r := range rows {
 		title := r.Title
 		if title == "" {
-			title = "未命名会话"
+			title = "Untitled conversation"
 		}
 		cleanSnip, ranges := parseFTSSnippetRanges(r.Snip)
 		out = append(out, ConversationSearchResult{
@@ -378,7 +378,7 @@ for r in rows:
         
     results.append({
         'cascadeId': cid,
-        'title': title or '未命名会话',
+        'title': title or 'Untitled conversation',
         'workspaceName': ws or '',
         'lastModifiedTime': str(mod_time) if mod_time else '',
         'snippet': clean_snip,
@@ -446,6 +446,9 @@ func FetchLocalConversationSummaries(ctx context.Context) (map[string]map[string
 	}
 
 	return summariesFlights.do(dbPath, func() (map[string]map[string]interface{}, error) {
+		flightCtx, flightCancel := context.WithTimeout(context.Background(), 4*time.Second)
+		defer flightCancel()
+
 		stamp := sqliteDBStamp(dbPath)
 		localStoreMu.RLock()
 		if cachedSummariesMap != nil && cachedSummariesDBPath == dbPath && (time.Since(cachedSummariesAt) < summariesCacheTTL || (stamp != "" && stamp == cachedSummariesStamp)) {
@@ -459,7 +462,7 @@ func FetchLocalConversationSummaries(ctx context.Context) (map[string]map[string
 		}
 		localStoreMu.RUnlock()
 
-		if sqliteRes, sqliteErr := fetchSummariesViaSQLiteCLI(ctx, dbPath); sqliteErr == nil && sqliteRes != nil {
+		if sqliteRes, sqliteErr := fetchSummariesViaSQLiteCLI(flightCtx, dbPath); sqliteErr == nil && sqliteRes != nil {
 			finalStamp := sqliteDBStamp(dbPath)
 			localStoreMu.Lock()
 			cachedSummariesMap = sqliteRes
@@ -555,17 +558,14 @@ for r in rows:
             "cascadeId": cid,
             "summary": preview or "",
             "annotations": {
-                "title": title or "未命名会话"
+                "title": title or "Untitled conversation"
             }
         }
     }
 sys.stdout.buffer.write(json.dumps(summaries, ensure_ascii=False).encode('utf-8'))
 `
 
-		execCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
-		defer cancel()
-
-		cmd := procutil.HideWindow(exec.CommandContext(execCtx, pyBin, "-c", pyScript, dbPath))
+		cmd := procutil.HideWindow(exec.CommandContext(flightCtx, pyBin, "-c", pyScript, dbPath))
 		cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8")
 		var outBuf, errBuf bytes.Buffer
 		cmd.Stdout = &outBuf
@@ -900,7 +900,7 @@ func fetchSummariesViaSQLiteCLI(ctx context.Context, dbPath string) (map[string]
 		}
 		title := r.Title
 		if title == "" {
-			title = "未命名会话"
+			title = "Untitled conversation"
 		}
 		res[r.ConversationID] = map[string]interface{}{
 			"cascadeId":            r.ConversationID,

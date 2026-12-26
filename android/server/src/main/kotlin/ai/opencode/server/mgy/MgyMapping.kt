@@ -380,7 +380,7 @@ internal object MgyMapping {
                     if (message.text.isNotBlank()) {
                         items += OpenCodeTranscriptItem.AssistantMarkdown(
                             id = message.id,
-                            text = message.text,
+                            text = rewriteAgentEmbeds(message.text),
                             inProgress = running && index == lastIndex,
                         )
                     }
@@ -417,10 +417,9 @@ internal object MgyMapping {
                 }
 
                 "error" -> {
-                    items += OpenCodeTranscriptItem.Notice(
+                    items += OpenCodeTranscriptItem.RunError(
                         id = message.id,
-                        text = message.text.ifBlank { message.errorKind ?: "Antigravity error" },
-                        isError = true,
+                        error = runError(message),
                     )
                 }
 
@@ -846,6 +845,75 @@ internal object MgyMapping {
             .filter { it.isNotBlank() }
             .joinToString("\n\n")
         return updated to finalText
+    }
+
+    internal fun runError(message: MgyMessage): OpenCodeRunError {
+        val type = when (message.errorKind?.trim()?.lowercase()) {
+            "context_overflow" -> "provider.invalid-request"
+            "rate_limit" -> "provider.rate-limit"
+            "quota" -> "provider.quota"
+            "auth" -> "provider.auth"
+            "timeout" -> "provider.timeout"
+            "overloaded", "server_error" -> "provider.internal"
+            "network", "transport" -> "provider.transport"
+            "content_filter" -> "provider.content-filter"
+            else -> "provider.unknown"
+        }
+        return OpenCodeRunError(
+            type = type,
+            message = message.text.ifBlank { message.errorKind ?: "Antigravity error" },
+        )
+    }
+
+    private val AGENT_EMBED_REGEX = Regex(
+        """<agent-embed\s+[^>]*src\s*=\s*["']([^"']+)["'][^>]*>(?:\s*</agent-embed>)?""",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+    )
+
+    internal fun rewriteAgentEmbeds(text: String): String {
+        if (!text.contains("agent-embed", ignoreCase = true)) return text
+        val lines = text.split('\n')
+        val out = StringBuilder(text.length)
+        var inFence = false
+        var fenceChar = '\u0000'
+        val buffer = StringBuilder()
+
+        fun flushBuffer() {
+            if (buffer.isEmpty()) return
+            val replaced = AGENT_EMBED_REGEX.replace(buffer.toString()) { match ->
+                val src = match.groupValues[1].trim()
+                val rawName = src.substringBefore('?').substringBefore('#')
+                    .replace('\\', '/')
+                    .substringAfterLast('/')
+                val label = runCatching { java.net.URLDecoder.decode(rawName, "UTF-8") }.getOrDefault(rawName)
+                    .ifBlank { "Embedded view" }
+                "[$label]($src)"
+            }
+            out.append(replaced)
+            buffer.setLength(0)
+        }
+
+        for ((idx, line) in lines.withIndex()) {
+            val withNewline = if (idx < lines.lastIndex) "$line\n" else line
+            val trimmed = line.trimStart()
+            val startsFence = trimmed.startsWith("```") || trimmed.startsWith("~~~")
+            if (!inFence && startsFence) {
+                flushBuffer()
+                inFence = true
+                fenceChar = trimmed[0]
+                out.append(withNewline)
+            } else if (inFence && trimmed.startsWith("$fenceChar$fenceChar$fenceChar")) {
+                inFence = false
+                fenceChar = '\u0000'
+                out.append(withNewline)
+            } else if (inFence) {
+                out.append(withNewline)
+            } else {
+                buffer.append(withNewline)
+            }
+        }
+        flushBuffer()
+        return out.toString()
     }
 
     private const val MAX_TOOL_TEXT = 20_000

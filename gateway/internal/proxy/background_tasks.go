@@ -110,7 +110,7 @@ func (p *Proxy) FetchGlobalBackgroundTasks(ctx context.Context, port int, token 
 			rawTasks[i].WorkspaceName = m.workspace
 		}
 		if rawTasks[i].ConversationTitle == "" {
-			rawTasks[i].ConversationTitle = "未命名会话"
+			rawTasks[i].ConversationTitle = "Untitled conversation"
 		}
 	}
 

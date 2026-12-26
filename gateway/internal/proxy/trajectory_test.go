@@ -774,6 +774,29 @@ func TestParseTrajectoryDetails_ErrorMessage(t *testing.T) {
 	}
 }
 
+func TestExtractErrorText_IncludesFullErrorWhenShortErrorEmpty(t *testing.T) {
+	var step TrajectoryStep
+	rawJSON := `{
+		"type": "CORTEX_STEP_TYPE_ERROR_MESSAGE",
+		"status": "CORTEX_STEP_STATUS_DONE",
+		"errorMessage": {
+			"error": {
+				"userErrorMessage": "Agent execution terminated due to error.",
+				"shortError": "",
+				"fullError": "failed to construct executor: plan & execute needs planner_config.plan_execute_config.execution_model"
+			},
+			"shouldShowUser": true
+		}
+	}`
+	if err := json.Unmarshal([]byte(rawJSON), &step); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	got := extractErrorText(step)
+	if !strings.Contains(got, "Agent execution terminated due to error.") || !strings.Contains(got, "execution_model") {
+		t.Fatalf("extractErrorText dropped fullError detail: got %q", got)
+	}
+}
+
 func TestParseTrajectoryDetails_HistoricalErrorResolved(t *testing.T) {
 	// Scenario matching LoRA session:
 	// Turn 1 had an error at step 1.

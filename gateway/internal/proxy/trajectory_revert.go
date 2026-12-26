@@ -237,15 +237,16 @@ func (p *Proxy) ExecuteRevert(cascadeID string, messageStepIndex int, targetInde
 		}
 	}
 	if !hasValidPlanModel(cfgObj) {
-		defaultModel := "gemini-3.8-flash-high"
+		defaultModel := defaultFallbackModelID()
 		defaultEnum := resolveModelEnum(defaultModel)
 		if defaultEnum == "" {
-			defaultEnum = "MODEL_PLACEHOLDER_M318"
+			defaultEnum = "MODEL_PLACEHOLDER_M532"
 		}
 		cfgObj = applyModelToCascadeConfig(cfgObj, defaultEnum, defaultModel)
 	} else {
 		cfgObj = ensureRequestedModelFromPlanModel(cfgObj)
 	}
+	stripServerExpandedCascadeConfig(cfgObj)
 
 	reqPayload, _ := json.Marshal(map[string]interface{}{
 		"cascadeId":        cascadeID,

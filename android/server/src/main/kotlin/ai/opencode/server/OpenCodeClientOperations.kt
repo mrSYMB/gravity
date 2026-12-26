@@ -97,6 +97,7 @@ data class OpenCodeTranscriptWindow(
     val context: OpenCodeContextReading,
     /** Present when the window came from a decoded wire payload: `next` is the older page's cursor. */
     val pageCursor: PageCursor?,
+    val observedModel: ai.opencode.server.model.OpenCodeModelRef? = null,
 ) {
     /**
      * [reachesStart]: the window holds the session's first message. V2 sends a `next` cursor even
@@ -118,7 +119,7 @@ suspend fun OpenCodeClient.transcriptWithContextUsageAndCursor(server: OpenCodeS
         val next = captured.cursor?.next
         // Missing cursor metadata is sufficient for the existing paging/title heuristics, not for erasing rows.
         val pageCursor = OpenCodeTranscriptWindow.PageCursor(next, next == null || captured.messageCount < limit, captured.cursor != null && next == null)
-        return OpenCodeTranscriptWindow(items, captured.reading, pageCursor)
+        return OpenCodeTranscriptWindow(items, captured.reading, pageCursor, captured.observedModel)
     }
     val fallback = try { contextUsage(server, sessionID) } catch (_: OpenCodeClientError) { OpenCodeContextReading.Inconclusive }
     return OpenCodeTranscriptWindow(items, fallback, null)

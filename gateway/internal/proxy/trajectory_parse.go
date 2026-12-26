@@ -737,7 +737,7 @@ func buildTrajectoryMessages(steps []TrajectoryStep) ([]CascadeMessageItem, int)
 				stepIdx := idx
 				label := wf.Description
 				if label == "" {
-					label = "动态工作流任务"
+					label = "Workflow task"
 				}
 				allMessages = append(allMessages, CascadeMessageItem{
 					ID:        fmt.Sprintf("workflow-step-%d", idx),

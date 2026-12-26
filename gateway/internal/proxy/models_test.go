@@ -922,10 +922,10 @@ func TestHandleModels_ExpandsOrchestratorFromMendelRoles(t *testing.T) {
 						"gemini-4-argon-low": {"displayName":"Gemini 4 Argon (Low)","model":"MODEL_PLACEHOLDER_M419","modelProvider":"MODEL_PROVIDER_GOOGLE","recommended":true,"supportsImages":true,"supportsThinking":true,"maxTokens":1048576},
 						"gemini-4-hydrogen-high": {"displayName":"Gemini 4 Hydrogen (High)","model":"MODEL_PLACEHOLDER_M525","modelProvider":"MODEL_PROVIDER_GOOGLE","recommended":true,"supportsImages":true,"supportsThinking":true,"maxTokens":1048576},
 						"gemini-4-hydrogen-xhigh": {"displayName":"Gemini 4 Hydrogen (XHigh)","model":"MODEL_PLACEHOLDER_M528","modelProvider":"MODEL_PROVIDER_GOOGLE","recommended":true,"supportsImages":true,"supportsThinking":true,"maxTokens":1048576},
-						"claude-opus-5-5-low": {"displayName":"Claude Opus 5.5 (Low)","model":"MODEL_PLACEHOLDER_M400","modelProvider":"MODEL_PROVIDER_ANTHROPIC","recommended":true,"supportsImages":true,"supportsThinking":true,"maxTokens":250000},
-						"claude-opus-5-5-medium": {"displayName":"Claude Opus 5.5 (Medium)","model":"MODEL_PLACEHOLDER_M401","modelProvider":"MODEL_PROVIDER_ANTHROPIC","recommended":true,"supportsImages":true,"supportsThinking":true,"maxTokens":250000},
-						"claude-opus-5-5-high": {"displayName":"Claude Opus 5.5 (High)","model":"MODEL_PLACEHOLDER_M402","modelProvider":"MODEL_PROVIDER_ANTHROPIC","recommended":true,"supportsImages":true,"supportsThinking":true,"maxTokens":250000},
-						"claude-sonnet-5-5-high": {"displayName":"Claude Sonnet 5.5 (High)","model":"MODEL_PLACEHOLDER_M405","modelProvider":"MODEL_PROVIDER_ANTHROPIC","recommended":true,"supportsImages":true,"supportsThinking":true,"maxTokens":250000},
+						"claude-opus-5-5-low": {"displayName":"Claude Opus 5.5 (Low)","model":"MODEL_PLACEHOLDER_M400","modelProvider":"MODEL_PROVIDER_ANTHROPIC","recommended":true,"supportsImages":true,"supportsThinking":true,"maxTokens":1000000},
+						"claude-opus-5-5-medium": {"displayName":"Claude Opus 5.5 (Medium)","model":"MODEL_PLACEHOLDER_M401","modelProvider":"MODEL_PROVIDER_ANTHROPIC","recommended":true,"supportsImages":true,"supportsThinking":true,"maxTokens":1000000},
+						"claude-opus-5-5-high": {"displayName":"Claude Opus 5.5 (High)","model":"MODEL_PLACEHOLDER_M402","modelProvider":"MODEL_PROVIDER_ANTHROPIC","recommended":true,"supportsImages":true,"supportsThinking":true,"maxTokens":1000000},
+						"claude-sonnet-5-5-high": {"displayName":"Claude Sonnet 5.5 (High)","model":"MODEL_PLACEHOLDER_M405","modelProvider":"MODEL_PROVIDER_ANTHROPIC","recommended":true,"supportsImages":true,"supportsThinking":true,"maxTokens":1000000},
 						"gemini-pro-orchestrator-neon": {"displayName":"Orchestrator (Neon)","model":"MODEL_PLACEHOLDER_M537","modelProvider":"MODEL_PROVIDER_GOOGLE","recommended":true,"supportsImages":true,"supportsThinking":true,"tagTitle":"New"},
 						"gemini-pro-orchestrator": {"displayName":"Orchestrator (Carbon)","model":"MODEL_PLACEHOLDER_M667","modelProvider":"MODEL_PROVIDER_GOOGLE","recommended":true,"supportsImages":true,"supportsThinking":true,"tagTitle":"New"},
 						"gemini-pro-orchestrator-argon": {"displayName":"Orchestrator (Argon)","model":"MODEL_PLACEHOLDER_M681","modelProvider":"MODEL_PROVIDER_GOOGLE","recommended":true,"supportsImages":true,"supportsThinking":true,"tagTitle":"New"}
@@ -1055,21 +1055,40 @@ func TestHandleModels_ExpandsOrchestratorFromMendelRoles(t *testing.T) {
 		t.Fatalf("unexpected customAgentSpec: %+v", msgPayload["customAgentSpec"])
 	}
 
-	// applyModelToCascadeConfig for Claude Opus 5.5 planner must clamp Claude checkpoint limits
+	// applyModelToCascadeConfig for 1M-context Claude Opus 5.5 planner must NOT clamp to legacy 250k limits
 	claudeOrchCfg := applyModelToCascadeConfig(cfg, "MODEL_PLACEHOLDER_M402", "gemini-pro-orchestrator-opus-5-5-high").(map[string]interface{})
 	cpCfg := claudeOrchCfg["checkpointConfig"].(map[string]interface{})
-	if cpCfg["maxTokenLimit"] != 160000 {
-		t.Errorf("claude orchestrator maxTokenLimit = %v, want 160000", cpCfg["maxTokenLimit"])
+	if cpCfg["isSync"] != true || cpCfg["useLastPlannerModel"] != true || cpCfg["maxTokenLimit"] == 160000 {
+		t.Errorf("claude 5.5 orchestrator checkpointConfig = %v, must not clamp to legacy 160000/isSync=false", cpCfg)
 	}
 	if claudeOrchCfg["plannerConfig"].(map[string]interface{})["planExecuteConfig"].(map[string]interface{})["executionModel"] != "MODEL_PLACEHOLDER_M525" {
 		t.Errorf("claude orchestrator executionModel unexpected: %v", claudeOrchCfg["plannerConfig"])
 	}
 
-	// Switching back to normal Gemini model must clear planExecuteConfig and restore checkpoint limits
-	normalCfg := applyModelToCascadeConfig(claudeOrchCfg, "MODEL_PLACEHOLDER_M532", "gemini-4-neon-high").(map[string]interface{})
+	// Legacy 250k Claude Opus 4.6 MUST still clamp to 160000/50000
+	claude46Cfg := applyModelToCascadeConfig(cfg, "MODEL_PLACEHOLDER_M26", "claude-opus-4-6-thinking").(map[string]interface{})
+	cp46 := claude46Cfg["checkpointConfig"].(map[string]interface{})
+	if cp46["maxTokenLimit"] != 160000 || cp46["tokenThreshold"] != 50000 {
+		t.Errorf("claude 4.6 checkpointConfig = %v, want maxTokenLimit=160000 tokenThreshold=50000", cp46)
+	}
+
+	// Switching from legacy 250k Claude 4.6 to 1M Claude 5.5 must restore 256000/140000
+	claude55Restored := applyModelToCascadeConfig(claude46Cfg, "MODEL_PLACEHOLDER_M402", "claude-opus-5-5-high").(map[string]interface{})
+	cp55 := claude55Restored["checkpointConfig"].(map[string]interface{})
+	if cp55["maxTokenLimit"] != 256000 || cp55["tokenThreshold"] != 140000 {
+		t.Errorf("claude 5.5 restored checkpointConfig = %v, want maxTokenLimit=256000 tokenThreshold=140000", cp55)
+	}
+
+	// Switching back to normal Gemini model must clear planExecuteConfig and declarativeMixinConfig, and restore 1M checkpoint limits
+	claude46PCfg := claude46Cfg["plannerConfig"].(map[string]interface{})
+	claude46PCfg["declarativeMixinConfig"] = map[string]interface{}{"components": []string{"plan_mode_gate"}}
+	normalCfg := applyModelToCascadeConfig(claude46Cfg, "MODEL_PLACEHOLDER_M532", "gemini-4-neon-high").(map[string]interface{})
 	normalPCfg := normalCfg["plannerConfig"].(map[string]interface{})
 	if _, stillHasPEC := normalPCfg["planExecuteConfig"]; stillHasPEC {
 		t.Errorf("planExecuteConfig must be removed when switching back to normal model, got %v", normalPCfg["planExecuteConfig"])
+	}
+	if _, stillHasMixin := normalPCfg["declarativeMixinConfig"]; stillHasMixin {
+		t.Errorf("declarativeMixinConfig must be removed when switching models, got %v", normalPCfg["declarativeMixinConfig"])
 	}
 	if normalCfg["checkpointConfig"].(map[string]interface{})["maxTokenLimit"] != 256000 {
 		t.Errorf("normal gemini maxTokenLimit = %v, want 256000", normalCfg["checkpointConfig"])

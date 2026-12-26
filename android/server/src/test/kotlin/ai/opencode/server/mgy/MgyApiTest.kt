@@ -1176,4 +1176,65 @@ class MgyApiTest {
         assertEquals("Trailing", pending.text)
     }
 
+    @Test
+    fun mapsErrorsToRunErrorPreservingFullDetails() {
+        val update = MgyStreamUpdate(
+            messages = listOf(
+                MgyMessage(
+                    id = "err-1",
+                    type = "error",
+                    errorKind = "context_overflow",
+                    text = "Agent execution terminated due to error.\nPrompt too long for window",
+                ),
+            ),
+        )
+        val item = MgyMapping.transcript(update).single() as OpenCodeTranscriptItem.RunError
+        assertEquals("err-1", item.id)
+        assertEquals("provider.invalid-request", item.error.type)
+        assertTrue(item.error.details.contains("Agent execution terminated due to error."))
+        assertTrue(item.error.details.contains("Prompt too long for window"))
+    }
+
+    @Test
+    fun rewritesMultilineAgentEmbedsOutsideCodeFences() {
+        val raw = """
+            Before
+            <agent-embed
+              src="file:///C:/Users/test/icon_concepts.html"></agent-embed>
+            ```html
+            <agent-embed src="file:///C:/ignored/example.html"></agent-embed>
+            ```
+            After
+        """.trimIndent()
+        val rewritten = MgyMapping.rewriteAgentEmbeds(raw)
+        assertTrue(rewritten.contains("[icon_concepts.html](file:///C:/Users/test/icon_concepts.html)"))
+        assertTrue(rewritten.contains("""<agent-embed src="file:///C:/ignored/example.html"></agent-embed>"""))
+    }
+
+    @Test
+    fun promotingQueuedMessageToSteerPreservesMedia() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"queuedMessages":[{"id":"q-99","clientMessageId":"orig-q-99","text":"Check this","media":["data:image/jpeg;base64,/9j/AA=="]}]}"""))
+        gateway.enqueue(MockResponse().setBody("""{}"""))
+        gateway.enqueue(MockResponse().setBody("""{}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "mgy", "token")
+            MgyOpenCodeClient.liveValue.setPendingInputDelivery(
+                server,
+                "ses-media",
+                "orig-q-99",
+                ai.opencode.server.model.OpenCodeDelivery.Steer,
+            )
+            gateway.takeRequest() // messages?limit=1
+            val sendReq = gateway.takeRequest()
+            assertEquals("/api/exa.language_server_pb.LanguageServerService/SendUserCascadeMessage", sendReq.path)
+            val body = sendReq.body.readUtf8()
+            assertTrue(body, body.contains(""""inlineData":"/9j/AA==""""))
+            assertTrue(body, body.contains(""""mimeType":"image/jpeg""""))
+        } finally {
+            gateway.shutdown()
+        }
+    }
+
 }

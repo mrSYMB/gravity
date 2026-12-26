@@ -4,7 +4,7 @@
     "title": "a",
     "status": "CASCADE_RUN_STATUS_IDLE",
     "hasError": false,
-    "duration": "1小时5分",
+    "duration": "1h 5m",
     "totalSteps": 2,
     "totalTools": 0,
     "workspaceUri": "",

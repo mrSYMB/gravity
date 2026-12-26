@@ -843,6 +843,97 @@ func (p *Proxy) knownCascadeStepCount(cascadeID string) int {
 	return best
 }
 
+type executorMetaItem struct {
+	CascadeConfig json.RawMessage `json:"cascadeConfig"`
+}
+
+func (p *Proxy) populateDirectTrajectoryMeta(cascadeID string, data *upstreamTrajectoryResp) {
+	if p == nil || data == nil || cascadeID == "" {
+		return
+	}
+	p.allTrajectories.mu.Lock()
+	rawEntry := p.allTrajectories.entries[cascadeID]
+	p.allTrajectories.mu.Unlock()
+	if len(rawEntry) > 0 {
+		var sum struct {
+			Summary     string `json:"summary"`
+			Annotations *struct {
+				Title                  string            `json:"title"`
+				LastUserViewTime       string            `json:"lastUserViewTime"`
+				PlanExecute            bool              `json:"planExecute,omitempty"`
+				SideQuestionCascadeIDs []string          `json:"sideQuestionCascadeIds,omitempty"`
+				SideQuestionTitles     map[string]string `json:"sideQuestionTitles,omitempty"`
+			} `json:"annotations"`
+			Workspaces []struct {
+				WorkspaceFolderAbsoluteUri string `json:"workspaceFolderAbsoluteUri"`
+			} `json:"workspaces"`
+			TrajectoryMetadata *struct {
+				ParentConversationID string                 `json:"parentConversationId"`
+				ProjectID            string                 `json:"projectId,omitempty"`
+				WorkspaceUris        []string               `json:"workspaceUris,omitempty"`
+				SourceMetadata       map[string]interface{} `json:"sourceMetadata,omitempty"`
+				SubagentSpec         *struct {
+					TypeName string `json:"typeName"`
+					Role     string `json:"role"`
+				} `json:"subagentSpec"`
+			} `json:"trajectoryMetadata"`
+			Status string `json:"status"`
+		}
+		if err := json.Unmarshal(rawEntry, &sum); err == nil {
+			if data.Trajectory.Summary == "" && sum.Summary != "" {
+				data.Trajectory.Summary = sum.Summary
+			}
+			if data.Status == "" && sum.Status != "" {
+				data.Status = sum.Status
+			}
+			if data.Trajectory.Annotations == nil && sum.Annotations != nil {
+				data.Trajectory.Annotations = sum.Annotations
+			}
+			if len(data.Trajectory.WorkspaceUris) == 0 {
+				if sum.TrajectoryMetadata != nil && len(sum.TrajectoryMetadata.WorkspaceUris) > 0 {
+					data.Trajectory.WorkspaceUris = append([]string(nil), sum.TrajectoryMetadata.WorkspaceUris...)
+				} else if len(sum.Workspaces) > 0 {
+					for _, ws := range sum.Workspaces {
+						if ws.WorkspaceFolderAbsoluteUri != "" {
+							data.Trajectory.WorkspaceUris = append(data.Trajectory.WorkspaceUris, ws.WorkspaceFolderAbsoluteUri)
+						}
+					}
+				}
+			}
+			if data.Trajectory.Metadata == nil && sum.TrajectoryMetadata != nil {
+				data.Trajectory.Metadata = &struct {
+					ParentConversationID string                 `json:"parentConversationId"`
+					ProjectID            string                 `json:"projectId,omitempty"`
+					SourceMetadata       map[string]interface{} `json:"sourceMetadata,omitempty"`
+					SubagentSpec         *struct {
+						TypeName string `json:"typeName"`
+						Role     string `json:"role"`
+					} `json:"subagentSpec"`
+				}{
+					ParentConversationID: sum.TrajectoryMetadata.ParentConversationID,
+					ProjectID:            sum.TrajectoryMetadata.ProjectID,
+					SourceMetadata:       sum.TrajectoryMetadata.SourceMetadata,
+					SubagentSpec:         sum.TrajectoryMetadata.SubagentSpec,
+				}
+			}
+		}
+	}
+	if data.Trajectory.Annotations == nil || strings.TrimSpace(data.Trajectory.Annotations.Title) == "" {
+		if t := readAnnotationTitle(cascadeID); t != "" {
+			if data.Trajectory.Annotations == nil {
+				data.Trajectory.Annotations = &struct {
+					Title                  string            `json:"title"`
+					LastUserViewTime       string            `json:"lastUserViewTime"`
+					PlanExecute            bool              `json:"planExecute,omitempty"`
+					SideQuestionCascadeIDs []string          `json:"sideQuestionCascadeIds,omitempty"`
+					SideQuestionTitles     map[string]string `json:"sideQuestionTitles,omitempty"`
+				}{}
+			}
+			data.Trajectory.Annotations.Title = t
+		}
+	}
+}
+
 func (p *Proxy) fetchAgentStateStepsPage(
 	ctx context.Context,
 	cascadeID string,
@@ -851,8 +942,24 @@ func (p *Proxy) fetchAgentStateStepsPage(
 	port int,
 	token string,
 ) (steps []TrajectoryStep, indices []uint32, totalLength int, status string, rawUpdateKeys []string, err error) {
+	steps, indices, totalLength, _, _, status, rawUpdateKeys, err = p.fetchAgentStatePage(
+		ctx, cascadeID, startIndex, endIndexExclusive, 0, 0, port, token,
+	)
+	return steps, indices, totalLength, status, rawUpdateKeys, err
+}
+
+func (p *Proxy) fetchAgentStatePage(
+	ctx context.Context,
+	cascadeID string,
+	stepsStart int,
+	stepsEndExclusive int,
+	execMetaStart int,
+	execMetaEndExclusive int,
+	port int,
+	token string,
+) (steps []TrajectoryStep, indices []uint32, totalLength int, execMetas []executorMetaItem, execMetaTotal int, status string, rawUpdateKeys []string, err error) {
 	if cascadeID == "" || port <= 0 {
-		return nil, nil, 0, "", nil, fmt.Errorf("missing cascadeId or upstream port")
+		return nil, nil, 0, nil, 0, "", nil, fmt.Errorf("missing cascadeId or upstream port")
 	}
 	if ctx == nil {
 		ctx = context.Background()
@@ -863,9 +970,9 @@ func (p *Proxy) fetchAgentStateStepsPage(
 	reqPayload := map[string]interface{}{
 		"conversationId":                      cascadeID,
 		"subscriberId":                        fmt.Sprintf("mgy-tail-%s-%d", shortCascadeID(cascadeID), time.Now().UnixNano()),
-		"initialStepsPageBounds":              map[string]int{"startIndex": startIndex, "endIndexExclusive": endIndexExclusive},
+		"initialStepsPageBounds":              map[string]int{"startIndex": stepsStart, "endIndexExclusive": stepsEndExclusive},
 		"initialGeneratorMetadatasPageBounds": map[string]int{"startIndex": 0, "endIndexExclusive": 0},
-		"initialExecutorMetadatasPageBounds":  map[string]int{"startIndex": 0, "endIndexExclusive": 0},
+		"initialExecutorMetadatasPageBounds":  map[string]int{"startIndex": execMetaStart, "endIndexExclusive": execMetaEndExclusive},
 	}
 
 	buf := GetSmallBuffer()
@@ -873,14 +980,14 @@ func (p *Proxy) fetchAgentStateStepsPage(
 	var header [5]byte
 	buf.Write(header[:])
 	if err := json.NewEncoder(buf).Encode(reqPayload); err != nil {
-		return nil, nil, 0, "", nil, err
+		return nil, nil, 0, nil, 0, "", nil, err
 	}
 	binary.BigEndian.PutUint32(buf.Bytes()[1:5], uint32(buf.Len()-5))
 
 	url := fmt.Sprintf("https://127.0.0.1:%d/exa.language_server_pb.LanguageServerService/StreamAgentStateUpdates", port)
 	req, err := http.NewRequestWithContext(chunkCtx, http.MethodPost, url, bytes.NewReader(buf.Bytes()))
 	if err != nil {
-		return nil, nil, 0, "", nil, err
+		return nil, nil, 0, nil, 0, "", nil, err
 	}
 	req.Header.Set("Content-Type", "application/connect+json")
 	req.Header.Set("Connect-Protocol-Version", "1")
@@ -894,125 +1001,169 @@ func (p *Proxy) fetchAgentStateStepsPage(
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, nil, 0, "", nil, err
+		return nil, nil, 0, nil, 0, "", nil, err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 16*1024))
-		return nil, nil, 0, "", nil, fmt.Errorf("StreamAgentStateUpdates returned %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
+		return nil, nil, 0, nil, 0, "", nil, fmt.Errorf("StreamAgentStateUpdates returned %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
 	}
 
 	if _, err := io.ReadFull(resp.Body, header[:]); err != nil {
-		return nil, nil, 0, "", nil, fmt.Errorf("failed to read StreamAgentStateUpdates frame: %w", err)
+		return nil, nil, 0, nil, 0, "", nil, fmt.Errorf("failed to read StreamAgentStateUpdates frame: %w", err)
 	}
 	flag := header[0]
 	length := binary.BigEndian.Uint32(header[1:5])
 	if length > maxConnectEnvelopeBytes {
-		return nil, nil, 0, "", nil, fmt.Errorf("failed to read StreamAgentStateUpdates frame: connect envelope too large: %d bytes", length)
+		return nil, nil, 0, nil, 0, "", nil, fmt.Errorf("failed to read StreamAgentStateUpdates frame: connect envelope too large: %d bytes", length)
 	}
 	frameReader := io.LimitReader(resp.Body, int64(length))
 	var jsonReader io.Reader = frameReader
 	if flag == 1 {
 		gz, gzErr := GetGzipReader(frameReader)
 		if gzErr != nil {
-			return nil, nil, 0, "", nil, fmt.Errorf("StreamAgentStateUpdates gzip failed: %w", gzErr)
+			return nil, nil, 0, nil, 0, "", nil, fmt.Errorf("StreamAgentStateUpdates gzip failed: %w", gzErr)
 		}
 		defer PutGzipReader(gz)
 		jsonReader = io.LimitReader(gz, maxConnectEnvelopeBytes)
 	} else if flag != 0 {
 		errBody, _ := io.ReadAll(io.LimitReader(frameReader, 16*1024))
-		return nil, nil, 0, "", nil, fmt.Errorf("StreamAgentStateUpdates ended with flag %d: %s", flag, strings.TrimSpace(string(errBody)))
+		return nil, nil, 0, nil, 0, "", nil, fmt.Errorf("StreamAgentStateUpdates ended with flag %d: %s", flag, strings.TrimSpace(string(errBody)))
 	}
 
-	steps, indices, totalLength, status, rawUpdateKeys, err = decodeAgentStateStepsUpdateStreaming(jsonReader)
+	steps, indices, totalLength, execMetas, execMetaTotal, status, rawUpdateKeys, err = decodeAgentStateUpdateStreaming(jsonReader)
 	_, _ = io.Copy(io.Discard, frameReader)
 	if err != nil {
-		return nil, nil, 0, "", nil, fmt.Errorf("failed to decode StreamAgentStateUpdates: %w", err)
+		return nil, nil, 0, nil, 0, "", nil, fmt.Errorf("failed to decode StreamAgentStateUpdates: %w", err)
 	}
-	return steps, indices, totalLength, status, rawUpdateKeys, nil
+	return steps, indices, totalLength, execMetas, execMetaTotal, status, rawUpdateKeys, nil
 }
 
 func decodeAgentStateStepsUpdateStreaming(r io.Reader) (steps []TrajectoryStep, indices []uint32, totalLength int, status string, rawUpdateKeys []string, err error) {
+	steps, indices, totalLength, _, _, status, rawUpdateKeys, err = decodeAgentStateUpdateStreaming(r)
+	return steps, indices, totalLength, status, rawUpdateKeys, err
+}
+
+func decodeAgentStateUpdateStreaming(r io.Reader) (steps []TrajectoryStep, indices []uint32, totalLength int, execMetas []executorMetaItem, execMetaTotal int, status string, rawUpdateKeys []string, err error) {
 	dec := json.NewDecoder(r)
 	tok, err := dec.Token()
 	if err != nil {
-		return nil, nil, 0, "", nil, err
+		return nil, nil, 0, nil, 0, "", nil, err
 	}
 	if tok == nil {
-		return nil, nil, 0, "", nil, nil
+		return nil, nil, 0, nil, 0, "", nil, nil
 	}
 	if delim, ok := tok.(json.Delim); !ok || delim != '{' {
-		return nil, nil, 0, "", nil, fmt.Errorf("expected top-level JSON object, got %v", tok)
+		return nil, nil, 0, nil, 0, "", nil, fmt.Errorf("expected top-level JSON object, got %v", tok)
 	}
 	for dec.More() {
 		keyTok, err := dec.Token()
 		if err != nil {
-			return nil, nil, 0, "", nil, err
+			return nil, nil, 0, nil, 0, "", nil, err
 		}
 		key, ok := keyTok.(string)
 		if !ok {
-			return nil, nil, 0, "", nil, fmt.Errorf("expected JSON object key, got %v", keyTok)
+			return nil, nil, 0, nil, 0, "", nil, fmt.Errorf("expected JSON object key, got %v", keyTok)
 		}
 		if key == "update" {
 			uTok, err := dec.Token()
 			if err != nil {
-				return nil, nil, 0, "", nil, err
+				return nil, nil, 0, nil, 0, "", nil, err
 			}
 			if uTok == nil {
 				continue
 			}
 			if d, ok := uTok.(json.Delim); !ok || d != '{' {
-				return nil, nil, 0, "", nil, fmt.Errorf("expected update JSON object, got %v", uTok)
+				return nil, nil, 0, nil, 0, "", nil, fmt.Errorf("expected update JSON object, got %v", uTok)
 			}
 			for dec.More() {
 				ukTok, err := dec.Token()
 				if err != nil {
-					return nil, nil, 0, "", nil, err
+					return nil, nil, 0, nil, 0, "", nil, err
 				}
 				uk, _ := ukTok.(string)
 				switch uk {
 				case "status":
 					if err := dec.Decode(&status); err != nil {
-						return nil, nil, 0, "", nil, err
+						return nil, nil, 0, nil, 0, "", nil, err
 					}
 				case "mainTrajectoryUpdate":
 					mtTok, err := dec.Token()
 					if err != nil {
-						return nil, nil, 0, "", nil, err
+						return nil, nil, 0, nil, 0, "", nil, err
 					}
 					if mtTok == nil {
 						continue
 					}
 					if d, ok := mtTok.(json.Delim); !ok || d != '{' {
-						return nil, nil, 0, "", nil, fmt.Errorf("expected mainTrajectoryUpdate object, got %v", mtTok)
+						return nil, nil, 0, nil, 0, "", nil, fmt.Errorf("expected mainTrajectoryUpdate object, got %v", mtTok)
 					}
 					for dec.More() {
 						mkTok, err := dec.Token()
 						if err != nil {
-							return nil, nil, 0, "", nil, err
+							return nil, nil, 0, nil, 0, "", nil, err
 						}
 						mk, _ := mkTok.(string)
+						if mk == "executorMetadatasUpdate" {
+							emTok, err := dec.Token()
+							if err != nil {
+								return nil, nil, 0, nil, 0, "", nil, err
+							}
+							if emTok == nil {
+								continue
+							}
+							if d, ok := emTok.(json.Delim); !ok || d != '{' {
+								return nil, nil, 0, nil, 0, "", nil, fmt.Errorf("expected executorMetadatasUpdate object, got %v", emTok)
+							}
+							for dec.More() {
+								ekTok, err := dec.Token()
+								if err != nil {
+									return nil, nil, 0, nil, 0, "", nil, err
+								}
+								ek, _ := ekTok.(string)
+								switch ek {
+								case "totalLength":
+									var tl uint32
+									if err := dec.Decode(&tl); err != nil {
+										return nil, nil, 0, nil, 0, "", nil, err
+									}
+									execMetaTotal = int(tl)
+								case "executorMetadatas", "items":
+									if err := dec.Decode(&execMetas); err != nil {
+										return nil, nil, 0, nil, 0, "", nil, err
+									}
+								default:
+									if err := skipJSONValue(dec); err != nil {
+										return nil, nil, 0, nil, 0, "", nil, err
+									}
+								}
+							}
+							if _, err := dec.Token(); err != nil {
+								return nil, nil, 0, nil, 0, "", nil, err
+							}
+							continue
+						}
 						if mk != "stepsUpdate" {
 							if err := skipJSONValue(dec); err != nil {
-								return nil, nil, 0, "", nil, err
+								return nil, nil, 0, nil, 0, "", nil, err
 							}
 							continue
 						}
 						suTok, err := dec.Token()
 						if err != nil {
-							return nil, nil, 0, "", nil, err
+							return nil, nil, 0, nil, 0, "", nil, err
 						}
 						if suTok == nil {
 							continue
 						}
 						if d, ok := suTok.(json.Delim); !ok || d != '{' {
-							return nil, nil, 0, "", nil, fmt.Errorf("expected stepsUpdate object, got %v", suTok)
+							return nil, nil, 0, nil, 0, "", nil, fmt.Errorf("expected stepsUpdate object, got %v", suTok)
 						}
 						for dec.More() {
 							skTok, err := dec.Token()
 							if err != nil {
-								return nil, nil, 0, "", nil, err
+								return nil, nil, 0, nil, 0, "", nil, err
 							}
 							sk, _ := skTok.(string)
 							rawUpdateKeys = append(rawUpdateKeys, sk)
@@ -1020,76 +1171,76 @@ func decodeAgentStateStepsUpdateStreaming(r io.Reader) (steps []TrajectoryStep, 
 							case "totalLength":
 								var tl uint32
 								if err := dec.Decode(&tl); err != nil {
-									return nil, nil, 0, "", nil, err
+									return nil, nil, 0, nil, 0, "", nil, err
 								}
 								totalLength = int(tl)
 							case "indices":
 								if err := dec.Decode(&indices); err != nil {
-									return nil, nil, 0, "", nil, err
+									return nil, nil, 0, nil, 0, "", nil, err
 								}
 							case "steps":
 								arrTok, err := dec.Token()
 								if err != nil {
-									return nil, nil, 0, "", nil, err
+									return nil, nil, 0, nil, 0, "", nil, err
 								}
 								if arrTok == nil {
 									continue
 								}
 								if d, ok := arrTok.(json.Delim); !ok || d != '[' {
-									return nil, nil, 0, "", nil, fmt.Errorf("expected steps array, got %v", arrTok)
+									return nil, nil, 0, nil, 0, "", nil, fmt.Errorf("expected steps array, got %v", arrTok)
 								}
 								for dec.More() {
 									var step TrajectoryStep
 									if err := dec.Decode(&step); err != nil {
-										return nil, nil, 0, "", nil, err
+										return nil, nil, 0, nil, 0, "", nil, err
 									}
 									compactTrajectoryStepMedia(&step)
 									steps = append(steps, step)
 								}
 								endArr, err := dec.Token()
 								if err != nil {
-									return nil, nil, 0, "", nil, err
+									return nil, nil, 0, nil, 0, "", nil, err
 								}
 								if d, ok := endArr.(json.Delim); !ok || d != ']' {
-									return nil, nil, 0, "", nil, fmt.Errorf("expected ']' after steps, got %v", endArr)
+									return nil, nil, 0, nil, 0, "", nil, fmt.Errorf("expected ']' after steps, got %v", endArr)
 								}
 							default:
 								if err := skipJSONValue(dec); err != nil {
-									return nil, nil, 0, "", nil, err
+									return nil, nil, 0, nil, 0, "", nil, err
 								}
 							}
 						}
 						if _, err := dec.Token(); err != nil {
-							return nil, nil, 0, "", nil, err
+							return nil, nil, 0, nil, 0, "", nil, err
 						}
 					}
 					if _, err := dec.Token(); err != nil {
-						return nil, nil, 0, "", nil, err
+						return nil, nil, 0, nil, 0, "", nil, err
 					}
 				default:
 					if err := skipJSONValue(dec); err != nil {
-						return nil, nil, 0, "", nil, err
+						return nil, nil, 0, nil, 0, "", nil, err
 					}
 				}
 			}
 			if _, err := dec.Token(); err != nil {
-				return nil, nil, 0, "", nil, err
+				return nil, nil, 0, nil, 0, "", nil, err
 			}
 		} else {
 			if err := skipJSONValue(dec); err != nil {
-				return nil, nil, 0, "", nil, err
+				return nil, nil, 0, nil, 0, "", nil, err
 			}
 		}
 	}
 	if _, err := dec.Token(); err != nil {
-		return nil, nil, 0, "", nil, err
+		return nil, nil, 0, nil, 0, "", nil, err
 	}
 	if len(steps) > 0 {
 		rawUpdateKeys = nil
 	} else {
 		sort.Strings(rawUpdateKeys)
 	}
-	return steps, indices, totalLength, status, rawUpdateKeys, nil
+	return steps, indices, totalLength, execMetas, execMetaTotal, status, rawUpdateKeys, nil
 }
 
 func (p *Proxy) hydrateTrajectoryTailSteps(
@@ -1100,18 +1251,31 @@ func (p *Proxy) hydrateTrajectoryTailSteps(
 	token string,
 	startIndex int,
 ) (hydrated bool, err error) {
+	hydrated, _, err = p.hydrateTrajectoryTailStepsWithTotal(ctx, data, cascadeID, port, token, startIndex)
+	return hydrated, err
+}
+
+func (p *Proxy) hydrateTrajectoryTailStepsWithTotal(
+	ctx context.Context,
+	data *upstreamTrajectoryResp,
+	cascadeID string,
+	port int,
+	token string,
+	startIndex int,
+) (hydrated bool, latestTotal int, err error) {
 	if data == nil || startIndex < 0 {
-		return false, nil
+		return false, 0, nil
 	}
 	cursor := startIndex
 	chunkSize := tailStepChunkSize
 	if chunkSize <= 0 {
 		chunkSize = 200
 	}
+	execMetaTotalSeen := 0
 
 	for chunk := 0; chunk < 80; chunk++ {
-		steps, indices, totalLength, status, rawUpdateKeys, pageErr := p.fetchAgentStateStepsPage(
-			ctx, cascadeID, cursor, cursor+chunkSize, port, token,
+		steps, indices, totalLength, execMetas, execMetaTotal, status, rawUpdateKeys, pageErr := p.fetchAgentStatePage(
+			ctx, cascadeID, cursor, cursor+chunkSize, 0, 0, port, token,
 		)
 		if pageErr != nil {
 			if chunkSize > 25 {
@@ -1121,13 +1285,26 @@ func (p *Proxy) hydrateTrajectoryTailSteps(
 				}
 				continue
 			}
-			return hydrated, pageErr
+			return hydrated, latestTotal, pageErr
+		}
+		if totalLength > 0 {
+			latestTotal = totalLength
+		}
+		if execMetaTotal > execMetaTotalSeen {
+			execMetaTotalSeen = execMetaTotal
+		}
+		if len(execMetas) > 0 && len(data.Trajectory.ExecutorMetadatas) == 0 {
+			for _, em := range execMetas {
+				data.Trajectory.ExecutorMetadatas = append(data.Trajectory.ExecutorMetadatas, struct {
+					CascadeConfig json.RawMessage `json:"cascadeConfig"`
+				}{CascadeConfig: em.CascadeConfig})
+			}
 		}
 		if status != "" {
 			data.Status = status
 		}
 		if totalLength > 0 && totalLength < startIndex {
-			return false, errTailStepsReverted
+			return false, totalLength, errTailStepsReverted
 		}
 		if totalLength == 0 || cursor >= totalLength {
 			break
@@ -1167,7 +1344,22 @@ func (p *Proxy) hydrateTrajectoryTailSteps(
 			break
 		}
 	}
-	return hydrated, nil
+	if len(data.Trajectory.ExecutorMetadatas) == 0 && execMetaTotalSeen > 0 {
+		emStart := execMetaTotalSeen - 4
+		if emStart < 0 {
+			emStart = 0
+		}
+		if _, _, _, tailMetas, _, _, _, emErr := p.fetchAgentStatePage(
+			ctx, cascadeID, 0, 0, emStart, execMetaTotalSeen, port, token,
+		); emErr == nil && len(tailMetas) > 0 {
+			for _, em := range tailMetas {
+				data.Trajectory.ExecutorMetadatas = append(data.Trajectory.ExecutorMetadatas, struct {
+					CascadeConfig json.RawMessage `json:"cascadeConfig"`
+				}{CascadeConfig: em.CascadeConfig})
+			}
+		}
+	}
+	return hydrated, latestTotal, nil
 }
 
 func (p *Proxy) fetchUpstreamTrajectoryUncached(ctx context.Context, cascadeID string, port int, token string) (*upstreamTrajectoryResp, error) {
@@ -1183,12 +1375,17 @@ func (p *Proxy) fetchUpstreamTrajectoryUncached(ctx context.Context, cascadeID s
 	}
 	defaultTrajCache.trajCacheMu.RUnlock()
 
+	revertedTotal := 0
 	if cachedClone != nil {
 		overlapStart := len(cachedClone.Trajectory.Steps) - 4
 		if overlapStart < 0 {
 			overlapStart = 0
 		}
-		if _, err := p.hydrateTrajectoryTailSteps(ctx, cachedClone, cascadeID, port, token, overlapStart); err == nil {
+		_, latestTotal, err := p.hydrateTrajectoryTailStepsWithTotal(ctx, cachedClone, cascadeID, port, token, overlapStart)
+		if err == nil {
+			if cachedClone.Trajectory.Annotations == nil {
+				p.populateDirectTrajectoryMeta(cascadeID, cachedClone)
+			}
 			defaultTrajCache.trajCacheMu.Lock()
 			if defaultTrajCache.cascadeGenLocked(cascadeID) == gen {
 				defaultTrajCache.trajCache[cascadeID] = &trajectoryCacheEntry{
@@ -1203,13 +1400,22 @@ func (p *Proxy) fetchUpstreamTrajectoryUncached(ctx context.Context, cascadeID s
 			defaultTrajCache.trajCacheMu.Unlock()
 			return cachedClone, nil
 		}
+		if errors.Is(err, errTailStepsReverted) && latestTotal > 0 {
+			revertedTotal = latestTotal
+			cachedClone = nil
+		}
 	}
 
 	if cachedClone == nil {
-		if known := p.knownCascadeStepCount(cascadeID); known > directTailPaginationThreshold {
+		known := p.knownCascadeStepCount(cascadeID)
+		if revertedTotal > 0 {
+			known = revertedTotal
+		}
+		if known > directTailPaginationThreshold {
 			var directData upstreamTrajectoryResp
 			directData.NumTotalSteps = known
 			directData.Trajectory.CascadeID = cascadeID
+			p.populateDirectTrajectoryMeta(cascadeID, &directData)
 			chunk := tailStepChunkSize
 			if chunk <= 0 {
 				chunk = 400
@@ -1218,8 +1424,11 @@ func (p *Proxy) fetchUpstreamTrajectoryUncached(ctx context.Context, cascadeID s
 			if startIdx < 0 {
 				startIdx = 0
 			}
-			didHydrate, tailErr := p.hydrateTrajectoryTailSteps(ctx, &directData, cascadeID, port, token, startIdx)
+			didHydrate, latestTotal, tailErr := p.hydrateTrajectoryTailStepsWithTotal(ctx, &directData, cascadeID, port, token, startIdx)
 			if didHydrate && tailErr == nil && len(directData.Trajectory.Steps) > 0 {
+				if latestTotal > 0 {
+					directData.NumTotalSteps = latestTotal
+				}
 				directData.HydratedStartIndex = startIdx
 				defaultTrajCache.trajCacheMu.Lock()
 				if defaultTrajCache.cascadeGenLocked(cascadeID) == gen {

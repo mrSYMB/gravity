@@ -43,12 +43,22 @@ import kotlin.time.Duration.Companion.seconds
 /** The context reading and next cursor of the transcript window just decoded, for `transcriptWithContextUsageAndCursor`. */
 internal class TranscriptContextCapture {
     /** [messageCount]: messages in the page, so a short page reads as reaching the session's start. */
-    data class Captured(val reading: OpenCodeContextReading, val cursor: CursorPayload?, val messageCount: Int)
+    data class Captured(
+        val reading: OpenCodeContextReading,
+        val cursor: CursorPayload?,
+        val messageCount: Int,
+        val observedModel: ai.opencode.server.model.OpenCodeModelRef? = null,
+    )
 
     @Volatile private var captured: Captured? = null
 
-    fun record(value: OpenCodeContextReading, cursor: CursorPayload?, messageCount: Int) {
-        captured = Captured(value, cursor, messageCount)
+    fun record(
+        value: OpenCodeContextReading,
+        cursor: CursorPayload?,
+        messageCount: Int,
+        observedModel: ai.opencode.server.model.OpenCodeModelRef? = null,
+    ) {
+        captured = Captured(value, cursor, messageCount, observedModel)
     }
 
     fun take(): Captured? = captured

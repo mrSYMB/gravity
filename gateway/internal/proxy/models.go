@@ -706,6 +706,16 @@ func (r *modelRegistry) snapshot() (ModelsResponse, bool) {
 	return out, live
 }
 
+// defaultFallbackModelID returns the preferred Gemini default from liveModels (falling back
+// to "gemini-4-neon-high" if unavailable) so callers never hardcode retired model IDs.
+func defaultFallbackModelID() string {
+	snap, _ := liveModels.snapshot()
+	if def := strings.TrimSpace(snap.Defaults["gemini"]); def != "" {
+		return def
+	}
+	return "gemini-4-neon-high"
+}
+
 // beginRefresh reserves a refresh slot. It refuses when the cache is fresh, another refresh is
 // running, or the last attempt failed less than liveModelsRetry ago.
 func (r *modelRegistry) beginRefresh(force bool) bool {

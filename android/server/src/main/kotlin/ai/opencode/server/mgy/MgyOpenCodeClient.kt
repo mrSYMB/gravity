@@ -31,6 +31,8 @@ internal object MgyOpenCodeClient {
 
     private val apis = ConcurrentHashMap<OpenCodeServer, MgyApi>()
     private val selectedModels = ConcurrentHashMap<String, String>()
+    private val serverSessionModels = ConcurrentHashMap<String, OpenCodeModelRef>()
+    private val userSwitchedSessions = ConcurrentHashMap<String, Long>()
     private val catalogIndexes = ConcurrentHashMap<String, MgyModelCatalogIndex>()
 
     /** Seeds a new stream; each collector owns its subsequent diff baseline. */
@@ -97,12 +99,37 @@ internal object MgyOpenCodeClient {
 
     private fun resolvedSendModel(server: OpenCodeServer, sessionID: String): String? {
         selectedModels[sessionKey(server, sessionID)]?.let { return it }
-        val ref = savedSessionModel(server, sessionID) ?: savedDefaultModel(server) ?: return null
+        val ref = savedSessionModel(server, sessionID) ?: return null
         return resolveRawModelID(server, ref)
     }
 
+    private fun resolvedCreateModel(server: OpenCodeServer, sessionID: String): String? =
+        resolvedSendModel(server, sessionID)
+            ?: savedDefaultModel(server)?.let { resolveRawModelID(server, it) }
+
+    private suspend fun observeServerModel(
+        server: OpenCodeServer,
+        sessionID: String,
+        rawModel: String?,
+    ): OpenCodeModelRef? {
+        val raw = rawModel?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val index = catalogIndexes[server.persistenceID]
+            ?: runCatching { MgyMapping.catalogWithIndex(api(server).models()) }.getOrNull()
+                ?.also { catalogIndexes[server.persistenceID] = it }
+        val ref = index?.toGroupedRef(raw) ?: OpenCodeModelRef(raw, "antigravity")
+        val key = sessionKey(server, sessionID)
+        serverSessionModels[key] = ref
+        val switchedAt = userSwitchedSessions[key]
+        val recentlySwitchedByUser = switchedAt != null && System.currentTimeMillis() - switchedAt < USER_SWITCH_GRACE_MILLIS
+        if (!recentlySwitchedByUser) {
+            selectedModels[key] = raw
+            shared(ServerSharedKeys.mgySessionModels).update { it + (key to ref) }
+        }
+        return ref
+    }
+
     private fun OpenCodeSession.withSavedModel(server: OpenCodeServer): OpenCodeSession =
-        if (model != null) this else copy(model = savedSessionModel(server, id) ?: savedDefaultModel(server))
+        if (model != null) this else copy(model = serverSessionModels[sessionKey(server, id)] ?: savedSessionModel(server, id))
 
     /** The probe shared by the connection screen and ServerLink's address race. */
     internal suspend fun health(server: OpenCodeServer) {
@@ -177,12 +204,14 @@ internal object MgyOpenCodeClient {
         },
         transcript = { server, sessionID, limit ->
             val update = canonicalizePromotedIDs(api(server).messages(sessionID, limit, includeImages = true))
+            val observedModel = observeServerModel(server, sessionID, update.activeModel)
             ai.opencode.server.live.TranscriptContextCapture.current.current()?.record(
-                value = MgyMapping.contextReading(update, null),
+                value = MgyMapping.contextReading(update, observedModel),
                 cursor = ai.opencode.server.live.CursorPayload(
                     next = if (update.hasMore) update.nextOffset.toString() else null,
                 ),
                 messageCount = update.messages.size,
+                observedModel = observedModel,
             )
             MgyMapping.transcript(update)
         },
@@ -305,9 +334,14 @@ internal object MgyOpenCodeClient {
             )
         },
         switchModel = { server, sessionID, model ->
-            selectedModels[sessionKey(server, sessionID)] = resolveRawModelID(server, model)
-            shared(ServerSharedKeys.mgySessionModels).update { it + (sessionKey(server, sessionID) to model) }
+            val rawModel = resolveRawModelID(server, model)
+            val key = sessionKey(server, sessionID)
+            userSwitchedSessions[key] = System.currentTimeMillis()
+            selectedModels[key] = rawModel
+            serverSessionModels[key] = model
+            shared(ServerSharedKeys.mgySessionModels).update { it + (key to model) }
             shared(ServerSharedKeys.mgyDefaultModels).update { it + (server.persistenceID to model) }
+            runCatching { api(server).writeActiveModel(sessionID, rawModel) }
         },
         familyPendingRequests = { server, sessionIDs, _ ->
             val forms = sessionIDs.mapNotNull { sessionID ->
@@ -334,6 +368,7 @@ internal object MgyOpenCodeClient {
                 val strategy = if (delivery == OpenCodeDelivery.Queue) 2 else DELIVERY_NEXT_INVOCATION
                 val replacementID = ai.opencode.server.ServerIDClient.currentMessageID()
                 val mapped = MgyMapping.pendingInput(queued)
+                val restoredAttachments = restoreQueuedAttachments(mgy, queued)
                 recordPromotedAlias(inputID, replacementID)
                 try {
                     mgy.sendMessage(
@@ -342,6 +377,7 @@ internal object MgyOpenCodeClient {
                         model = resolvedSendModel(server, sessionID),
                         clientMessageId = replacementID,
                         deliveryStrategy = strategy,
+                        attachments = restoredAttachments,
                         quotes = mapped.quotes,
                         extraHeaders = extraHeaders,
                     )
@@ -455,7 +491,13 @@ internal object MgyOpenCodeClient {
         },
         setAlwaysNotify = { _, _, _ -> throw OpenCodeClientError("This operation is unavailable through the current Gravity gateway.") },
         compactSession = { server, sessionID ->
-            api(server).sendMessage(sessionID, "", clientMessageId = ai.opencode.server.ServerIDClient.currentMessageID(), commandName = "compact")
+            api(server).sendMessage(
+                cascadeId = sessionID,
+                text = "",
+                model = resolvedSendModel(server, sessionID),
+                clientMessageId = ai.opencode.server.ServerIDClient.currentMessageID(),
+                commandName = "compact",
+            )
         },
         stageRevert = { server, sessionID, messageID ->
             val mgy = api(server)
@@ -720,7 +762,7 @@ internal object MgyOpenCodeClient {
         val mgy = api(server)
         val projects = MgyMapping.projects(mgy.projects())
         val project = projectFor(directory, projects)
-        val model = resolvedSendModel(server, requestedID)
+        val model = resolvedCreateModel(server, requestedID)
         val cascadeID = mgy.createCascade(
             workspaceUri = directory.takeIf { it.isNotBlank() }?.let(::fileURI),
             projectId = project?.id ?: "outside-of-project",
@@ -806,7 +848,42 @@ internal object MgyOpenCodeClient {
     private suspend fun isActive(server: OpenCodeServer, sessionID: String): Boolean =
         api(server).trajectories().trajectorySummaries[sessionID]?.let(MgyMapping::isRunning) ?: false
 
+    private suspend fun restoreQueuedAttachments(
+        mgy: MgyApi,
+        queued: MgyQueuedMessage,
+    ): List<OpenCodeOutgoingAttachment> {
+        val result = ArrayList<OpenCodeOutgoingAttachment>(queued.media.size + queued.imageUrls.size)
+        for (raw in queued.media) {
+            val isDataUri = raw.startsWith("data:")
+            val mime = if (isDataUri) {
+                raw.substringAfter("data:").substringBefore(';').substringBefore(',').ifBlank { null }
+            } else null
+            val encoded = if (isDataUri) raw.substringAfter(',') else raw
+            val bytes = runCatching { java.util.Base64.getDecoder().decode(encoded) }.getOrNull() ?: continue
+            if (bytes.isEmpty()) continue
+            result += OpenCodeOutgoingAttachment(data = bytes, mime = mime ?: sniffImageMime(bytes))
+        }
+        if (result.isEmpty() && queued.imageUrls.isNotEmpty()) {
+            for (uri in queued.imageUrls) {
+                val bytes = runCatching { mgy.imageBytes(uri) }.getOrNull() ?: continue
+                if (bytes.isEmpty()) continue
+                result += OpenCodeOutgoingAttachment(data = bytes, mime = sniffImageMime(bytes))
+            }
+        }
+        return result
+    }
+
+    private fun sniffImageMime(bytes: ByteArray): String = when {
+        bytes.size >= 8 && bytes[0] == 0x89.toByte() && bytes[1] == 'P'.code.toByte() && bytes[2] == 'N'.code.toByte() && bytes[3] == 'G'.code.toByte() -> "image/png"
+        bytes.size >= 3 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() && bytes[2] == 0xFF.toByte() -> "image/jpeg"
+        bytes.size >= 6 && bytes[0] == 'G'.code.toByte() && bytes[1] == 'I'.code.toByte() && bytes[2] == 'F'.code.toByte() -> "image/gif"
+        bytes.size >= 12 && bytes[0] == 'R'.code.toByte() && bytes[1] == 'I'.code.toByte() && bytes[2] == 'F'.code.toByte() && bytes[3] == 'F'.code.toByte() &&
+            bytes[8] == 'W'.code.toByte() && bytes[9] == 'E'.code.toByte() && bytes[10] == 'B'.code.toByte() && bytes[11] == 'P'.code.toByte() -> "image/webp"
+        else -> "image/png"
+    }
+
     private const val DELIVERY_NEXT_INVOCATION = 1
     private const val SHELL_LOG_TAIL_BYTES = 64 * 1024
     private const val EVENT_REFRESH_INTERVAL_MILLIS = 800L
+    private const val USER_SWITCH_GRACE_MILLIS = 15_000L
 }

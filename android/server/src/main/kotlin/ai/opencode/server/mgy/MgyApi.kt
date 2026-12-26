@@ -592,6 +592,18 @@ internal class MgyApi(private val server: OpenCodeServer) {
     suspend fun rpc(method: String, payload: JsonObject, extraHeaders: Map<String, String> = emptyMap()): JsonObject =
         post("/api/exa.language_server_pb.LanguageServerService/$method", payload.toString(), extraHeaders)
 
+    suspend fun writeActiveModel(cascadeId: String, model: String) {
+        rpc(
+            method = "JetboxWriteState",
+            payload = buildJsonObject {
+                put("appState", buildJsonObject {
+                    put("lastSelectedAgentModel", JsonPrimitive(model))
+                })
+            },
+            extraHeaders = mapOf("X-Cascade-Id" to cascadeId),
+        )
+    }
+
     suspend fun updateAnnotations(cascadeId: String, annotations: JsonObject) {
         rpc("UpdateConversationAnnotations", buildJsonObject {
             put("cascadeIds", JsonArray(listOf(JsonPrimitive(cascadeId))))

@@ -369,7 +369,7 @@ func (p *Proxy) HandleAttachmentUpload(w http.ResponseWriter, r *http.Request) {
 	maxBytes := maxUploadBytesForKind(kind)
 	if r.ContentLength > maxBytes {
 		writeAttachmentError(w, http.StatusRequestEntityTooLarge, "too_large",
-			fmt.Sprintf("文件超过 %dMB 上限", maxBytes/1024/1024))
+			fmt.Sprintf("File exceeds %dMB limit", maxBytes/1024/1024))
 		return
 	}
 
@@ -385,7 +385,7 @@ func (p *Proxy) HandleAttachmentUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	quota := int64(envInt("MGY_INBOX_QUOTA_MB", defaultInboxQuotaMB)) * 1024 * 1024
 	if inboxSize(inbox) >= quota {
-		writeAttachmentError(w, http.StatusInsufficientStorage, "quota_exceeded", "电脑端收件箱已满")
+		writeAttachmentError(w, http.StatusInsufficientStorage, "quota_exceeded", "Gateway inbox is full")
 		return
 	}
 

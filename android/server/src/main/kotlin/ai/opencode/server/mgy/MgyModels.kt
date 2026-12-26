@@ -352,6 +352,8 @@ data class MgyQueuedMessage(
     val clientMessageId: String? = null,
     val createdAt: String? = null,
     val quotes: List<MgyQuote> = emptyList(),
+    val media: List<String> = emptyList(),
+    val imageUrls: List<String> = emptyList(),
 )
 
 @Serializable

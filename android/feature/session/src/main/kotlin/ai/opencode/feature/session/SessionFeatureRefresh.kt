@@ -342,13 +342,15 @@ internal fun SessionFeature.authoritativeRefresh(
                     val sessionRead = async { readSession() }
                     val loaded = client.transcriptWithContextUsageAndCursor(server, session.id, SessionFeature.initialFetchLimit)
                     val read = sessionRead.await()
+                    val baseObserved = read ?: session
+                    val observed = loaded.observedModel?.let { baseObserved.copy(model = it) } ?: baseObserved
                     Result.success(
                         AuthoritativeRefresh(
-                            observed = read ?: session,
+                            observed = observed,
                             items = loaded.items,
                             scope = AuthoritativeRefresh.Scope.Page,
                             context = loaded.context,
-                            observedIsRead = read != null,
+                            observedIsRead = read != null || loaded.observedModel != null,
                             pageCursor = loaded.pageCursor?.let { AuthoritativeRefresh.PageCursor(it.next, it.reachesStart, it.isComplete) },
                         ),
                     )

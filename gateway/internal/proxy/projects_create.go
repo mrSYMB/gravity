@@ -321,6 +321,7 @@ func (p *Proxy) HandleCreateCascade(w http.ResponseWriter, r *http.Request) {
 		if cfg := p.GetCascadeConfig(cascadeID, port, token); len(cfg) > 0 {
 			_ = json.Unmarshal(cfg, &cfgObj)
 		}
+		hadPlanState := cascadeConfigHasPlanExecute(cfgObj) || cascadeConfigHasDeclarativeMixins(cfgObj)
 		if modelEnum != "" {
 			canonicalName := canonicalModelName(req.Model)
 			if canonicalName == "" {
@@ -333,8 +334,12 @@ func (p *Proxy) HandleCreateCascade(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if cfgObj != nil {
+			stripServerExpandedCascadeConfig(cfgObj)
 			msgPayload["cascadeConfig"] = cfgObj
 			applyOrchestratorAgentSpec(msgPayload, cfgObj)
+			if hadPlanState && !cascadeConfigHasPlanExecute(cfgObj) {
+				clearOrchestratorAgentSpec(msgPayload)
+			}
 		}
 
 		msgBytes, _ := json.Marshal(msgPayload)
@@ -710,6 +715,7 @@ func applyModelToCascadeConfig(cfgObj interface{}, modelEnum string, modelName s
 		plannerConfig["planExecuteConfig"] = map[string]interface{}{
 			"executionModel": spec.ExecutionEnum,
 		}
+		stripServerExpandedPlannerFields(plannerConfig)
 	} else if modelEnum != "" {
 		plannerConfig["planModel"] = modelEnum
 		plannerConfig["requestedModel"] = map[string]interface{}{
@@ -717,19 +723,24 @@ func applyModelToCascadeConfig(cfgObj interface{}, modelEnum string, modelName s
 		}
 		plannerConfig["modelName"] = modelName
 		// Switching away from a dynamic Orchestrator turn must clear planExecuteConfig
-		// (matching Antigravity Desktop's jKc).
+		// (matching Antigravity Desktop's jKc) and any server-expanded declarativeMixinConfig.
 		delete(plannerConfig, "planExecuteConfig")
+		stripServerExpandedPlannerFields(plannerConfig)
 	} else {
 		return cfgObj
 	}
 	cfgMap["plannerConfig"] = plannerConfig
 
 	// Adjust checkpointConfig to match model's context window constraints.
-	// Gemini: 1M context, allows maxTokenLimit: 256000, tokenThreshold: 140000.
-	// Claude Opus 4.6 Thinking: 250k context, maxOutputTokens: 64000.
-	// LanguageServer asserts: maxTokenLimit <= ContextWindow (250000) - MaxOutputTokens (64000) = 186000.
-	// Desktop Antigravity uses maxTokenLimit: 160000, tokenThreshold: 50000 for Claude.
+	// Gemini & Claude 5.5: 1M context, allows maxTokenLimit: 256000, tokenThreshold: 140000.
+	// Legacy Claude 4.6 (250k context, maxOutputTokens: 64000): LanguageServer asserts
+	// maxTokenLimit <= 186000, so clamp only <=300k Claude models (or known 4.6 IDs on cold start).
 	isClaude := isClaudeModelOrEnum(modelEnum) || isClaudeModelOrEnum(modelName)
+	ctxWindow := liveModels.maxTokensFor(modelName)
+	if ctxWindow == 0 {
+		ctxWindow = liveModels.maxTokensFor(modelEnum)
+	}
+	needsClaudeClamp := isClaude && ((ctxWindow > 0 && ctxWindow <= 300000) || (ctxWindow == 0 && isLegacyClaude250kModel(modelEnum, modelName)))
 
 	var checkpointConfig map[string]interface{}
 	if cp, ok := cfgMap["checkpointConfig"].(map[string]interface{}); ok && cp != nil {
@@ -738,13 +749,13 @@ func applyModelToCascadeConfig(cfgObj interface{}, modelEnum string, modelName s
 		checkpointConfig = make(map[string]interface{})
 	}
 
-	if isClaude {
+	if needsClaudeClamp {
 		checkpointConfig["maxTokenLimit"] = 160000
 		checkpointConfig["tokenThreshold"] = 50000
 		checkpointConfig["isSync"] = false
 		checkpointConfig["useLastPlannerModel"] = false
 	} else {
-		// Restore Gemini limits if previously clamped
+		// Restore 1M-context limits if previously clamped
 		if limit, ok := getNumberAsInt(checkpointConfig["maxTokenLimit"]); ok && limit <= 160000 {
 			checkpointConfig["maxTokenLimit"] = 256000
 		}
@@ -757,6 +768,77 @@ func applyModelToCascadeConfig(cfgObj interface{}, modelEnum string, modelName s
 	cfgMap["checkpointConfig"] = checkpointConfig
 
 	return cfgMap
+}
+
+// stripServerExpandedPlannerFields removes server-expanded fields from plannerConfig that
+// upstream LanguageServer injects into ExecutorMetadatas. If echoed back on a subsequent
+// non-Orchestrator turn, declarativeMixinConfig causes executor construction to crash
+// looking for planExecuteConfig.executionModel.
+func stripServerExpandedPlannerFields(plannerConfig map[string]interface{}) {
+	if plannerConfig == nil {
+		return
+	}
+	delete(plannerConfig, "declarativeMixinConfig")
+}
+
+// stripServerExpandedCascadeConfig removes server-expanded planner fields from cfgObj in place.
+func stripServerExpandedCascadeConfig(cfgObj interface{}) {
+	cfgMap, ok := cfgObj.(map[string]interface{})
+	if !ok || cfgMap == nil {
+		return
+	}
+	if pCfg, ok := cfgMap["plannerConfig"].(map[string]interface{}); ok && pCfg != nil {
+		stripServerExpandedPlannerFields(pCfg)
+	}
+}
+
+// cascadeConfigHasDeclarativeMixins reports whether cfgObj carries server-expanded declarativeMixinConfig.
+func cascadeConfigHasDeclarativeMixins(cfgObj interface{}) bool {
+	cfgMap, ok := cfgObj.(map[string]interface{})
+	if !ok || cfgMap == nil {
+		return false
+	}
+	pCfg, ok := cfgMap["plannerConfig"].(map[string]interface{})
+	if !ok || pCfg == nil {
+		return false
+	}
+	raw, exists := pCfg["declarativeMixinConfig"]
+	return exists && raw != nil
+}
+
+// sanitizeCascadeConfigBytes removes plannerConfig.declarativeMixinConfig from serialized cascadeConfig JSON.
+func sanitizeCascadeConfigBytes(raw json.RawMessage) json.RawMessage {
+	if len(raw) == 0 || !bytes.Contains(raw, []byte(`"declarativeMixinConfig"`)) {
+		return raw
+	}
+	var cfgMap map[string]interface{}
+	if err := json.Unmarshal(raw, &cfgMap); err != nil || cfgMap == nil {
+		return raw
+	}
+	if pCfg, ok := cfgMap["plannerConfig"].(map[string]interface{}); ok && pCfg != nil {
+		if _, exists := pCfg["declarativeMixinConfig"]; !exists {
+			return raw
+		}
+		delete(pCfg, "declarativeMixinConfig")
+		if cleaned, err := json.Marshal(cfgMap); err == nil {
+			return cleaned
+		}
+	}
+	return raw
+}
+
+func isLegacyClaude250kModel(modelEnum, modelName string) bool {
+	for _, s := range []string{modelEnum, modelName} {
+		upper := strings.ToUpper(strings.TrimSpace(s))
+		if upper == "MODEL_PLACEHOLDER_M26" || upper == "MODEL_PLACEHOLDER_M35" {
+			return true
+		}
+		lower := strings.ToLower(strings.TrimSpace(s))
+		if strings.Contains(lower, "claude-opus-4-6") || strings.Contains(lower, "claude-sonnet-4-6") || strings.Contains(lower, "opus-4-6") || strings.Contains(lower, "sonnet-4-6") {
+			return true
+		}
+	}
+	return false
 }
 
 // cascadeConfigHasPlanExecute reports whether cfgObj configures plannerConfig.planExecuteConfig.executionModel.

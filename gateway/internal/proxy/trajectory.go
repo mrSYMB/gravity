@@ -393,6 +393,18 @@ func extractErrorText(s TrajectoryStep) string {
 			return shortErr
 		}
 		if userMsg != "" {
+			detail := modelErr
+			if detail == "" && fullErr != "" {
+				detail = conciseErrorDetail(fullErr)
+			}
+			if detail != "" {
+				if strings.Contains(detail, userMsg) {
+					return detail
+				}
+				if detail != userMsg {
+					return fmt.Sprintf("%s\n%s", userMsg, detail)
+				}
+			}
 			return userMsg
 		}
 		if modelErr != "" {
@@ -411,6 +423,27 @@ func extractErrorText(s TrajectoryStep) string {
 		}
 	}
 	return "Agent execution terminated due to error."
+}
+
+func conciseErrorDetail(fullErr string) string {
+	lines := strings.Split(strings.TrimSpace(fullErr), "\n")
+	var kept []string
+	for _, line := range lines {
+		t := strings.TrimSpace(line)
+		if t == "" {
+			continue
+		}
+		kept = append(kept, t)
+		if len(kept) >= 4 {
+			break
+		}
+	}
+	joined := strings.Join(kept, "\n")
+	r := []rune(joined)
+	if len(r) > 400 {
+		return strings.TrimSpace(string(r[:400])) + "…"
+	}
+	return joined
 }
 
 // isUserVisibleError determines whether an error step should be shown to the user.
@@ -500,6 +533,7 @@ func SetLastKnownCascadeConfig(cfg json.RawMessage) {
 	if len(cfg) == 0 || string(cfg) == "null" || string(cfg) == "{}" {
 		return
 	}
+	cfg = sanitizeCascadeConfigBytes(cfg)
 	defaultTrajCache.lastKnownConfigMu.Lock()
 	defaultTrajCache.lastKnownConfig = cfg
 	defaultTrajCache.lastKnownConfigMu.Unlock()
@@ -620,7 +654,7 @@ func IsCascadePlanExecute(cascadeID string) bool {
 func (p *Proxy) GetCascadeConfig(cascadeID string, port int, token string) json.RawMessage {
 	if cascadeID != "" {
 		if _, recordedCfg := GetCascadeModel(cascadeID); len(recordedCfg) > 0 {
-			return recordedCfg
+			return sanitizeCascadeConfigBytes(recordedCfg)
 		}
 	}
 	if cascadeID != "" && port > 0 {
@@ -629,6 +663,7 @@ func (p *Proxy) GetCascadeConfig(cascadeID string, port int, token string) json.
 			for i := len(metas) - 1; i >= 0; i-- {
 				cfg := metas[i].CascadeConfig
 				if len(cfg) > 0 && string(cfg) != "null" && string(cfg) != "{}" {
+					cfg = sanitizeCascadeConfigBytes(cfg)
 					SetLastKnownCascadeConfig(cfg)
 					return cfg
 				}
@@ -639,7 +674,7 @@ func (p *Proxy) GetCascadeConfig(cascadeID string, port int, token string) json.
 		defaultTrajCache.lastKnownConfigMu.RLock()
 		defer defaultTrajCache.lastKnownConfigMu.RUnlock()
 		if len(defaultTrajCache.lastKnownConfig) > 0 {
-			return defaultTrajCache.lastKnownConfig
+			return sanitizeCascadeConfigBytes(defaultTrajCache.lastKnownConfig)
 		}
 	}
 	return nil
@@ -654,15 +689,15 @@ func parseTime(str string) (time.Time, error) {
 
 func formatDuration(sec int) string {
 	if sec <= 0 {
-		return "0秒"
+		return "0s"
 	}
 	hours := sec / 3600
 	minutes := (sec % 3600) / 60
 	seconds := sec % 60
 	if hours > 0 {
-		return fmt.Sprintf("%d小时%d分", hours, minutes)
+		return fmt.Sprintf("%dh %dm", hours, minutes)
 	} else if minutes > 0 {
-		return fmt.Sprintf("%d分%d秒", minutes, seconds)
+		return fmt.Sprintf("%dm %ds", minutes, seconds)
 	}
-	return fmt.Sprintf("%d秒", seconds)
+	return fmt.Sprintf("%ds", seconds)
 }

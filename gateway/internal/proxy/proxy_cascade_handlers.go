@@ -549,11 +549,30 @@ func (p *Proxy) handleSendUserCascadeMessage(w http.ResponseWriter, r *http.Requ
 			p.ensureLiveModels(r.Context())
 			prevRecordedModel, _ := GetCascadeModel(cascadeID)
 			wasPlanExecute := IsCascadePlanExecute(cascadeID) || isSyntheticOrchestratorID(prevRecordedModel) || isBareOrchestratorAnchor(prevRecordedModel)
+			hadDeclarativeMixins := false
+			if !wasPlanExecute && cascadeID != "" {
+				p.allTrajectories.mu.Lock()
+				rawEntry := p.allTrajectories.entries[cascadeID]
+				p.allTrajectories.mu.Unlock()
+				if len(rawEntry) > 0 && bytes.Contains(rawEntry, []byte(`"planExecute"`)) {
+					var sumMeta struct {
+						Annotations struct {
+							PlanExecute bool `json:"planExecute"`
+						} `json:"annotations"`
+					}
+					if err := json.Unmarshal(rawEntry, &sumMeta); err == nil && sumMeta.Annotations.PlanExecute {
+						wasPlanExecute = true
+					}
+				}
+			}
 			var preExistingCfgObj interface{}
 			if len(configToUse) > 0 {
 				if err := json.Unmarshal(configToUse, &preExistingCfgObj); err == nil {
 					if cascadeConfigHasPlanExecute(preExistingCfgObj) {
 						wasPlanExecute = true
+					}
+					if cascadeConfigHasDeclarativeMixins(preExistingCfgObj) {
+						hadDeclarativeMixins = true
 					}
 				}
 			}
@@ -562,7 +581,7 @@ func (p *Proxy) handleSendUserCascadeMessage(w http.ResponseWriter, r *http.Requ
 				if prevRecordedModel != "" {
 					targetModel = prevRecordedModel
 				} else if len(configToUse) == 0 {
-					targetModel = "gemini-3.8-flash-high"
+					targetModel = defaultFallbackModelID()
 				}
 			} else if isBareOrchestratorAnchor(targetModel) {
 				// Preserve exact synthetic Orchestrator+effort when an older client falls back
@@ -592,6 +611,11 @@ func (p *Proxy) handleSendUserCascadeMessage(w http.ResponseWriter, r *http.Requ
 						if verboseRPC {
 							slog.Info(fmt.Sprintf("[Proxy] SendUserCascadeMessage: applied model %s (%s) to cascade %s", targetModel, modelEnum, shortCascadeID(cascadeID)))
 						}
+					} else {
+						stripServerExpandedCascadeConfig(cfgObj)
+						if updatedBytes, err := json.Marshal(cfgObj); err == nil {
+							configToUse = updatedBytes
+						}
 					}
 					rawMap["cascadeConfig"] = cfgObj
 					applyOrchestratorAgentSpec(rawMap, cfgObj)
@@ -620,7 +644,7 @@ func (p *Proxy) handleSendUserCascadeMessage(w http.ResponseWriter, r *http.Requ
 				if !wasPlanExecute && cascadeID != "" && port > 0 {
 					p.setCascadePlanExecuteAnnotation(cascadeID, port, token, true)
 				}
-			} else if wasPlanExecute {
+			} else if wasPlanExecute || hadDeclarativeMixins {
 				// Explicitly disable Plan & Execute when transitioning a Plan & Execute cascade
 				// back to a non-Orchestrator model so upstream stops constructing plan_mode_* tools/hooks.
 				clearOrchestratorAgentSpec(rawMap)

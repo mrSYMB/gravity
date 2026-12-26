@@ -829,8 +829,9 @@ func (p *Proxy) handleBtwStart(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if targetModel == "" {
-		targetModel = "gemini-3.8-flash-high"
+		targetModel = defaultFallbackModelID()
 	}
+	hadPlanState := cascadeConfigHasPlanExecute(cfgObj) || cascadeConfigHasDeclarativeMixins(cfgObj)
 	if modelEnum := resolveModelEnum(targetModel); modelEnum != "" {
 		canonicalName := canonicalModelName(targetModel)
 		if canonicalName == "" {
@@ -843,8 +844,12 @@ func (p *Proxy) handleBtwStart(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if cfgObj != nil {
+		stripServerExpandedCascadeConfig(cfgObj)
 		msgMap["cascadeConfig"] = cfgObj
 		applyOrchestratorAgentSpec(msgMap, cfgObj)
+		if hadPlanState && !cascadeConfigHasPlanExecute(cfgObj) {
+			clearOrchestratorAgentSpec(msgMap)
+		}
 	}
 
 	sendRaw, sendCode, sendErr := p.callUpstreamRPC(r.Context(), "SendUserCascadeMessage", msgMap)
@@ -995,8 +1000,9 @@ func (p *Proxy) handleBtwReply(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if targetModel == "" {
-		targetModel = "gemini-3.8-flash-high"
+		targetModel = defaultFallbackModelID()
 	}
+	hadPlanState := cascadeConfigHasPlanExecute(cfgObj) || cascadeConfigHasDeclarativeMixins(cfgObj)
 	if modelEnum := resolveModelEnum(targetModel); modelEnum != "" {
 		canonicalName := canonicalModelName(targetModel)
 		if canonicalName == "" {
@@ -1009,8 +1015,12 @@ func (p *Proxy) handleBtwReply(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if cfgObj != nil {
+		stripServerExpandedCascadeConfig(cfgObj)
 		msgMap["cascadeConfig"] = cfgObj
 		applyOrchestratorAgentSpec(msgMap, cfgObj)
+		if hadPlanState && !cascadeConfigHasPlanExecute(cfgObj) {
+			clearOrchestratorAgentSpec(msgMap)
+		}
 	}
 
 	sendRaw, sendCode, sendErr := p.callUpstreamRPC(r.Context(), "SendUserCascadeMessage", msgMap)

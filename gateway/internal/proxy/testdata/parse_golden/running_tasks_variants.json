@@ -4,7 +4,7 @@
     "title": "go",
     "status": "CASCADE_RUN_STATUS_RUNNING",
     "hasError": false,
-    "duration": "0秒",
+    "duration": "0s",
     "totalSteps": 7,
     "totalTools": 6,
     "workspaceUri": "",

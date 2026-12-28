@@ -390,10 +390,30 @@ internal object MgyMapping {
                     // The next timestamped message closes the batch; the desktop shows how long
                     // the turn worked from exactly this span.
                     val completedAt = update.messages.drop(index + 1).firstNotNullOfOrNull { parseInstant(it.timestamp) }
-                    for ((offset, detail) in message.toolDetails.withIndex()) {
+                    val batchRunning = running && index == lastIndex
+                    if (message.toolDetails.isNotEmpty()) {
+                        for ((offset, detail) in message.toolDetails.withIndex()) {
+                            items += OpenCodeTranscriptItem.Tool(
+                                id = "${message.id}-$offset",
+                                call = toolCall(
+                                    message = message,
+                                    detail = detail,
+                                    offset = offset,
+                                    completedAt = completedAt,
+                                    isLastInBatch = offset == message.toolDetails.lastIndex,
+                                    batchRunning = batchRunning,
+                                ),
+                            )
+                        }
+                    } else if (
+                        message.thinkingDuration?.isNotBlank() == true ||
+                        message.thinking?.isNotBlank() == true ||
+                        message.thinkingBlocks.isNotEmpty() ||
+                        message.focusText?.isNotBlank() == true
+                    ) {
                         items += OpenCodeTranscriptItem.Tool(
-                            id = "${message.id}-$offset",
-                            call = toolCall(message, detail, offset, completedAt),
+                            id = "${message.id}-thinking",
+                            call = thinkingPlaceholderCall(message, completedAt, batchRunning),
                         )
                     }
                 }
@@ -432,7 +452,14 @@ internal object MgyMapping {
         return items
     }
 
-    private fun toolCall(message: MgyMessage, detail: MgyToolDetail, offset: Int, completedAt: Instant? = null): OpenCodeToolCall {
+    private fun toolCall(
+        message: MgyMessage,
+        detail: MgyToolDetail,
+        offset: Int,
+        completedAt: Instant? = null,
+        isLastInBatch: Boolean = true,
+        batchRunning: Boolean = false,
+    ): OpenCodeToolCall {
         val status = toolStatus(detail.status)
         val output = listOfNotNull(detail.output, detail.markdown, detail.errorText)
             .filter { it.isNotBlank() }
@@ -450,7 +477,28 @@ internal object MgyMapping {
                 null
             },
             errorType = null,
-            metadata = toolMetadata(detail),
+            metadata = toolMetadata(message, detail, isLastInBatch, batchRunning),
+            startedAt = parseInstant(message.startedAt) ?: parseInstant(message.timestamp),
+            completedAt = completedAt ?: parseInstant(message.timestamp),
+        )
+    }
+
+    private fun thinkingPlaceholderCall(
+        message: MgyMessage,
+        completedAt: Instant? = null,
+        batchRunning: Boolean = false,
+    ): OpenCodeToolCall {
+        val metadata = LinkedHashMap<String, OpenCodeJSONValue>()
+        metadata["mgyKind"] = OpenCodeJSONValue.Str("thinking")
+        appendBatchMetadata(metadata, message, batchRunning)
+        return OpenCodeToolCall(
+            callID = "${message.id}-thinking",
+            messageID = message.id,
+            name = "thinking",
+            status = if (batchRunning) OpenCodeToolCall.Status.Running else OpenCodeToolCall.Status.Completed,
+            input = OpenCodeJSONValue.Object(emptyMap()),
+            output = emptyList(),
+            metadata = metadata,
             startedAt = parseInstant(message.startedAt) ?: parseInstant(message.timestamp),
             completedAt = completedAt ?: parseInstant(message.timestamp),
         )
@@ -570,7 +618,12 @@ internal object MgyMapping {
         return OpenCodeJSONValue.Object(values)
     }
 
-    private fun toolMetadata(detail: MgyToolDetail): Map<String, OpenCodeJSONValue> {
+    private fun toolMetadata(
+        message: MgyMessage,
+        detail: MgyToolDetail,
+        isLastInBatch: Boolean,
+        batchRunning: Boolean,
+    ): Map<String, OpenCodeJSONValue> {
         val values = LinkedHashMap<String, OpenCodeJSONValue>()
         if (detail.kind.isNotBlank()) values["mgyKind"] = OpenCodeJSONValue.Str(detail.kind)
         if (detail.name.isNotBlank()) values["mgyName"] = OpenCodeJSONValue.Str(detail.name)
@@ -580,7 +633,40 @@ internal object MgyMapping {
         if (detail.deletions > 0) values["deletions"] = OpenCodeJSONValue.Number(detail.deletions.toDouble())
         detail.exitCode?.let { values["exitCode"] = OpenCodeJSONValue.Number(it.toDouble()) }
         detail.duration?.takeIf { it.isNotBlank() }?.let { values["duration"] = OpenCodeJSONValue.Str(it) }
+        detail.prefix?.let { values["mgyPrefix"] = OpenCodeJSONValue.Str(it.trim()) }
+        detail.title?.trim()?.takeIf { it.isNotEmpty() }?.let { values["mgyTitle"] = OpenCodeJSONValue.Str(it) }
+        detail.summary?.trim()?.takeIf { it.isNotEmpty() }?.let { values["mgySummary"] = OpenCodeJSONValue.Str(it) }
+        detail.fileName?.trim()?.takeIf { it.isNotEmpty() }?.let { values["mgyFileName"] = OpenCodeJSONValue.Str(it) }
+        if (detail.startLine > 0) values["mgyStartLine"] = OpenCodeJSONValue.Number(detail.startLine.toDouble())
+        if (detail.endLine > 0) values["mgyEndLine"] = OpenCodeJSONValue.Number(detail.endLine.toDouble())
+        if (detail.numResults > 0) values["mgyNumResults"] = OpenCodeJSONValue.Number(detail.numResults.toDouble())
+        if (detail.hasDiffStats) values["mgyHasDiffStats"] = OpenCodeJSONValue.Bool(true)
+        if (isLastInBatch) appendBatchMetadata(values, message, batchRunning)
         return values
+    }
+
+    private fun appendBatchMetadata(
+        values: MutableMap<String, OpenCodeJSONValue>,
+        message: MgyMessage,
+        batchRunning: Boolean,
+    ) {
+        message.focusText?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            values["mgyFocusText"] = OpenCodeJSONValue.Str(it)
+        }
+        val thinkingDuration = message.thinkingDuration?.trim()?.takeIf { it.isNotEmpty() }
+            ?: message.thinkingBlocks.lastOrNull()?.duration?.trim()?.takeIf { it.isNotEmpty() }
+        thinkingDuration?.let { values["mgyThinkingDuration"] = OpenCodeJSONValue.Str(it) }
+        val thinkingText = message.thinking?.trim()?.takeIf { it.isNotEmpty() }
+            ?: message.thinkingBlocks
+                .mapNotNull { it.text.trim().takeIf { t -> t.isNotEmpty() } }
+                .joinToString("\n\n")
+                .takeIf { it.isNotEmpty() }
+        thinkingText?.let { values["mgyThinkingText"] = OpenCodeJSONValue.Str(it.take(MAX_TOOL_TEXT)) }
+        if (thinkingDuration != null || thinkingText != null) {
+            val thinkingActive = message.thinkingBlocks.lastOrNull()?.status == "running" ||
+                (batchRunning && message.toolDetails.none { it.status == "running" })
+            values["mgyThinkingActive"] = OpenCodeJSONValue.Bool(thinkingActive)
+        }
     }
 
     fun parseInstant(value: String?): Instant? {

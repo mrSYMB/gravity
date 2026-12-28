@@ -12,6 +12,15 @@ import ai.opencode.server.model.nonEmpty
 import androidx.compose.runtime.Immutable
 import java.time.Duration
 
+private val OpenCodeToolCall.mgyKind: String?
+    get() = metadata["mgyKind"]?.string?.trim()?.nonEmpty
+
+private val OpenCodeToolCall.isGravityStyle: Boolean
+    get() = mgyKind != null
+
+private val OpenCodeToolCall.isGravityThinkingPlaceholder: Boolean
+    get() = mgyKind == "thinking"
+
 /**
  * What a Used N group shows: one row per tool in a band, with consecutive reads merged into one row
  * and notices kept where they arrived. Pure, so the merging and labels stay apart from the views.
@@ -47,6 +56,83 @@ data class InlineToolRow(
     /** Only commands are mono. */
     val detailIsCommand: Boolean get() = (kind as? Kind.Tool)?.call?.isShell == true
 
+    val isGravityStyle: Boolean get() = (kind as? Kind.Tool)?.call?.isGravityStyle == true
+
+    val gravityKind: String? get() = (kind as? Kind.Tool)?.call?.mgyKind
+
+    val gravityPrefix: String?
+        get() {
+            val call = (kind as? Kind.Tool)?.call ?: return null
+            if (!call.isGravityStyle) return null
+            if ("mgyPrefix" in call.metadata) {
+                return call.metadata["mgyPrefix"]?.string?.trim()?.nonEmpty
+            }
+            return when (call.mgyKind) {
+                "terminal" -> if (isRunning) "Running" else "Ran"
+                "read", "list" -> if (isRunning) "Analyzing" else "Analyzed"
+                "edit" -> if (isRunning) "Editing" else "Edited"
+                "search" -> if (isRunning) "Searching" else "Searched"
+                else -> null
+            }
+        }
+
+    val gravityFileName: String?
+        get() {
+            val call = (kind as? Kind.Tool)?.call ?: return null
+            if (call.mgyKind !in setOf("read", "edit", "list")) return null
+            return call.metadata["mgyFileName"]?.string?.trim()?.nonEmpty
+                ?: call.inputPath?.trimEnd('/', '\\')?.substringAfterLast('/')?.substringAfterLast('\\')?.nonEmpty
+        }
+
+    val gravityLineRange: String?
+        get() {
+            val call = (kind as? Kind.Tool)?.call ?: return null
+            val start = (call.metadata["mgyStartLine"] as? OpenCodeJSONValue.Number)?.value?.toInt() ?: 0
+            val end = (call.metadata["mgyEndLine"] as? OpenCodeJSONValue.Number)?.value?.toInt() ?: 0
+            return when {
+                start > 0 && end > start -> "#L$start-$end"
+                start > 0 -> "#L$start"
+                else -> null
+            }
+        }
+
+    val gravityExitCode: Int?
+        get() = ((kind as? Kind.Tool)?.call?.metadata?.get("exitCode") as? OpenCodeJSONValue.Number)
+            ?.value
+            ?.toInt()
+            ?.takeIf { it != 0 }
+
+    val gravityAdditions: Int
+        get() = ((kind as? Kind.Tool)?.call?.metadata?.get("additions") as? OpenCodeJSONValue.Number)?.value?.toInt() ?: 0
+
+    val gravityDeletions: Int
+        get() = ((kind as? Kind.Tool)?.call?.metadata?.get("deletions") as? OpenCodeJSONValue.Number)?.value?.toInt() ?: 0
+
+    val gravityNumResults: Int
+        get() = ((kind as? Kind.Tool)?.call?.metadata?.get("numResults") as? OpenCodeJSONValue.Number)?.value?.toInt() ?: 0
+
+    val isGravityFileRow: Boolean
+        get() = isGravityStyle && gravityKind in setOf("read", "edit") && gravityFileName != null
+
+    val showsGravityChevron: Boolean
+        get() = isGravityStyle && gravityKind == "terminal"
+
+    val gravityDetail: String?
+        get() {
+            val call = (kind as? Kind.Tool)?.call ?: return detail
+            return when (call.mgyKind) {
+                "terminal" -> call.metadata["mgyTitle"]?.string?.trim()?.nonEmpty
+                    ?: call.subtitle
+                    ?: call.metadata["mgySummary"]?.string?.trim()?.nonEmpty
+                "read", "edit", "list" -> gravityFileName
+                    ?: call.metadata["mgySummary"]?.string?.trim()?.nonEmpty
+                    ?: call.subtitle
+                else -> call.metadata["mgyTitle"]?.string?.trim()?.nonEmpty
+                    ?: call.metadata["mgySummary"]?.string?.trim()?.nonEmpty
+                    ?: detail
+            }
+        }
+
     val isFailed: Boolean
         get() = when (kind) {
             is Kind.Tool -> kind.call.status == OpenCodeToolCall.Status.Error && kind.call.decline == null
@@ -74,7 +160,7 @@ data class InlineToolRow(
                     is OpenCodeTranscriptItem.Tool -> {
                         val call = item.call
                         // The plan has its own checklist; it is not a tool row.
-                        if (call.name == "update_steps") continue
+                        if (call.name == "update_steps" || call.isGravityThinkingPlaceholder) continue
                         val last = rows.lastOrNull()
                         if (isMergeableRead(call) && last != null) {
                             val kind = last.kind
@@ -98,7 +184,7 @@ data class InlineToolRow(
         }
 
         private fun isMergeableRead(call: OpenCodeToolCall): Boolean =
-            call.name == "read" && call.status == OpenCodeToolCall.Status.Completed && call.decline == null
+            !call.isGravityStyle && call.name == "read" && call.status == OpenCodeToolCall.Status.Completed && call.decline == null
 
         /**
          * A row's one-line detail. Code Mode's `execute` names the tools its script called (or the
@@ -196,10 +282,20 @@ data class InlineToolGroupHeader(
     val plan: InlineStepPlan? = null,
     /** How long the turn's tools ran, as desktop's “Worked for 11m”. */
     val workedFor: String? = null,
+    val focusText: String? = null,
+    val compactDuration: String? = null,
+    val thinkingDuration: String? = null,
+    val thinkingText: String? = null,
+    val isThinkingActive: Boolean = false,
+    val isGravityStyle: Boolean = false,
 ) {
     val spoken: String
         get() {
-            var spoken = if (workedFor != null) localized(R.string.transcript_spoken_pair, workedFor, title) else title
+            var spoken = if (isGravityStyle && focusText != null) {
+                if (compactDuration != null) localized(R.string.transcript_spoken_pair, focusText, compactDuration) else focusText
+            } else {
+                if (workedFor != null) localized(R.string.transcript_spoken_pair, workedFor, title) else title
+            }
             if (failed > 0) spoken = localized(R.string.transcript_spoken_pair, spoken, localized(R.string.transcript_tool_group_failed_count, failed))
             if (cue != null) spoken = localized(R.string.transcript_spoken_pair, spoken, cue)
             return spoken
@@ -207,27 +303,66 @@ data class InlineToolGroupHeader(
 
     companion object {
         operator fun invoke(items: List<OpenCodeTranscriptItem>): InlineToolGroupHeader {
-            val plan = items.asReversed().firstNotNullOfOrNull {
+            val visibleItems = items.filterNot { (it as? OpenCodeTranscriptItem.Tool)?.call?.isGravityThinkingPlaceholder == true }
+            val calls = items.mapNotNull { (it as? OpenCodeTranscriptItem.Tool)?.call }
+            val isGravityStyle = calls.any { it.isGravityStyle }
+            val focusText = calls.asReversed().firstNotNullOfOrNull { it.metadata["mgyFocusText"]?.string?.trim()?.nonEmpty }
+            val thinkingDuration = calls.asReversed().firstNotNullOfOrNull { it.metadata["mgyThinkingDuration"]?.string?.trim()?.nonEmpty }
+            val thinkingText = calls.asReversed().firstNotNullOfOrNull { it.metadata["mgyThinkingText"]?.string?.trim()?.nonEmpty }
+            val isThinkingActive = calls.lastOrNull { "mgyThinkingActive" in it.metadata }
+                ?.metadata?.get("mgyThinkingActive")
+                ?.let { (it as? OpenCodeJSONValue.Bool)?.value } == true
+            val plan = visibleItems.asReversed().firstNotNullOfOrNull {
                 (it as? OpenCodeTranscriptItem.Tool)?.call?.let(InlineStepPlan::of)
             }
-            val (label, cue) = if (plan != null) {
-                localizedPlural(R.plurals.transcript_tool_group_steps, plan.total, plan.done, plan.total) to null
-            } else {
-                ToolGroupLabel.of(items)
+            val (label, cue) = when {
+                plan != null -> localizedPlural(R.plurals.transcript_tool_group_steps, plan.total, plan.done, plan.total) to null
+                visibleItems.isEmpty() && isGravityStyle -> (if (isThinkingActive) "Thinking" else "Thought") to null
+                else -> ToolGroupLabel.of(visibleItems)
             }
-            val failed = items.count { item ->
+            val failed = visibleItems.count { item ->
                 val call = (item as? OpenCodeTranscriptItem.Tool)?.call ?: return@count false
                 call.status == OpenCodeToolCall.Status.Error && call.decline == null
             }
-            val calls = items.mapNotNull { (it as? OpenCodeTranscriptItem.Tool)?.call }
             val started = calls.mapNotNull { it.startedAt }.minOrNull()
             val completed = calls.mapNotNull { it.completedAt }.maxOrNull()
-            val workedFor = if (started != null && completed != null && completed.isAfter(started)) {
-                formatWorkedFor(Duration.between(started, completed))
+            val span = if (started != null && completed != null && completed.isAfter(started)) {
+                Duration.between(started, completed)
             } else {
                 null
             }
-            return InlineToolGroupHeader(label, failed, cue, plan, workedFor)
+            val workedFor = span?.let(::formatWorkedFor)
+            val compactDuration = span?.let(::formatCompactDuration)
+            return InlineToolGroupHeader(
+                title = label,
+                failed = failed,
+                cue = cue,
+                plan = plan,
+                workedFor = workedFor,
+                focusText = focusText,
+                compactDuration = compactDuration,
+                thinkingDuration = thinkingDuration,
+                thinkingText = thinkingText,
+                isThinkingActive = isThinkingActive,
+                isGravityStyle = isGravityStyle,
+            )
+        }
+
+        private fun formatCompactDuration(duration: Duration): String {
+            val totalSeconds = duration.seconds
+            return when {
+                totalSeconds < 60 -> "${totalSeconds}s"
+                totalSeconds < 3600 -> {
+                    val minutes = totalSeconds / 60
+                    val rest = totalSeconds % 60
+                    if (rest == 0L) "${minutes}m" else "${minutes}m ${rest}s"
+                }
+                else -> {
+                    val hours = totalSeconds / 3600
+                    val restMinutes = (totalSeconds % 3600) / 60
+                    if (restMinutes == 0L) "${hours}h" else "${hours}h ${restMinutes}m"
+                }
+            }
         }
 
         private fun formatWorkedFor(duration: Duration): String {

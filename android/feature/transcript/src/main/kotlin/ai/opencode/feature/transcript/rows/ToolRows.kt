@@ -11,6 +11,7 @@ import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.RollingNumber
 import ai.opencode.core.ui.WorkingGlyphStyle
 import ai.opencode.feature.media.AgentFileCards
+import ai.opencode.feature.media.FileTypeIcons
 import ai.opencode.feature.media.TranscriptImagePreview
 import ai.opencode.feature.media.TranscriptMetrics
 import ai.opencode.feature.transcript.InlineRowMetrics
@@ -43,6 +44,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -75,6 +77,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalDensity
@@ -184,6 +187,10 @@ internal fun SubagentToolView(call: OpenCodeToolCall, subagents: Map<String, Tra
 /** The collapsed Used N header: “Used 12 tools”, or a red “· 1 failed” (iOS `InlineToolGroupHeaderLabel`). */
 @Composable
 private fun InlineToolGroupHeaderLabel(header: InlineToolGroupHeader, expanded: Boolean, modifier: Modifier = Modifier) {
+    if (header.isGravityStyle) {
+        GravityToolGroupHeaderLabel(header, expanded, modifier)
+        return
+    }
     val colors = OpenCodeTheme.colors
     val style = TranscriptFonts.metaFont().copy(fontFeatureSettings = "tnum")
     val failedCount = stringResource(R.string.transcript_tool_group_failed_count, header.failed)
@@ -235,6 +242,60 @@ private fun InlineToolGroupHeaderLabel(header: InlineToolGroupHeader, expanded: 
                 tint = colors.tertiaryText,
             )
         }
+    }
+}
+
+/** Antigravity Desktop-style tool group header: focus text + compact duration + chevron. */
+@Composable
+private fun GravityToolGroupHeaderLabel(header: InlineToolGroupHeader, expanded: Boolean, modifier: Modifier = Modifier) {
+    val colors = OpenCodeTheme.colors
+    val style = TranscriptFonts.metaFont().copy(fontFeatureSettings = "tnum")
+    val failedCount = stringResource(R.string.transcript_tool_group_failed_count, header.failed)
+    val unlimited = isAccessibilityTextSize()
+    val reducedMotion = rememberReduceMotion()
+    val rotation by animateFloatAsState(
+        if (!reducedMotion && expanded) 90f else 0f,
+        if (reducedMotion) snap() else DisclosureMotion.animation(expanded),
+        label = "GravityToolGroupChevron",
+    )
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        header.plan?.let {
+            StepProgressRing(
+                it.progress,
+                Modifier.padding(end = 6.dp),
+            )
+        }
+        Text(
+            header.focusText ?: header.title,
+            Modifier.weight(1f, fill = false),
+            style = style,
+            color = colors.secondaryText,
+            maxLines = if (unlimited) Int.MAX_VALUE else 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        header.compactDuration?.let { dur ->
+            Text(
+                dur,
+                Modifier.padding(start = 8.dp),
+                style = style,
+                color = colors.tertiaryText,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+        if (header.failed > 0) {
+            Text(" · $failedCount", style = style, color = colors.danger, maxLines = 1, softWrap = false)
+        }
+        header.cue?.let {
+            Text(" · $it", style = style, color = colors.secondaryText, maxLines = 1, softWrap = false)
+        }
+        OpenCodeIcon(
+            if (reducedMotion && expanded) "chevron.down" else "chevron.right",
+            contentDescription = null,
+            modifier = Modifier.padding(start = 4.dp).graphicsLayer { rotationZ = rotation },
+            size = 15.dp,
+            tint = colors.tertiaryText,
+        )
     }
 }
 
@@ -344,10 +405,107 @@ internal fun InlineToolGroupView(entry: TranscriptEntry, key: String, tools: Lis
         }
         val videos = entry.toolVideoReferences
         if (videos.isNotEmpty()) AgentFileCards(videos, onOpen = { context.send(TranscriptAction.OpenFile(it)) })
-        DisclosedBand(isExpanded) {
-            Column {
-                plan?.let { StepPlanChecklist(it, Modifier.padding(bottom = TranscriptMetrics.clustered)) }
-                for (row in rows) InlineToolRowView(entry, row, subagents)
+        if (header.isGravityStyle) {
+            BandClock(isExpanded, Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(start = 2.dp, top = 4.dp, bottom = 4.dp)) {
+                    plan?.let { StepPlanChecklist(it, Modifier.padding(bottom = TranscriptMetrics.clustered)) }
+                    for (row in rows) InlineToolRowView(entry, row, subagents)
+                    if (header.thinkingDuration != null || header.thinkingText != null) {
+                        GravityThinkingFooterRow(entry, key, header)
+                    }
+                }
+            }
+        } else {
+            DisclosedBand(isExpanded) {
+                Column {
+                    plan?.let { StepPlanChecklist(it, Modifier.padding(bottom = TranscriptMetrics.clustered)) }
+                    for (row in rows) InlineToolRowView(entry, row, subagents)
+                }
+            }
+        }
+    }
+}
+
+/** Antigravity Desktop-style thinking footer row at the bottom of a tool activity block. */
+@Composable
+private fun GravityThinkingFooterRow(
+    entry: TranscriptEntry,
+    key: String,
+    header: InlineToolGroupHeader,
+) {
+    val disclosure = LocalTranscriptRowContext.current.disclosure
+    val colors = OpenCodeTheme.colors
+    val thinkingKey = "$key-thinking"
+    val thinkingText = header.thinkingText
+    val canExpand = thinkingText != null
+    val expanded = canExpand && disclosure.isOpen(Kind, thinkingKey)
+    val label = if (header.isThinkingActive) {
+        header.thinkingDuration?.let { "Thinking for $it" } ?: "Thinking"
+    } else {
+        header.thinkingDuration?.let { "Thought for $it" } ?: "Thought"
+    }
+    val reducedMotion = rememberReduceMotion()
+    val rotation by animateFloatAsState(
+        if (!reducedMotion && expanded) 90f else 0f,
+        if (reducedMotion) snap() else DisclosureMotion.animation(expanded),
+        label = "GravityThinkingChevron",
+    )
+    val style = OpenCodeTextStyles.subheadline
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    if (canExpand) {
+                        Modifier.rowHitTarget(
+                            top = 0.dp,
+                            bottom = 0.dp,
+                            target = Modifier.rowClickable(role = Role.Button) {
+                                disclosure.toggle(Kind, thinkingKey, entry.id, crossFades = true)
+                            },
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(top = 6.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                label,
+                Modifier.inlineRowPulse(header.isThinkingActive),
+                style = style,
+                color = if (header.isThinkingActive) colors.text else colors.secondaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (canExpand) {
+                OpenCodeIcon(
+                    if (reducedMotion && expanded) "chevron.down" else "chevron.right",
+                    contentDescription = null,
+                    modifier = Modifier.padding(start = 4.dp).graphicsLayer { rotationZ = rotation },
+                    size = 12.dp,
+                    tint = colors.tertiaryText,
+                )
+            }
+        }
+        if (thinkingText != null) {
+            DisclosedContent(expanded) {
+                val shape = RoundedCornerShape(10.dp)
+                SelectionContainer {
+                    Text(
+                        thinkingText,
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp, bottom = 4.dp)
+                            .clip(shape)
+                            .background(colors.canvas)
+                            .border(0.5.dp, colors.border, shape)
+                            .padding(12.dp),
+                        style = OpenCodeTextStyles.footnote,
+                        color = colors.secondaryText,
+                    )
+                }
             }
         }
     }
@@ -394,11 +552,16 @@ private fun InlineRowDisclosure(entry: TranscriptEntry, row: InlineToolRow, bodi
                         if (expanded) expandedLabel else collapsedLabel,
                     ).joinToString(", ")
                 },
+            expanded = expanded,
             onDetailFits = { detailFits = it },
         )
         DisclosedContent(expanded) {
             Column(Modifier.padding(top = TranscriptMetrics.compact), verticalArrangement = Arrangement.spacedBy(TranscriptMetrics.clustered)) {
-                val headerDetail = if (bodies.size == 1 && detailFits) row.detail else null
+                val headerDetail = if (bodies.size == 1 && detailFits) {
+                    if (row.isGravityStyle) row.gravityDetail ?: row.detail else row.detail
+                } else {
+                    null
+                }
                 for ((id, call) in bodies) ToolBody(entry, id, call, headerDetail)
             }
         }
@@ -410,7 +573,16 @@ private fun InlineRowDisclosure(entry: TranscriptEntry, row: InlineToolRow, bodi
  * detail; only commands are mono, and only failures are marked, in red.
  */
 @Composable
-private fun InlineRowLabel(row: InlineToolRow, modifier: Modifier = Modifier, onDetailFits: (Boolean) -> Unit = {}) {
+private fun InlineRowLabel(
+    row: InlineToolRow,
+    modifier: Modifier = Modifier,
+    expanded: Boolean = false,
+    onDetailFits: (Boolean) -> Unit = {},
+) {
+    if (row.isGravityStyle) {
+        GravityInlineRowLabel(row, expanded, modifier, onDetailFits)
+        return
+    }
     val colors = OpenCodeTheme.colors
     val style = OpenCodeTextStyles.subheadline
     Row(
@@ -436,6 +608,171 @@ private fun InlineRowLabel(row: InlineToolRow, modifier: Modifier = Modifier, on
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             InlineRowText(row, style, onDetailFits)
         }
+    }
+}
+
+/** Antigravity Desktop-style borderless inline tool row (file, command, or other). */
+@Composable
+private fun GravityInlineRowLabel(
+    row: InlineToolRow,
+    expanded: Boolean,
+    modifier: Modifier = Modifier,
+    onDetailFits: (Boolean) -> Unit = {},
+) {
+    val colors = OpenCodeTheme.colors
+    val style = OpenCodeTextStyles.subheadline
+    val unlimited = isAccessibilityTextSize()
+    val deniedLabel = stringResource(R.string.transcript_tool_denied)
+    val reducedMotion = rememberReduceMotion()
+
+    if (row.isGravityFileRow) {
+        val fileName = row.gravityFileName!!
+        Row(
+            modifier.fillMaxWidth().padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            row.gravityPrefix?.let { prefix ->
+                Text(
+                    prefix,
+                    Modifier.inlineRowPulse(row.isRunning),
+                    style = style,
+                    color = if (row.isFailed) colors.danger else colors.secondaryText,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+            Image(
+                painter = painterResource(FileTypeIcons.drawableOrDocument(fileName)),
+                contentDescription = null,
+                modifier = Modifier.size(15.dp),
+            )
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = if (row.isFailed) colors.danger else colors.text.copy(alpha = 0.88f))) {
+                        append(fileName)
+                    }
+                    row.gravityLineRange?.let { range ->
+                        withStyle(SpanStyle(color = colors.tertiaryText)) {
+                            append(" $range")
+                        }
+                    }
+                    if (row.gravityAdditions > 0) {
+                        withStyle(SpanStyle(color = colors.diffAddedText)) {
+                            append(" +${row.gravityAdditions}")
+                        }
+                    }
+                    if (row.gravityDeletions > 0) {
+                        withStyle(SpanStyle(color = colors.danger)) {
+                            append(" -${row.gravityDeletions}")
+                        }
+                    }
+                    if (row.isDenied) {
+                        withStyle(SpanStyle(color = colors.secondaryText)) {
+                            append(" · $deniedLabel")
+                        }
+                    }
+                },
+                Modifier.weight(1f, fill = false),
+                style = style,
+                maxLines = if (unlimited) Int.MAX_VALUE else 1,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { onDetailFits(!it.hasVisualOverflow) },
+            )
+        }
+        return
+    }
+
+    val rotation by animateFloatAsState(
+        if (!reducedMotion && expanded) 90f else 0f,
+        if (reducedMotion) snap() else DisclosureMotion.animation(expanded),
+        label = "GravityRowChevron",
+    )
+
+    if (row.gravityKind == "terminal") {
+        Row(
+            modifier.fillMaxWidth().padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                buildAnnotatedString {
+                    row.gravityPrefix?.let { prefix ->
+                        withStyle(SpanStyle(color = if (row.isFailed) colors.danger else colors.secondaryText)) {
+                            append("$prefix ")
+                        }
+                    }
+                    row.gravityDetail?.let { detail ->
+                        withStyle(SpanStyle(color = if (row.isFailed) colors.danger else colors.text.copy(alpha = 0.84f))) {
+                            append(detail)
+                        }
+                    }
+                    row.gravityExitCode?.let { code ->
+                        withStyle(SpanStyle(color = colors.tertiaryText)) {
+                            append(" · Exited with code $code")
+                        }
+                    }
+                    if (row.isDenied) {
+                        withStyle(SpanStyle(color = colors.secondaryText)) {
+                            append(" · $deniedLabel")
+                        }
+                    }
+                },
+                Modifier.weight(1f, fill = false).inlineRowPulse(row.isRunning),
+                style = style,
+                maxLines = if (unlimited) Int.MAX_VALUE else 1,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { onDetailFits(!it.hasVisualOverflow) },
+            )
+            OpenCodeIcon(
+                if (reducedMotion && expanded) "chevron.down" else "chevron.right",
+                contentDescription = null,
+                modifier = Modifier.padding(start = 4.dp).graphicsLayer { rotationZ = rotation },
+                size = 12.dp,
+                tint = colors.tertiaryText,
+            )
+        }
+        return
+    }
+
+    Row(
+        modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val lead = row.gravityPrefix ?: row.name
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(color = if (row.isFailed) colors.danger else colors.secondaryText)) {
+                    append(lead)
+                }
+                row.gravityDetail?.let { detail ->
+                    withStyle(SpanStyle(color = if (row.isFailed) colors.danger else colors.text.copy(alpha = 0.84f))) {
+                        append(" $detail")
+                    }
+                }
+                if (row.gravityNumResults > 0) {
+                    withStyle(SpanStyle(color = colors.tertiaryText)) {
+                        append(" · ${row.gravityNumResults} results")
+                    }
+                }
+                if (row.isDenied) {
+                    withStyle(SpanStyle(color = colors.secondaryText)) {
+                        append(" · $deniedLabel")
+                    }
+                }
+            },
+            Modifier.weight(1f, fill = false).inlineRowPulse(row.isRunning),
+            style = style,
+            maxLines = if (unlimited) Int.MAX_VALUE else 1,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { onDetailFits(!it.hasVisualOverflow) },
+        )
+        OpenCodeIcon(
+            if (reducedMotion && expanded) "chevron.down" else "chevron.right",
+            contentDescription = null,
+            modifier = Modifier.padding(start = 4.dp).graphicsLayer { rotationZ = rotation },
+            size = 12.dp,
+            tint = colors.tertiaryText,
+        )
     }
 }
 

@@ -1282,4 +1282,90 @@ class MgyApiTest {
         assertEquals("git status", tools[3].subtitle)
     }
 
+    @Test
+    fun propagatesGravityDesktopToolAndThinkingMetadata() {
+        val update = MgyStreamUpdate(
+            messages = listOf(
+                MgyMessage(
+                    id = "tools-desktop",
+                    type = "tools",
+                    focusText = "Auditing Stage 3B-3 weapons, behaviors, and world loot placement",
+                    thinkingDuration = "4s",
+                    thinking = "Need to verify obtainability and bullet chains.",
+                    startedAt = "2026-12-28T10:00:00Z",
+                    timestamp = "2026-12-28T10:09:09Z",
+                    toolDetails = listOf(
+                        MgyToolDetail(
+                            name = "read_file",
+                            kind = "read",
+                            prefix = "Analyzed",
+                            status = "done",
+                            fileUri = "file:///C:/Games/DECISIONS.md",
+                            fileName = "DECISIONS.md",
+                            startLine = 1,
+                            endLine = 120,
+                            summary = "DECISIONS.md#L1-120",
+                        ),
+                        MgyToolDetail(
+                            name = "run_command",
+                            kind = "terminal",
+                            prefix = "Ran",
+                            status = "done",
+                            title = "audit all 38 BB weapons obtainability",
+                            command = "python audit_bb.py",
+                            exitCode = 1,
+                        ),
+                        MgyToolDetail(
+                            name = "run_command",
+                            kind = "terminal",
+                            prefix = "",
+                            status = "done",
+                            title = "Ran weapon check",
+                            command = "python check.py",
+                            exitCode = 0,
+                        ),
+                    ),
+                ),
+                MgyMessage(
+                    id = "tools-thinking-only",
+                    type = "tools",
+                    focusText = "Reviewing results",
+                    thinkingBlocks = listOf(
+                        MgyThinkingBlock(stepIndex = 42, text = "Comparing rows...", duration = "2s", status = "running"),
+                    ),
+                    timestamp = "2026-12-28T10:10:00Z",
+                ),
+            ),
+            status = "running",
+        )
+        val tools = MgyMapping.transcript(update).filterIsInstance<OpenCodeTranscriptItem.Tool>().map { it.call }
+        assertEquals(4, tools.size)
+
+        val readCall = tools[0]
+        assertEquals("Analyzed", readCall.metadata["mgyPrefix"]?.string)
+        assertEquals("DECISIONS.md", readCall.metadata["mgyFileName"]?.string)
+        assertEquals(1.0, (readCall.metadata["mgyStartLine"] as? ai.opencode.server.model.OpenCodeJSONValue.Number)?.value)
+        assertEquals(120.0, (readCall.metadata["mgyEndLine"] as? ai.opencode.server.model.OpenCodeJSONValue.Number)?.value)
+        assertEquals(null, readCall.metadata["mgyFocusText"])
+
+        val cmdCall = tools[1]
+        assertEquals("Ran", cmdCall.metadata["mgyPrefix"]?.string)
+        assertEquals("audit all 38 BB weapons obtainability", cmdCall.metadata["mgyTitle"]?.string)
+        assertEquals(1.0, (cmdCall.metadata["exitCode"] as? ai.opencode.server.model.OpenCodeJSONValue.Number)?.value)
+
+        val lastBatchCall = tools[2]
+        assertEquals("", lastBatchCall.metadata["mgyPrefix"]?.string)
+        assertEquals("Auditing Stage 3B-3 weapons, behaviors, and world loot placement", lastBatchCall.metadata["mgyFocusText"]?.string)
+        assertEquals("4s", lastBatchCall.metadata["mgyThinkingDuration"]?.string)
+        assertEquals("Need to verify obtainability and bullet chains.", lastBatchCall.metadata["mgyThinkingText"]?.string)
+        assertEquals(false, (lastBatchCall.metadata["mgyThinkingActive"] as? ai.opencode.server.model.OpenCodeJSONValue.Bool)?.value)
+
+        val thinkingOnly = tools[3]
+        assertEquals("thinking", thinkingOnly.metadata["mgyKind"]?.string)
+        assertEquals("Reviewing results", thinkingOnly.metadata["mgyFocusText"]?.string)
+        assertEquals("2s", thinkingOnly.metadata["mgyThinkingDuration"]?.string)
+        assertEquals("Comparing rows...", thinkingOnly.metadata["mgyThinkingText"]?.string)
+        assertEquals(true, (thinkingOnly.metadata["mgyThinkingActive"] as? ai.opencode.server.model.OpenCodeJSONValue.Bool)?.value)
+    }
+
 }

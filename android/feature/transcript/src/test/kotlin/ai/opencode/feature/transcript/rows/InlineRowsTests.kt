@@ -217,6 +217,112 @@ class InlineRowsTests {
         assertEquals("1/3 steps", InlineToolGroupHeader(items).title)
     }
 
+    @Test fun gravityToolGroupHeaderUsesFocusCompactDurationAndIgnoresThinkingPlaceholder() {
+        val start = Instant.ofEpochSecond(1_000)
+        val read1 = OpenCodeToolCall(
+            callID = "g1",
+            name = "read",
+            status = OpenCodeToolCall.Status.Completed,
+            input = OpenCodeJSONValue.Object(mapOf("path" to str("C:\\Games\\DECISIONS.md"))),
+            output = emptyList(),
+            metadata = mapOf(
+                "mgyKind" to str("read"),
+                "mgyPrefix" to str("Analyzed"),
+                "mgyFileName" to str("DECISIONS.md"),
+                "mgyStartLine" to OpenCodeJSONValue.Number(1.0),
+                "mgyEndLine" to OpenCodeJSONValue.Number(120.0),
+            ),
+            startedAt = start,
+            completedAt = start.plusSeconds(549),
+        )
+        val read2 = OpenCodeToolCall(
+            callID = "g2",
+            name = "read",
+            status = OpenCodeToolCall.Status.Completed,
+            input = OpenCodeJSONValue.Object(mapOf("path" to str("C:\\Games\\NOTES.md"))),
+            output = emptyList(),
+            metadata = mapOf(
+                "mgyKind" to str("read"),
+                "mgyPrefix" to str("Analyzed"),
+                "mgyFileName" to str("NOTES.md"),
+            ),
+            startedAt = start,
+            completedAt = start.plusSeconds(549),
+        )
+        val cmdFail = OpenCodeToolCall(
+            callID = "g3",
+            name = "bash",
+            status = OpenCodeToolCall.Status.Completed,
+            input = OpenCodeJSONValue.Object(mapOf("command" to str("python audit_bb.py"))),
+            output = emptyList(),
+            metadata = mapOf(
+                "mgyKind" to str("terminal"),
+                "mgyPrefix" to str("Ran"),
+                "mgyTitle" to str("audit all 38 BB weapons obtainability"),
+                "exitCode" to OpenCodeJSONValue.Number(1.0),
+            ),
+            startedAt = start,
+            completedAt = start.plusSeconds(549),
+        )
+        val cmdEmptyPrefix = OpenCodeToolCall(
+            callID = "g4",
+            name = "bash",
+            status = OpenCodeToolCall.Status.Completed,
+            input = OpenCodeJSONValue.Object(mapOf("command" to str("python check.py"))),
+            output = emptyList(),
+            metadata = mapOf(
+                "mgyKind" to str("terminal"),
+                "mgyPrefix" to str(""),
+                "mgyTitle" to str("Ran weapon check"),
+                "exitCode" to OpenCodeJSONValue.Number(0.0),
+                "mgyFocusText" to str("Auditing Stage 3B-3 weapons, behaviors, and world loot placement"),
+                "mgyThinkingDuration" to str("4s"),
+                "mgyThinkingText" to str("Checking bullet rows."),
+                "mgyThinkingActive" to OpenCodeJSONValue.Bool(false),
+            ),
+            startedAt = start,
+            completedAt = start.plusSeconds(549),
+        )
+        val thinkingPlaceholder = OpenCodeToolCall(
+            callID = "g5",
+            name = "thinking",
+            status = OpenCodeToolCall.Status.Completed,
+            input = OpenCodeJSONValue.Object(emptyMap()),
+            output = emptyList(),
+            metadata = mapOf(
+                "mgyKind" to str("thinking"),
+                "mgyThinkingDuration" to str("4s"),
+            ),
+        )
+
+        val items = listOf(tool("t1", read1), tool("t2", read2), tool("t3", cmdFail), tool("t4", cmdEmptyPrefix), tool("t5", thinkingPlaceholder))
+        val rows = InlineToolRow.rows(items)
+        assertEquals("Gravity reads stay separate and thinking placeholder is skipped", listOf("t1", "t2", "t3", "t4"), rows.map { it.id })
+
+        assertTrue(rows[0].isGravityFileRow)
+        assertEquals("Analyzed", rows[0].gravityPrefix)
+        assertEquals("DECISIONS.md", rows[0].gravityFileName)
+        assertEquals("#L1-120", rows[0].gravityLineRange)
+
+        assertTrue(rows[2].showsGravityChevron)
+        assertEquals("Ran", rows[2].gravityPrefix)
+        assertEquals("audit all 38 BB weapons obtainability", rows[2].gravityDetail)
+        assertEquals(1, rows[2].gravityExitCode)
+
+        assertNull("Explicit empty prefix prevents duplicate verb", rows[3].gravityPrefix)
+        assertEquals("Ran weapon check", rows[3].gravityDetail)
+        assertNull("Zero exit code is hidden", rows[3].gravityExitCode)
+
+        val header = InlineToolGroupHeader(items)
+        assertTrue(header.isGravityStyle)
+        assertEquals("Used 4 tools", header.title)
+        assertEquals("Auditing Stage 3B-3 weapons, behaviors, and world loot placement", header.focusText)
+        assertEquals("9m 9s", header.compactDuration)
+        assertEquals("4s", header.thinkingDuration)
+        assertEquals("Checking bullet rows.", header.thinkingText)
+        assertEquals(false, header.isThinkingActive)
+    }
+
     // aLostEdgeCountsFromTheRequest: dropped. It probes the CALayer edge band a reused or
     // scrolled-away cell can lose mid-motion (`attachEdge`, `motion(_:)`); Android's disclosure is the
     // row's own height spring and clip (no cell reuse, no edge layer), see docs/parity/transcript.md.

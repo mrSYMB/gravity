@@ -69,14 +69,27 @@ data class OpenCodeToolCall(
     /** The row's one-line detail: the command, file name, pattern, URL, or query. */
     val subtitle: String?
         get() {
-            if (isShell) return inputString("command")?.firstLine
+            if (isShell) {
+                val cmd = inputString("command")
+                val first = cmd?.firstLine
+                val desc = inputString("description")?.firstLine
+                if (cmd != null && ('\n' in cmd || isNoisyShellFirstLine(first.orEmpty()))) {
+                    return desc ?: firstMeaningfulShellLine(cmd) ?: first
+                }
+                if (metadata["mgyKind"]?.string == "terminal" && desc != null && (first == null || first.length > 48)) {
+                    return desc
+                }
+                return first ?: desc
+            }
             if (name == "execute") {
                 inputString("code")?.let { code ->
                     val tools = calledTools(code)
                     return if (tools.isEmpty()) code.firstLine else tools.joinToString(", ")
                 }
             }
-            inputPath?.let { path -> return path.trimEnd('/').substringAfterLast('/').ifEmpty { path } }
+            inputPath?.let { path ->
+                return path.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').ifEmpty { path }
+            }
             return listOf("pattern", "url", "query", "description", "name").firstNotNullOfOrNull(::inputString)?.firstLine
         }
 
@@ -147,6 +160,20 @@ data class OpenCodeToolCall(
         private val CALLED_TOOLS = Regex(
             "\\btools(?:\\.([A-Za-z_][\\w]*)|\\[\\s*[\"']([^\"']+)[\"']\\s*\\])(?:\\.([A-Za-z_][\\w]*)|\\[\\s*[\"']([^\"']+)[\"']\\s*\\])?\\s*\\(",
         )
+
+        private fun isNoisyShellFirstLine(line: String): Boolean {
+            val t = line.trim()
+            if (t.isEmpty() || t.startsWith("#")) return true
+            if (t == "@'" || t == "@\"" || t == "'@" || t == "\"@" || t == "{" || t == "(") return true
+            if (t.endsWith("@'") || t.endsWith("@\"") || t.startsWith("<<")) return true
+            if (t.startsWith("\$ErrorActionPreference", ignoreCase = true)) return true
+            return false
+        }
+
+        private fun firstMeaningfulShellLine(command: String): String? =
+            command.lineSequence()
+                .map { it.trim() }
+                .firstOrNull { !isNoisyShellFirstLine(it) }
 
         /** The tools a Code Mode script calls, in order: `slack.search` for `tools.slack.search(`. */
         fun calledTools(code: String): List<String> {

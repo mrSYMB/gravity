@@ -1237,4 +1237,49 @@ class MgyApiTest {
         }
     }
 
+    @Test
+    fun formatsWindowsReadBasenameAndSmartShellSubtitle() {
+        val update = MgyStreamUpdate(
+            messages = listOf(
+                MgyMessage(
+                    id = "tools-1",
+                    type = "tools",
+                    toolDetails = listOf(
+                        MgyToolDetail(
+                            name = "read_file",
+                            kind = "read",
+                            status = "done",
+                            fileUri = "file:///C:/Users/Hellmire/.gemini/antigravity/brain/71e/walkthrough.md",
+                        ),
+                        MgyToolDetail(
+                            name = "run_command",
+                            kind = "terminal",
+                            status = "done",
+                            title = "Inspect FXR light nodes",
+                            command = "@'\nimport json\nprint('ok')\n'@ | python -",
+                        ),
+                        MgyToolDetail(
+                            name = "run_command",
+                            kind = "terminal",
+                            status = "done",
+                            command = "@'\n# comment\npython check_fxr.py\n'@ | python -",
+                        ),
+                        MgyToolDetail(
+                            name = "run_command",
+                            kind = "terminal",
+                            status = "done",
+                            title = "Check git status",
+                            command = "git status",
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val tools = MgyMapping.transcript(update).filterIsInstance<OpenCodeTranscriptItem.Tool>().map { it.call }
+        assertEquals("walkthrough.md", tools[0].subtitle)
+        assertEquals("Inspect FXR light nodes", tools[1].subtitle)
+        assertEquals("python check_fxr.py", tools[2].subtitle)
+        assertEquals("git status", tools[3].subtitle)
+    }
+
 }

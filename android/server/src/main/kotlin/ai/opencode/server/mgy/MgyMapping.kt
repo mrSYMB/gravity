@@ -529,9 +529,13 @@ internal object MgyMapping {
         val values = LinkedHashMap<String, OpenCodeJSONValue>()
         when (detail.kind) {
             "terminal" -> {
+                val cmd = detail.command?.trim()
                 values["command"] = OpenCodeJSONValue.Str(
                     detail.command ?: detail.summary ?: detail.title.orEmpty(),
                 )
+                val label = detail.title?.trim()?.takeIf { it.isNotEmpty() && it != cmd }
+                    ?: detail.summary?.trim()?.takeIf { it.isNotEmpty() && it != cmd }
+                if (label != null) values["description"] = OpenCodeJSONValue.Str(label)
                 detail.cwd?.takeIf { it.isNotBlank() }?.let { values["cwd"] = OpenCodeJSONValue.Str(it) }
             }
 

@@ -19,6 +19,8 @@ import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.feature.media.TranscriptMetrics
 import ai.opencode.feature.transcript.LocalTranscriptRowContext
 import ai.opencode.feature.transcript.R
+import ai.opencode.feature.transcript.markdown.InlineMarkdownParser
+import ai.opencode.feature.transcript.markdown.InlineText
 import ai.opencode.feature.transcript.markdown.marked
 import ai.opencode.feature.transcript.markdown.ui.ArrivingText
 import ai.opencode.feature.transcript.markdown.ui.LocalSessionLinks
@@ -440,7 +442,7 @@ private fun UserBubbleText(text: String, maxLines: Int, modifier: Modifier) {
     } else {
         UserBubbleTextStyle
     }
-    val marked = remember(text) { SessionLink.marked(text) }
+    val marked = remember(text) { SessionLink.marked(text) ?: userBubbleInlineText(text) }
     // Android lays out every line past maxLines unless it ellipsizes; the ellipsis sits under the fold.
     val overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis
     if (marked == null) {
@@ -460,6 +462,52 @@ private fun UserBubbleText(text: String, maxLines: Int, modifier: Modifier) {
     }
     ArrivingText(presented, emptyList(), textStyle, colors.text, modifier, overflow = overflow, maxLines = maxLines)
     ReportsSessionLinks(presented.sessionIDs)
+}
+
+private val USER_MD_HEADING_REGEX = Regex("""^#{1,6}\s+(.+?)\s*#*$""")
+private val USER_MD_BULLET_REGEX = Regex("""^(\s*)[-*]\s+""")
+
+private fun hasUserBubbleMarkdown(text: String): Boolean {
+    if ("**" in text || "`" in text || "~~" in text || "](" in text || "http://" in text || "https://" in text) {
+        return true
+    }
+    return text.lineSequence().any { line ->
+        val t = line.trimStart()
+        USER_MD_HEADING_REGEX.matches(t) || USER_MD_BULLET_REGEX.containsMatchIn(line)
+    }
+}
+
+internal fun userBubbleInlineText(text: String): InlineText? {
+    if (!hasUserBubbleMarkdown(text)) return null
+    val lines = text.split('\n')
+    val out = ArrayList<String>(lines.size)
+    var inFence = false
+    var fenceChar = '\u0000'
+    for (line in lines) {
+        val trimmed = line.trimStart()
+        if (!inFence && (trimmed.startsWith("```") || trimmed.startsWith("~~~"))) {
+            inFence = true
+            fenceChar = trimmed[0]
+            continue
+        }
+        if (inFence && trimmed.startsWith("$fenceChar$fenceChar$fenceChar")) {
+            inFence = false
+            fenceChar = '\u0000'
+            continue
+        }
+        if (inFence) {
+            out += line
+            continue
+        }
+        val heading = USER_MD_HEADING_REGEX.matchEntire(trimmed)
+        if (heading != null) {
+            val body = heading.groupValues[1].trim()
+            out += if (body.startsWith("**") && body.endsWith("**") && body.length > 4) body else "**$body**"
+        } else {
+            out += USER_MD_BULLET_REGEX.replaceFirst(line, "$1• ")
+        }
+    }
+    return InlineMarkdownParser.parse(out.joinToString("\n"))
 }
 
 /** iOS's selection settles for this long after Select: a collapse within it is the system's, and is undone. */

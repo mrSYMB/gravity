@@ -11,6 +11,8 @@ import ai.opencode.server.model.TranscriptNoticeKind
 import ai.opencode.server.model.nonEmpty
 import androidx.compose.runtime.Immutable
 import java.time.Duration
+import java.time.Instant
+import kotlin.math.roundToLong
 
 private val OpenCodeToolCall.mgyKind: String?
     get() = metadata["mgyKind"]?.string?.trim()?.nonEmpty
@@ -272,6 +274,36 @@ data class InlineStepPlan(
  * The collapsed Used N header: “Used 12 tools”, or “Used 12 tools · 1 failed” in red when a call
  * failed.
  */
+private val PROTO_SECONDS_DURATION_REGEX = Regex("""^(\d+(?:\.\d+)?)s$""")
+
+internal fun formatCompactDuration(duration: Duration): String {
+    val totalSeconds = duration.seconds
+    return when {
+        totalSeconds < 60 -> "${totalSeconds}s"
+        totalSeconds < 3600 -> {
+            val minutes = totalSeconds / 60
+            val rest = totalSeconds % 60
+            if (rest == 0L) "${minutes}m" else "${minutes}m ${rest}s"
+        }
+        else -> {
+            val hours = totalSeconds / 3600
+            val restMinutes = (totalSeconds % 3600) / 60
+            if (restMinutes == 0L) "${hours}h" else "${hours}h ${restMinutes}m"
+        }
+    }
+}
+
+internal fun formatThinkingDuration(raw: String?): String? {
+    val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val match = PROTO_SECONDS_DURATION_REGEX.matchEntire(trimmed) ?: return trimmed
+    val seconds = match.groupValues[1].toDoubleOrNull() ?: return trimmed
+    return when {
+        seconds <= 0.0 -> null
+        seconds < 1.0 -> "<1s"
+        else -> formatCompactDuration(Duration.ofSeconds(seconds.roundToLong().coerceAtLeast(1L)))
+    }
+}
+
 @Immutable
 data class InlineToolGroupHeader(
     val title: String,
@@ -288,6 +320,8 @@ data class InlineToolGroupHeader(
     val thinkingText: String? = null,
     val isThinkingActive: Boolean = false,
     val isGravityStyle: Boolean = false,
+    val startedAt: Instant? = null,
+    val isRunning: Boolean = false,
 ) {
     val spoken: String
         get() {
@@ -307,11 +341,16 @@ data class InlineToolGroupHeader(
             val calls = items.mapNotNull { (it as? OpenCodeTranscriptItem.Tool)?.call }
             val isGravityStyle = calls.any { it.isGravityStyle }
             val focusText = calls.asReversed().firstNotNullOfOrNull { it.metadata["mgyFocusText"]?.string?.trim()?.nonEmpty }
-            val thinkingDuration = calls.asReversed().firstNotNullOfOrNull { it.metadata["mgyThinkingDuration"]?.string?.trim()?.nonEmpty }
+            val thinkingDuration = formatThinkingDuration(
+                calls.asReversed().firstNotNullOfOrNull { it.metadata["mgyThinkingDuration"]?.string?.trim()?.nonEmpty },
+            )
             val thinkingText = calls.asReversed().firstNotNullOfOrNull { it.metadata["mgyThinkingText"]?.string?.trim()?.nonEmpty }
             val isThinkingActive = calls.lastOrNull { "mgyThinkingActive" in it.metadata }
                 ?.metadata?.get("mgyThinkingActive")
                 ?.let { (it as? OpenCodeJSONValue.Bool)?.value } == true
+            val groupRunning = calls.any {
+                it.status == OpenCodeToolCall.Status.Running || it.status == OpenCodeToolCall.Status.Streaming
+            } || isThinkingActive
             val plan = visibleItems.asReversed().firstNotNullOfOrNull {
                 (it as? OpenCodeTranscriptItem.Tool)?.call?.let(InlineStepPlan::of)
             }
@@ -345,24 +384,9 @@ data class InlineToolGroupHeader(
                 thinkingText = thinkingText,
                 isThinkingActive = isThinkingActive,
                 isGravityStyle = isGravityStyle,
+                startedAt = started,
+                isRunning = groupRunning,
             )
-        }
-
-        private fun formatCompactDuration(duration: Duration): String {
-            val totalSeconds = duration.seconds
-            return when {
-                totalSeconds < 60 -> "${totalSeconds}s"
-                totalSeconds < 3600 -> {
-                    val minutes = totalSeconds / 60
-                    val rest = totalSeconds % 60
-                    if (rest == 0L) "${minutes}m" else "${minutes}m ${rest}s"
-                }
-                else -> {
-                    val hours = totalSeconds / 3600
-                    val restMinutes = (totalSeconds % 3600) / 60
-                    if (restMinutes == 0L) "${hours}h" else "${hours}h ${restMinutes}m"
-                }
-            }
         }
 
         private fun formatWorkedFor(duration: Duration): String {

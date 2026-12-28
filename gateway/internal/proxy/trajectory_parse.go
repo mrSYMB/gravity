@@ -1241,31 +1241,15 @@ func trajectoryDuration(steps []TrajectoryStep) string {
 }
 
 // resolveActiveModel determines the active model name and cascade config. An explicitly
-// recorded model (SetCascadeModel) wins; otherwise the newest valid executor config is used.
+// recorded model (SetCascadeModel) wins unless upstream has executed a newer step after
+// the cached timestamp; otherwise the newest valid executor config is used.
 // Side effect: remembers the newest valid config via SetLastKnownCascadeConfig.
 func resolveActiveModel(rawResp *upstreamTrajectoryResp) (string, json.RawMessage) {
-	var activeConfig json.RawMessage
-	var activeModel string
-	if cid := rawResp.Trajectory.CascadeID; cid != "" {
-		if recModel, recCfg := GetCascadeModel(cid); recModel != "" {
-			if isBareOrchestratorAnchor(recModel) {
-				if spec, ok := resolveBareOrchestratorAnchorSpec(recModel); ok {
-					activeModel = spec.ID
-				} else {
-					activeModel = canonicalModelName(recModel)
-				}
-			} else {
-				activeModel = canonicalModelName(recModel)
-			}
-			if len(recCfg) > 0 {
-				activeConfig = recCfg
-			}
-		}
-	}
-
+	cid := rawResp.Trajectory.CascadeID
 	annPlanExec := rawResp.Trajectory.Annotations != nil && rawResp.Trajectory.Annotations.PlanExecute
 	sawPlanExec := annPlanExec
-	var fallbackRegularModel string
+	var trajModel string
+	var trajConfig json.RawMessage
 	var fallbackPlanExecConfig json.RawMessage
 	var latestAnyConfig json.RawMessage
 
@@ -1276,9 +1260,6 @@ func resolveActiveModel(rawResp *upstreamTrajectoryResp) (string, json.RawMessag
 		}
 		if len(latestAnyConfig) == 0 {
 			latestAnyConfig = cfg
-		}
-		if activeModel != "" && len(activeConfig) > 0 {
-			break
 		}
 		var cfgMap map[string]interface{}
 		if err := json.Unmarshal(cfg, &cfgMap); err != nil {
@@ -1291,9 +1272,6 @@ func resolveActiveModel(rawResp *upstreamTrajectoryResp) (string, json.RawMessag
 				fallbackPlanExecConfig = cfg
 			}
 		}
-		if activeModel != "" {
-			continue
-		}
 		p, ok := cfgMap["plannerConfig"].(map[string]interface{})
 		if !ok {
 			continue
@@ -1305,58 +1283,104 @@ func resolveActiveModel(rawResp *upstreamTrajectoryResp) (string, json.RawMessag
 				pm, _ = rm["model"].(string)
 			}
 		}
-		if hasPlanExec || sawPlanExec {
-			if mn != "" && isSyntheticOrchestratorID(mn) {
-				activeModel = canonicalModelName(mn)
+		if !hasPlanExec && !sawPlanExec {
+			// Newest valid turn is a regular (non-PlanExecute) model: stop scanning immediately
+			// so older historical Plan & Execute entries do not masquerade as the active model.
+			if mn != "" {
+				trajModel = canonicalModelName(mn)
 			} else if pm != "" {
-				if orchID := staticOrchestratorIDForPlannerEnum(pm); orchID != "" {
-					activeModel = orchID
-				} else if mn != "" {
-					if spec, ok := resolveOrchestratorSpec(mn); ok {
-						activeModel = spec.ID
-					}
-				}
+				trajModel = canonicalModelName(pm)
+			}
+			trajConfig = cfg
+			break
+		}
+		// Plan & Execute cascade: skip executor sub-steps (e.g. hydrogen/helium workers)
+		// until we find a planner entry that resolves to a synthetic Orchestrator ID.
+		if mn != "" && isSyntheticOrchestratorID(mn) {
+			trajModel = canonicalModelName(mn)
+		} else if pm != "" {
+			if orchID := staticOrchestratorIDForPlannerEnum(pm); orchID != "" {
+				trajModel = orchID
 			} else if mn != "" {
 				if spec, ok := resolveOrchestratorSpec(mn); ok {
-					activeModel = spec.ID
+					trajModel = spec.ID
 				}
 			}
-			// If this entry belongs to a Plan & Execute cascade (e.g. an executor sub-step
-			// carrying the hydrogen worker enum) and did not yield a synthetic Orchestrator
-			// ID, keep scanning earlier ExecutorMetadatas rather than collapsing to a
-			// non-Orchestrator model.
-			if activeModel != "" && len(activeConfig) == 0 && len(fallbackPlanExecConfig) > 0 {
-				activeConfig = fallbackPlanExecConfig
+		} else if mn != "" {
+			if spec, ok := resolveOrchestratorSpec(mn); ok {
+				trajModel = spec.ID
 			}
-		} else {
-			if fallbackRegularModel == "" {
-				if mn != "" {
-					fallbackRegularModel = canonicalModelName(mn)
-				} else if pm != "" {
-					fallbackRegularModel = canonicalModelName(pm)
-				}
-			}
-			activeModel = fallbackRegularModel
+		}
+		if trajModel != "" {
+			trajConfig = cfg
+			break
 		}
 	}
 
-	if sawPlanExec && rawResp.Trajectory.CascadeID != "" {
-		SetCascadePlanExecute(rawResp.Trajectory.CascadeID, true)
+	if trajModel == "" && sawPlanExec {
+		trajModel = defaultOrchestratorModelID()
 	}
-	if activeModel == "" {
-		if sawPlanExec {
-			activeModel = defaultOrchestratorModelID()
-		} else {
-			activeModel = fallbackRegularModel
+	if len(trajConfig) == 0 {
+		if sawPlanExec && len(fallbackPlanExecConfig) > 0 {
+			trajConfig = fallbackPlanExecConfig
+		} else if len(latestAnyConfig) > 0 {
+			trajConfig = latestAnyConfig
 		}
 	}
-	if len(activeConfig) == 0 {
-		if sawPlanExec && len(fallbackPlanExecConfig) > 0 {
-			activeConfig = fallbackPlanExecConfig
-		} else if len(latestAnyConfig) > 0 {
-			activeConfig = latestAnyConfig
+
+	var newestStepTime time.Time
+	for i := len(rawResp.Trajectory.Steps) - 1; i >= 0; i-- {
+		if ts := strings.TrimSpace(rawResp.Trajectory.Steps[i].Metadata.CreatedAt); ts != "" {
+			if t, err := parseTime(ts); err == nil {
+				newestStepTime = t
+				break
+			}
+		}
+	}
+
+	var activeModel string
+	var activeConfig json.RawMessage
+	useRecorded := false
+	if cid != "" {
+		if recModel, recCfg, recSetAt := GetCascadeModelWithTime(cid); recModel != "" {
+			upstreamAdvanced := !newestStepTime.IsZero() && !recSetAt.IsZero() &&
+				newestStepTime.After(recSetAt.Add(2*time.Second)) && trajModel != ""
+			if upstreamAdvanced {
+				ClearCascadeModel(cid)
+				SetCascadePlanExecute(cid, sawPlanExec)
+			} else {
+				useRecorded = true
+				if isBareOrchestratorAnchor(recModel) {
+					if spec, ok := resolveBareOrchestratorAnchorSpec(recModel); ok {
+						activeModel = spec.ID
+					} else {
+						activeModel = canonicalModelName(recModel)
+					}
+				} else {
+					activeModel = canonicalModelName(recModel)
+				}
+				if len(recCfg) > 0 {
+					activeConfig = recCfg
+				}
+			}
+		}
+	}
+
+	if !useRecorded {
+		activeModel = trajModel
+		activeConfig = trajConfig
+		if cid != "" {
+			SetCascadePlanExecute(cid, sawPlanExec)
 		}
 		if len(activeConfig) > 0 {
+			SetLastKnownCascadeConfig(activeConfig)
+		}
+	} else {
+		if sawPlanExec && cid != "" && !IsCascadePlanExecute(cid) {
+			SetCascadePlanExecute(cid, true)
+		}
+		if len(activeConfig) == 0 && len(trajConfig) > 0 {
+			activeConfig = trajConfig
 			SetLastKnownCascadeConfig(activeConfig)
 		}
 	}

@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -1482,5 +1483,85 @@ func TestHandleJetboxWriteState_SyntheticIDAndColdStartAnchor(t *testing.T) {
 	_ = json.Unmarshal(gotCfg2, &cfg2Obj)
 	if !cascadeConfigHasPlanExecute(cfg2Obj) {
 		t.Fatalf("cold-start anchor cached config missing planExecuteConfig: %s", string(gotCfg2))
+	}
+}
+
+func TestResolveActiveModel_NewerDesktopTurnOverridesStaleCache(t *testing.T) {
+	cid := "test-stale-cache-override"
+	SetCascadeModel(cid, "gemini-pro-orchestrator-neon-high", []byte(`{"plannerConfig":{"planModel":"MODEL_PLACEHOLDER_M532","modelName":"gemini-pro-orchestrator-neon-high","planExecuteConfig":{"executionModel":"MODEL_PLACEHOLDER_M556"}}}`))
+	SetCascadePlanExecute(cid, true)
+	t.Cleanup(func() {
+		ClearCascadeModel(cid)
+		defaultTrajCache.cascadeModelsMu.Lock()
+		delete(defaultTrajCache.cascadePlanExecute, cid)
+		defaultTrajCache.cascadeModelsMu.Unlock()
+	})
+
+	// Make cached timestamp explicitly older than the step timestamp.
+	defaultTrajCache.cascadeModelsMu.Lock()
+	defaultTrajCache.cascadeModelSetAt[cid] = time.Now().Add(-10 * time.Minute)
+	defaultTrajCache.cascadeModelsMu.Unlock()
+
+	resp := &upstreamTrajectoryResp{}
+	resp.Trajectory.CascadeID = cid
+	var st TrajectoryStep
+	st.Metadata.CreatedAt = time.Now().UTC().Format(time.RFC3339Nano)
+	resp.Trajectory.Steps = []TrajectoryStep{st}
+	resp.Trajectory.ExecutorMetadatas = []struct {
+		CascadeConfig json.RawMessage `json:"cascadeConfig"`
+	}{
+		{CascadeConfig: json.RawMessage(`{"plannerConfig":{"planModel":"MODEL_PLACEHOLDER_M532","modelName":"gemini-pro-orchestrator-neon-high","planExecuteConfig":{"executionModel":"MODEL_PLACEHOLDER_M556"}}}`)},
+		{CascadeConfig: json.RawMessage(`{"plannerConfig":{"planModel":"MODEL_PLACEHOLDER_M556","modelName":"gemini-helium-high"}}`)},
+	}
+
+	gotModel, gotCfg := resolveActiveModel(resp)
+	if gotModel != "gemini-helium-high" {
+		t.Fatalf("resolveActiveModel = %q, want gemini-helium-high (must not fall back to older Plan & Execute entry)", gotModel)
+	}
+	var cfgObj interface{}
+	_ = json.Unmarshal(gotCfg, &cfgObj)
+	if cascadeConfigHasPlanExecute(cfgObj) {
+		t.Fatalf("expected non-PlanExecute config after Desktop switched away, got: %s", string(gotCfg))
+	}
+	if rec, _ := GetCascadeModel(cid); rec != "" {
+		t.Fatalf("expected stale cached model to be cleared, still got %q", rec)
+	}
+}
+
+func TestGetCascadeConfig_SkipsExecutorSubStep(t *testing.T) {
+	cid := "test-skip-exec-substep"
+	plannerCfg := `{"plannerConfig":{"planModel":"MODEL_PLACEHOLDER_M532","modelName":"gemini-pro-orchestrator-neon-high","planExecuteConfig":{"executionModel":"MODEL_PLACEHOLDER_M556"}}}`
+	execSubStepCfg := `{"plannerConfig":{"planModel":"MODEL_PLACEHOLDER_M556","modelName":"gemini-helium-high","planExecuteConfig":{"executionModel":"MODEL_PLACEHOLDER_M556"}}}`
+
+	var capturedPort int
+	p := newFakeLSProxy(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprintf(w, `{"trajectory":{"cascadeId":%q,"executorMetadatas":[{"cascadeConfig":%s},{"cascadeConfig":%s}]}}`, cid, plannerCfg, execSubStepCfg)
+	})
+	capturedPort, _ = p.ActiveUpstream()
+	ClearCascadeModel(cid)
+
+	got := p.GetCascadeConfig(cid, capturedPort, "tok")
+	if !strings.Contains(string(got), `"MODEL_PLACEHOLDER_M532"`) {
+		t.Fatalf("GetCascadeConfig returned executor sub-step instead of planner config: %s", string(got))
+	}
+}
+
+func TestResolveStaticOrchestratorSpec_UsesDesktopExecutorConfig(t *testing.T) {
+	tmp := t.TempDir()
+	cfgPath := filepath.Join(tmp, "config.json")
+	if err := os.WriteFile(cfgPath, []byte(`{"userSettings":{"orchestratorExecutorModel":"MODEL_PLACEHOLDER_M556"}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	prevFn := desktopConfigPathFn
+	desktopConfigPathFn = func() string { return cfgPath }
+	t.Cleanup(func() { desktopConfigPathFn = prevFn })
+
+	spec, ok := resolveStaticOrchestratorSpec("gemini-pro-orchestrator-neon-high")
+	if !ok {
+		t.Fatalf("expected resolveStaticOrchestratorSpec to succeed")
+	}
+	if spec.ExecutionEnum != "MODEL_PLACEHOLDER_M556" {
+		t.Fatalf("ExecutionEnum = %q, want MODEL_PLACEHOLDER_M556 from desktop config.json", spec.ExecutionEnum)
 	}
 }

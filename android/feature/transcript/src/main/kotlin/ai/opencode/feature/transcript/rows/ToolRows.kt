@@ -22,12 +22,19 @@ import ai.opencode.feature.transcript.TranscriptDisclosureState
 import ai.opencode.feature.transcript.TranscriptEntry
 import ai.opencode.feature.transcript.TranscriptSubagent
 import ai.opencode.feature.transcript.list.LocalTranscriptTimelinePaused
+import ai.opencode.feature.transcript.markdown.ui.ArrivingText
 import ai.opencode.feature.transcript.markdown.ui.BandClock
 import ai.opencode.feature.transcript.markdown.ui.DisclosedContent
 import ai.opencode.feature.transcript.markdown.ui.DisclosedTransition
+import ai.opencode.feature.transcript.markdown.ui.LocalSessionLinks
+import ai.opencode.feature.transcript.markdown.ui.MarkdownPresentation
+import ai.opencode.feature.transcript.markdown.ui.PresentationOptions
 import ai.opencode.feature.transcript.markdown.ui.TranscriptBand
+import ai.opencode.feature.transcript.markdown.ui.currentMarkdownStyle
+import ai.opencode.feature.transcript.markdown.ui.rememberLinkListener
 import ai.opencode.feature.transcript.user.TranscriptDragPayload
 import ai.opencode.feature.transcript.user.transcriptDragSource
+import ai.opencode.feature.transcript.user.userBubbleInlineText
 import ai.opencode.server.model.AgentDisplayName
 import ai.opencode.server.model.OpenCodeQuestion
 import ai.opencode.server.model.OpenCodeToolCall
@@ -64,6 +71,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -253,6 +261,19 @@ private fun GravityToolGroupHeaderLabel(header: InlineToolGroupHeader, expanded:
     val failedCount = stringResource(R.string.transcript_tool_group_failed_count, header.failed)
     val unlimited = isAccessibilityTextSize()
     val reducedMotion = rememberReduceMotion()
+    val timelinePaused = LocalTranscriptTimelinePaused.current
+    var liveDuration by remember(header.startedAt, header.compactDuration, header.isRunning) { mutableStateOf<String?>(null) }
+    LaunchedEffect(header.startedAt, header.compactDuration, header.isRunning, timelinePaused) {
+        val start = header.startedAt
+        if (header.compactDuration == null && header.isRunning && start != null && !timelinePaused) {
+            while (true) {
+                val elapsed = java.time.Duration.between(start, java.time.Instant.now())
+                liveDuration = if (!elapsed.isNegative && elapsed.seconds > 0) formatCompactDuration(elapsed) else null
+                kotlinx.coroutines.delay(1_000L)
+            }
+        }
+    }
+    val shownDuration = header.compactDuration ?: liveDuration
     val rotation by animateFloatAsState(
         if (!reducedMotion && expanded) 90f else 0f,
         if (reducedMotion) snap() else DisclosureMotion.animation(expanded),
@@ -273,7 +294,7 @@ private fun GravityToolGroupHeaderLabel(header: InlineToolGroupHeader, expanded:
             maxLines = if (unlimited) Int.MAX_VALUE else 2,
             overflow = TextOverflow.Ellipsis,
         )
-        header.compactDuration?.let { dur ->
+        shownDuration?.let { dur ->
             Text(
                 dur,
                 Modifier.padding(start = 8.dp),
@@ -492,19 +513,51 @@ private fun GravityThinkingFooterRow(
         if (thinkingText != null) {
             DisclosedContent(expanded) {
                 val shape = RoundedCornerShape(10.dp)
+                val bodyStyle = OpenCodeTextStyles.footnote
+                val marked = remember(thinkingText) { userBubbleInlineText(thinkingText) }
+                val containerModifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 4.dp)
+                    .clip(shape)
+                    .background(colors.canvas)
+                    .border(0.5.dp, colors.border, shape)
+                    .padding(12.dp)
                 SelectionContainer {
-                    Text(
-                        thinkingText,
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp, bottom = 4.dp)
-                            .clip(shape)
-                            .background(colors.canvas)
-                            .border(0.5.dp, colors.border, shape)
-                            .padding(12.dp),
-                        style = OpenCodeTextStyles.footnote,
-                        color = colors.secondaryText,
-                    )
+                    if (marked == null) {
+                        Text(
+                            thinkingText,
+                            containerModifier,
+                            style = bodyStyle,
+                            color = colors.secondaryText,
+                        )
+                    } else {
+                        val mdStyle = currentMarkdownStyle()
+                        val density = LocalDensity.current
+                        val targets = LocalSessionLinks.current.targets
+                        val listener = rememberLinkListener()
+                        val presented = remember(marked, targets, colors, density, mdStyle, bodyStyle) {
+                            MarkdownPresentation.present(
+                                marked,
+                                PresentationOptions(
+                                    foreground = colors.secondaryText,
+                                    textSize = bodyStyle.fontSize,
+                                    tonesBody = false,
+                                ),
+                                mdStyle,
+                                targets,
+                                density,
+                                listener,
+                                siteIcon = null,
+                            )
+                        }
+                        ArrivingText(
+                            presented,
+                            emptyList(),
+                            bodyStyle,
+                            colors.secondaryText,
+                            containerModifier,
+                        )
+                    }
                 }
             }
         }

@@ -549,11 +549,15 @@ func SetCascadeModel(cascadeID, modelName string, cfg json.RawMessage) {
 		if defaultTrajCache.cascadeModels == nil {
 			defaultTrajCache.cascadeModels = make(map[string]string)
 		}
+		if defaultTrajCache.cascadeModelSetAt == nil {
+			defaultTrajCache.cascadeModelSetAt = make(map[string]time.Time)
+		}
 		if len(defaultTrajCache.cascadeModels) > maxMetadataMapSize {
 			// Trim half of entries when bound is reached
 			count := 0
 			for k := range defaultTrajCache.cascadeModels {
 				delete(defaultTrajCache.cascadeModels, k)
+				delete(defaultTrajCache.cascadeModelSetAt, k)
 				count++
 				if count >= maxMetadataMapSize/2 {
 					break
@@ -561,6 +565,7 @@ func SetCascadeModel(cascadeID, modelName string, cfg json.RawMessage) {
 			}
 		}
 		defaultTrajCache.cascadeModels[cascadeID] = modelName
+		defaultTrajCache.cascadeModelSetAt[cascadeID] = time.Now()
 		defaultTrajCache.cascadeModelsMu.Unlock()
 	}
 	if len(cfg) > 0 && string(cfg) != "null" && string(cfg) != "{}" {
@@ -586,13 +591,23 @@ func SetCascadeModel(cascadeID, modelName string, cfg json.RawMessage) {
 
 // GetCascadeModel retrieves any explicitly recorded model name and config for a cascade.
 func GetCascadeModel(cascadeID string) (string, json.RawMessage) {
+	model, cfg, _ := GetCascadeModelWithTime(cascadeID)
+	return model, cfg
+}
+
+// GetCascadeModelWithTime retrieves the recorded model name, config, and timestamp for a cascade.
+func GetCascadeModelWithTime(cascadeID string) (string, json.RawMessage, time.Time) {
 	if cascadeID == "" {
-		return "", nil
+		return "", nil, time.Time{}
 	}
 	defaultTrajCache.cascadeModelsMu.RLock()
 	model := ""
+	var setAt time.Time
 	if defaultTrajCache.cascadeModels != nil {
 		model = defaultTrajCache.cascadeModels[cascadeID]
+	}
+	if defaultTrajCache.cascadeModelSetAt != nil {
+		setAt = defaultTrajCache.cascadeModelSetAt[cascadeID]
 	}
 	defaultTrajCache.cascadeModelsMu.RUnlock()
 
@@ -603,7 +618,28 @@ func GetCascadeModel(cascadeID string) (string, json.RawMessage) {
 	}
 	defaultTrajCache.cascadeConfigsMu.RUnlock()
 
-	return model, cfg
+	return model, cfg, setAt
+}
+
+// ClearCascadeModel removes the cached model and config for a cascade when upstream advances past it.
+func ClearCascadeModel(cascadeID string) {
+	if cascadeID == "" {
+		return
+	}
+	defaultTrajCache.cascadeModelsMu.Lock()
+	if defaultTrajCache.cascadeModels != nil {
+		delete(defaultTrajCache.cascadeModels, cascadeID)
+	}
+	if defaultTrajCache.cascadeModelSetAt != nil {
+		delete(defaultTrajCache.cascadeModelSetAt, cascadeID)
+	}
+	defaultTrajCache.cascadeModelsMu.Unlock()
+
+	defaultTrajCache.cascadeConfigsMu.Lock()
+	if defaultTrajCache.cascadeConfigs != nil {
+		delete(defaultTrajCache.cascadeConfigs, cascadeID)
+	}
+	defaultTrajCache.cascadeConfigsMu.Unlock()
 }
 
 // SetCascadePlanExecute records whether a cascade is known to be running in Plan & Execute
@@ -651,6 +687,46 @@ func IsCascadePlanExecute(cascadeID string) bool {
 }
 
 // GetCascadeConfig retrieves the cascade config for the given conversation or falls back to last known.
+// isExecutorSubStepConfig reports whether cfg belongs to a Plan & Execute executor sub-step
+// (e.g. Hydrogen/Helium worker) rather than the planner turn that owns the cascade's model.
+func isExecutorSubStepConfig(cfg json.RawMessage) bool {
+	if len(cfg) == 0 || string(cfg) == "null" || string(cfg) == "{}" {
+		return false
+	}
+	var cfgMap map[string]interface{}
+	if err := json.Unmarshal(cfg, &cfgMap); err != nil {
+		return false
+	}
+	pCfg, ok := cfgMap["plannerConfig"].(map[string]interface{})
+	if !ok || pCfg == nil {
+		return false
+	}
+	pec, ok := pCfg["planExecuteConfig"].(map[string]interface{})
+	if !ok || pec == nil {
+		return false
+	}
+	execModel, _ := pec["executionModel"].(string)
+	execModel = strings.TrimSpace(execModel)
+	if execModel == "" || strings.EqualFold(execModel, "MODEL_UNSPECIFIED") {
+		return false
+	}
+	planModel, _ := pCfg["planModel"].(string)
+	planModel = strings.TrimSpace(planModel)
+	if planModel == "" {
+		if rm, ok := pCfg["requestedModel"].(map[string]interface{}); ok {
+			planModel, _ = rm["model"].(string)
+			planModel = strings.TrimSpace(planModel)
+		}
+	}
+	if planModel == "" {
+		return false
+	}
+	if strings.EqualFold(planModel, execModel) {
+		return true
+	}
+	return staticOrchestratorIDForPlannerEnum(planModel) == ""
+}
+
 func (p *Proxy) GetCascadeConfig(cascadeID string, port int, token string) json.RawMessage {
 	if cascadeID != "" {
 		if _, recordedCfg := GetCascadeModel(cascadeID); len(recordedCfg) > 0 {
@@ -660,13 +736,26 @@ func (p *Proxy) GetCascadeConfig(cascadeID string, port int, token string) json.
 	if cascadeID != "" && port > 0 {
 		if rawResp, err := p.fetchUpstreamTrajectory(cascadeID, port, token); err == nil && rawResp != nil {
 			metas := rawResp.Trajectory.ExecutorMetadatas
+			var fallbackCfg json.RawMessage
 			for i := len(metas) - 1; i >= 0; i-- {
 				cfg := metas[i].CascadeConfig
-				if len(cfg) > 0 && string(cfg) != "null" && string(cfg) != "{}" {
-					cfg = sanitizeCascadeConfigBytes(cfg)
-					SetLastKnownCascadeConfig(cfg)
-					return cfg
+				if len(cfg) == 0 || string(cfg) == "null" || string(cfg) == "{}" {
+					continue
 				}
+				if len(fallbackCfg) == 0 {
+					fallbackCfg = cfg
+				}
+				if isExecutorSubStepConfig(cfg) {
+					continue
+				}
+				cfg = sanitizeCascadeConfigBytes(cfg)
+				SetLastKnownCascadeConfig(cfg)
+				return cfg
+			}
+			if len(fallbackCfg) > 0 {
+				fallbackCfg = sanitizeCascadeConfigBytes(fallbackCfg)
+				SetLastKnownCascadeConfig(fallbackCfg)
+				return fallbackCfg
 			}
 		}
 	}

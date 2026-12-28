@@ -83,8 +83,20 @@ internal object MgyOpenCodeClient {
     private fun sessionKey(server: OpenCodeServer, sessionID: String): String =
         "${server.persistenceID}|$sessionID"
 
-    private fun resolveRawModelID(server: OpenCodeServer, ref: OpenCodeModelRef): String =
-        catalogIndexes[server.persistenceID]?.resolveRawModelID(ref) ?: ref.id
+    private suspend fun ensureCatalogIndex(server: OpenCodeServer): MgyModelCatalogIndex? =
+        catalogIndexes[server.persistenceID]
+            ?: runCatching { MgyMapping.catalogWithIndex(api(server).models()) }.getOrNull()
+                ?.also { catalogIndexes[server.persistenceID] = it }
+
+    private suspend fun resolveRawModelID(server: OpenCodeServer, ref: OpenCodeModelRef): String? {
+        val index = if (catalogIndexes[server.persistenceID] != null) {
+            catalogIndexes[server.persistenceID]
+        } else {
+            ensureCatalogIndex(server)
+        }
+        val resolved = index?.resolveRawModelID(ref) ?: ref.id
+        return resolved.takeUnless { it.startsWith("group:") }
+    }
 
     private fun normalizeModelRef(server: OpenCodeServer, ref: OpenCodeModelRef): OpenCodeModelRef =
         catalogIndexes[server.persistenceID]?.toGroupedRef(ref.id) ?: ref
@@ -97,13 +109,16 @@ internal object MgyOpenCodeClient {
         shared(ServerSharedKeys.mgyDefaultModels).value[server.persistenceID]
             ?.let { normalizeModelRef(server, it) }
 
-    private fun resolvedSendModel(server: OpenCodeServer, sessionID: String): String? {
-        selectedModels[sessionKey(server, sessionID)]?.let { return it }
+    internal suspend fun resolvedSendModel(server: OpenCodeServer, sessionID: String): String? {
+        PromptContext.model.current()?.let { ref ->
+            resolveRawModelID(server, ref)?.let { return it }
+        }
+        selectedModels[sessionKey(server, sessionID)]?.takeUnless { it.startsWith("group:") }?.let { return it }
         val ref = savedSessionModel(server, sessionID) ?: return null
         return resolveRawModelID(server, ref)
     }
 
-    private fun resolvedCreateModel(server: OpenCodeServer, sessionID: String): String? =
+    private suspend fun resolvedCreateModel(server: OpenCodeServer, sessionID: String): String? =
         resolvedSendModel(server, sessionID)
             ?: savedDefaultModel(server)?.let { resolveRawModelID(server, it) }
 
@@ -113,9 +128,7 @@ internal object MgyOpenCodeClient {
         rawModel: String?,
     ): OpenCodeModelRef? {
         val raw = rawModel?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val index = catalogIndexes[server.persistenceID]
-            ?: runCatching { MgyMapping.catalogWithIndex(api(server).models()) }.getOrNull()
-                ?.also { catalogIndexes[server.persistenceID] = it }
+        val index = ensureCatalogIndex(server)
         val ref = index?.toGroupedRef(raw) ?: OpenCodeModelRef(raw, "antigravity")
         val key = sessionKey(server, sessionID)
         serverSessionModels[key] = ref
@@ -337,11 +350,11 @@ internal object MgyOpenCodeClient {
             val rawModel = resolveRawModelID(server, model)
             val key = sessionKey(server, sessionID)
             userSwitchedSessions[key] = System.currentTimeMillis()
-            selectedModels[key] = rawModel
+            if (rawModel != null) selectedModels[key] = rawModel
             serverSessionModels[key] = model
             shared(ServerSharedKeys.mgySessionModels).update { it + (key to model) }
             shared(ServerSharedKeys.mgyDefaultModels).update { it + (server.persistenceID to model) }
-            runCatching { api(server).writeActiveModel(sessionID, rawModel) }
+            if (rawModel != null) runCatching { api(server).writeActiveModel(sessionID, rawModel) }
         },
         familyPendingRequests = { server, sessionIDs, _ ->
             val forms = sessionIDs.mapNotNull { sessionID ->

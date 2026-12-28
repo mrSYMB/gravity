@@ -594,6 +594,28 @@ func (p *Proxy) handleSendUserCascadeMessage(w http.ResponseWriter, r *http.Requ
 			}
 
 			modelEnum := resolveModelEnum(targetModel)
+			if modelEnum == "" && strings.HasPrefix(targetModel, "group:") {
+				slug := strings.TrimSpace(strings.TrimPrefix(targetModel, "group:"))
+				if slug != "" {
+					candidates := []string{
+						"gemini-pro-" + slug + "-high",
+						"gemini-4-" + slug + "-high",
+						slug + "-high",
+						slug,
+					}
+					for _, cand := range candidates {
+						if e := resolveModelEnum(cand); e != "" {
+							slog.Info("[Proxy] SendUserCascadeMessage: resolved legacy group model ID", "cascadeId", shortCascadeID(cascadeID), "from", targetModel, "to", cand)
+							targetModel = cand
+							modelEnum = e
+							break
+						}
+					}
+				}
+			}
+			if targetModel != "" && modelEnum == "" {
+				slog.Warn("[Proxy] SendUserCascadeMessage: unrecognized targetModel, keeping cascade config", "cascadeId", shortCascadeID(cascadeID), "targetModel", targetModel)
+			}
 			canonicalName := canonicalModelName(targetModel)
 			if canonicalName == "" {
 				canonicalName = targetModel

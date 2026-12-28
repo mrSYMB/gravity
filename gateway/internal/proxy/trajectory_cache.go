@@ -70,6 +70,7 @@ type TrajectoryCache struct {
 	cascadeConfigsMu sync.RWMutex
 
 	cascadeModels      map[string]string
+	cascadeModelSetAt  map[string]time.Time
 	cascadePlanExecute map[string]bool
 	cascadeModelsMu    sync.RWMutex
 
@@ -104,6 +105,7 @@ func NewTrajectoryCache() *TrajectoryCache {
 		cascadeScheduled:     make(map[string]bool),
 		cascadeConfigs:       make(map[string]json.RawMessage),
 		cascadeModels:        make(map[string]string),
+		cascadeModelSetAt:    make(map[string]time.Time),
 		loadedCascades:       make(map[string]bool),
 		deletedCascades:      make(map[string]time.Time),
 		metadataCache:        make(map[string]*metadataCacheEntry),
@@ -251,6 +253,9 @@ func RecordDeletedCascade(cascadeID string) {
 	defaultTrajCache.cascadeModelsMu.Lock()
 	if defaultTrajCache.cascadeModels != nil {
 		delete(defaultTrajCache.cascadeModels, cascadeID)
+	}
+	if defaultTrajCache.cascadeModelSetAt != nil {
+		delete(defaultTrajCache.cascadeModelSetAt, cascadeID)
 	}
 	if defaultTrajCache.cascadePlanExecute != nil {
 		delete(defaultTrajCache.cascadePlanExecute, cascadeID)

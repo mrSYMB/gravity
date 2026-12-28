@@ -323,6 +323,39 @@ class InlineRowsTests {
         assertEquals(false, header.isThinkingActive)
     }
 
+    @Test fun formatsThinkingDurationAndTracksRunningGroupState() {
+        assertEquals("8s", formatThinkingDuration("8.027790600s"))
+        assertEquals("<1s", formatThinkingDuration("0.4s"))
+        assertEquals("1m 5s", formatThinkingDuration("65.4s"))
+        assertEquals("2m", formatThinkingDuration("120.0s"))
+        assertEquals("4s", formatThinkingDuration("4s"))
+        assertNull(formatThinkingDuration("0s"))
+        assertNull(formatThinkingDuration("   "))
+
+        val start = Instant.ofEpochSecond(5_000)
+        val runningCall = OpenCodeToolCall(
+            callID = "r1",
+            name = "bash",
+            status = OpenCodeToolCall.Status.Running,
+            input = OpenCodeJSONValue.Object(mapOf("command" to str("gh run list"))),
+            output = emptyList(),
+            metadata = mapOf(
+                "mgyKind" to str("terminal"),
+                "mgyPrefix" to str("Running"),
+                "mgyTitle" to str("list GitHub workflows"),
+                "mgyThinkingDuration" to str("8.027790600s"),
+                "mgyThinkingActive" to OpenCodeJSONValue.Bool(true),
+            ),
+            startedAt = start,
+            completedAt = null,
+        )
+        val header = InlineToolGroupHeader(listOf(tool("t-run", runningCall)))
+        assertEquals("8s", header.thinkingDuration)
+        assertEquals(start, header.startedAt)
+        assertTrue(header.isRunning)
+        assertNull(header.compactDuration)
+    }
+
     // aLostEdgeCountsFromTheRequest: dropped. It probes the CALayer edge band a reused or
     // scrolled-away cell can lose mid-motion (`attachEdge`, `motion(_:)`); Android's disclosure is the
     // row's own height spring and clip (no cell reuse, no edge layer), see docs/parity/transcript.md.

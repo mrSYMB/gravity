@@ -1368,4 +1368,36 @@ class MgyApiTest {
         assertEquals(true, (thinkingOnly.metadata["mgyThinkingActive"] as? ai.opencode.server.model.OpenCodeJSONValue.Bool)?.value)
     }
 
+    @Test
+    fun resolvedSendModelLoadsCatalogForGroupIdAndPrefersPromptContextModel() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(
+            MockResponse().setBody(
+                """{"models":[
+                    {"id":"gemini-pro-orchestrator-neon-high","name":"Orchestrator (Neon) (High)","provider":"orchestrator"},
+                    {"id":"gemini-pro-orchestrator-neon-medium","name":"Orchestrator (Neon) (Medium)","provider":"orchestrator"},
+                    {"id":"gemini-4-neon-high","name":"Gemini Neon (High)","provider":"gemini"}
+                ],"defaults":{"gemini":"gemini-4-neon-high"}}""",
+            ),
+        )
+        gateway.start()
+        try {
+            val server = OpenCodeServer(url = gateway.url("/").toString(), username = "mgy", password = "token")
+            MgyOpenCodeClient.invalidateCatalog(server)
+            val resolved = ai.opencode.server.model.PromptContext.model.withValue(
+                ai.opencode.server.model.OpenCodeModelRef(
+                    id = "group:orchestrator-neon",
+                    providerID = "antigravity",
+                    variant = "high",
+                ),
+            ) {
+                MgyOpenCodeClient.resolvedSendModel(server, "cascade-cold-start")
+            }
+            assertEquals("gemini-pro-orchestrator-neon-high", resolved)
+            assertEquals("/gateway/models", gateway.takeRequest().path)
+        } finally {
+            gateway.shutdown()
+        }
+    }
+
 }

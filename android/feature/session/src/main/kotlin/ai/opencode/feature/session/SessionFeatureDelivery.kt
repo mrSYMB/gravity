@@ -355,14 +355,16 @@ internal fun SessionFeature.Companion.deliveryJob(
                     PromptContext.page.withValue(page) {
                         PromptContext.mentions.withValue(pending.mentions) {
                             PromptContext.quotes.withValue(pending.quotes.map { it.quote }) {
-                                try {
-                                    openCodeClient.sendPrompt(
-                                        server, sessionID, pending.text, attachments,
-                                        pending.files.mapNotNull { it.reference }, pending.messageID, pending.delivery,
-                                    )
-                                    null
-                                } catch (error: OpenCodeClientError) {
-                                    error
+                                PromptContext.model.withValue(pending.model) {
+                                    try {
+                                        openCodeClient.sendPrompt(
+                                            server, sessionID, pending.text, attachments,
+                                            pending.files.mapNotNull { it.reference }, pending.messageID, pending.delivery,
+                                        )
+                                        null
+                                    } catch (error: OpenCodeClientError) {
+                                        error
+                                    }
                                 }
                             }
                         }

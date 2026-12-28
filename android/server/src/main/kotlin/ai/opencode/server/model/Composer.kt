@@ -456,6 +456,8 @@ object PromptContext {
     val notificationCallbackURL = TaskLocal<String?> { null }
     val mentions = TaskLocal<OpenCodeAutocompleteMentions?> { null }
     val quotes = TaskLocal<List<OpenCodeQuote>> { emptyList() }
+    /** The model ref chosen for the send (so queued/retried sends never fall back to a stale cache). */
+    val model = TaskLocal<OpenCodeModelRef?> { null }
     /** The ID a prompt sent with `sendDeliveredPrompt` is admitted under; unset, each call makes a fresh one. */
     val messageID = TaskLocal<String?> { null }
     /** The directory a `"global"` (MCP elicitation) form reply or cancellation targets. */

@@ -470,10 +470,29 @@ func resolveStaticOrchestratorSpec(id string) (orchestratorSpec, bool) {
 	if plannerEnum == "" {
 		return orchestratorSpec{}, false
 	}
-	execID := "gemini-4-hydrogen-high"
-	execEnum := liveModels.enumForID(execID)
+	execID := ""
+	execEnum := ""
+	if desktopExec := readDesktopOrchestratorExecutorModel(); desktopExec != "" {
+		candidateEnum := desktopExec
+		if !strings.HasPrefix(candidateEnum, "MODEL_") {
+			candidateEnum = resolveModelEnum(desktopExec)
+		}
+		candidateID := canonicalModelName(desktopExec)
+		if candidateEnum != "" && candidateEnum != plannerEnum {
+			execEnum = candidateEnum
+			if candidateID != "" {
+				execID = candidateID
+			} else {
+				execID = desktopExec
+			}
+		}
+	}
 	if execEnum == "" {
-		execEnum = modelEnumMap[execID]
+		execID = "gemini-4-hydrogen-high"
+		execEnum = liveModels.enumForID(execID)
+		if execEnum == "" {
+			execEnum = modelEnumMap[execID]
+		}
 	}
 	if execEnum == "" || execEnum == plannerEnum {
 		execID = "claude-sonnet-5-5-high"

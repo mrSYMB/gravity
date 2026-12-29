@@ -356,3 +356,47 @@ func restoreLiveModelsSnapshot(b liveModelsBackup) {
 	liveModels.byEnum = b.byEnum
 	liveModels.fetchedAt = b.fetchedAt
 }
+
+func TestPopulateDirectTrajectoryMeta_CopiesTrajectoryID(t *testing.T) {
+	p := &Proxy{}
+	cid := "c-direct-tid"
+	p.allTrajectories.entries = map[string]json.RawMessage{
+		cid: json.RawMessage(`{"trajectoryId":"traj-real-123","summary":"Bloodborne","status":"CASCADE_RUN_STATUS_RUNNING"}`),
+	}
+	var data upstreamTrajectoryResp
+	p.populateDirectTrajectoryMeta(cid, &data)
+	if data.Trajectory.TrajectoryID != "traj-real-123" {
+		t.Fatalf("TrajectoryID = %q, want traj-real-123", data.Trajectory.TrajectoryID)
+	}
+}
+
+func TestHandleCascadeInteraction_BackfillsEmptyTrajectoryID(t *testing.T) {
+	var gotTID string
+	p, _ := newMockTLSProxy(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/HandleCascadeUserInteraction") {
+			var body struct {
+				Interaction struct {
+					TrajectoryID string `json:"trajectoryId"`
+				} `json:"interaction"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			gotTID = body.Interaction.TrajectoryID
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{}`))
+			return
+		}
+		http.NotFound(w, r)
+	})
+	p.allTrajectories.entries = map[string]json.RawMessage{
+		"c-bb": json.RawMessage(`{"trajectoryId":"traj-bb-456"}`),
+	}
+	body := `{"cascadeId":"c-bb","trajectoryId":"","stepIndex":22100,"type":"ask_question","optionId":"1","allow":true}`
+	rec := httptest.NewRecorder()
+	p.HandleCascadeInteraction(rec, httptest.NewRequest(http.MethodPost, "/gateway/cascade/interaction", strings.NewReader(body)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if gotTID != "traj-bb-456" {
+		t.Fatalf("upstream received trajectoryId=%q, want traj-bb-456", gotTID)
+	}
+}

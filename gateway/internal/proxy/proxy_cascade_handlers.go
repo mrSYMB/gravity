@@ -1316,8 +1316,33 @@ func (p *Proxy) HandleCascadeInteraction(w http.ResponseWriter, r *http.Request)
 		Interaction userInteractionPayload `json:"interaction"`
 	}
 
+	resolvedTID := strings.TrimSpace(req.TrajectoryID)
+	if resolvedTID == "" && req.CascadeID != "" {
+		resolvedTID = p.lookupCachedTrajectoryID(req.CascadeID)
+		if resolvedTID == "" {
+			if rawAll, statusCode, rpcErr := p.callUpstreamRPC(r.Context(), "GetAllCascadeTrajectories", map[string]interface{}{}); rpcErr == nil && statusCode == http.StatusOK && len(rawAll) > 0 {
+				var parsedAll struct {
+					TrajectorySummaries map[string]struct {
+						TrajectoryID string `json:"trajectoryId"`
+					} `json:"trajectorySummaries"`
+				}
+				if err := json.Unmarshal(rawAll, &parsedAll); err == nil {
+					resolvedTID = strings.TrimSpace(parsedAll.TrajectorySummaries[req.CascadeID].TrajectoryID)
+				}
+			}
+		}
+		if resolvedTID == "" {
+			if rawResp, err := p.fetchUpstreamTrajectory(req.CascadeID, port, token); err == nil && rawResp != nil {
+				resolvedTID = strings.TrimSpace(rawResp.Trajectory.TrajectoryID)
+			}
+		}
+		if resolvedTID != "" {
+			slog.Info("[Proxy] HandleCascadeInteraction backfilled missing trajectoryId", "cascadeId", shortCascadeID(req.CascadeID), "trajectoryId", resolvedTID)
+		}
+	}
+
 	interaction := userInteractionPayload{
-		TrajectoryID: req.TrajectoryID,
+		TrajectoryID: resolvedTID,
 		StepIndex:    req.StepIndex,
 	}
 

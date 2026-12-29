@@ -847,6 +847,25 @@ type executorMetaItem struct {
 	CascadeConfig json.RawMessage `json:"cascadeConfig"`
 }
 
+func (p *Proxy) lookupCachedTrajectoryID(cascadeID string) string {
+	if p == nil || cascadeID == "" {
+		return ""
+	}
+	p.allTrajectories.mu.Lock()
+	rawEntry := p.allTrajectories.entries[cascadeID]
+	p.allTrajectories.mu.Unlock()
+	if len(rawEntry) == 0 {
+		return ""
+	}
+	var sum struct {
+		TrajectoryID string `json:"trajectoryId"`
+	}
+	if err := json.Unmarshal(rawEntry, &sum); err != nil {
+		return ""
+	}
+	return strings.TrimSpace(sum.TrajectoryID)
+}
+
 func (p *Proxy) populateDirectTrajectoryMeta(cascadeID string, data *upstreamTrajectoryResp) {
 	if p == nil || data == nil || cascadeID == "" {
 		return
@@ -856,8 +875,9 @@ func (p *Proxy) populateDirectTrajectoryMeta(cascadeID string, data *upstreamTra
 	p.allTrajectories.mu.Unlock()
 	if len(rawEntry) > 0 {
 		var sum struct {
-			Summary     string `json:"summary"`
-			Annotations *struct {
+			TrajectoryID string `json:"trajectoryId"`
+			Summary      string `json:"summary"`
+			Annotations  *struct {
 				Title                  string            `json:"title"`
 				LastUserViewTime       string            `json:"lastUserViewTime"`
 				PlanExecute            bool              `json:"planExecute,omitempty"`
@@ -880,6 +900,9 @@ func (p *Proxy) populateDirectTrajectoryMeta(cascadeID string, data *upstreamTra
 			Status string `json:"status"`
 		}
 		if err := json.Unmarshal(rawEntry, &sum); err == nil {
+			if data.Trajectory.TrajectoryID == "" && sum.TrajectoryID != "" {
+				data.Trajectory.TrajectoryID = sum.TrajectoryID
+			}
 			if data.Trajectory.Summary == "" && sum.Summary != "" {
 				data.Trajectory.Summary = sum.Summary
 			}
@@ -1383,7 +1406,7 @@ func (p *Proxy) fetchUpstreamTrajectoryUncached(ctx context.Context, cascadeID s
 		}
 		_, latestTotal, err := p.hydrateTrajectoryTailStepsWithTotal(ctx, cachedClone, cascadeID, port, token, overlapStart)
 		if err == nil {
-			if cachedClone.Trajectory.Annotations == nil {
+			if cachedClone.Trajectory.Annotations == nil || cachedClone.Trajectory.TrajectoryID == "" {
 				p.populateDirectTrajectoryMeta(cascadeID, cachedClone)
 			}
 			defaultTrajCache.trajCacheMu.Lock()

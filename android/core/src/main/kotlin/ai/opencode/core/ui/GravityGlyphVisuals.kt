@@ -56,7 +56,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 enum class WorkingGlyphStyle(val id: String, val label: String) {
-    FeatheredWave("w1", "Feathered Wave"),
+    FeatheredWave("w1", "Luma Veil"),
     DotOrb("w2", "Gravity Dot Orb"),
     HorizonComet("w3", "Horizon Comet"),
     OrganicDrift("w4", "Organic Drift"),
@@ -69,7 +69,7 @@ enum class WorkingGlyphStyle(val id: String, val label: String) {
 
 enum class ShellGlyphStyle(val id: String, val label: String) {
     LedDisc("a", "Gravity LED Disc"),
-    TerminalMatrix("b", "Terminal Matrix >_"),
+    TerminalMatrix("b", "Terminal >_"),
     DotStream("c", "Dot Stream Wave"),
     DualChevron("d", "Dual Chevron >>"),
     ;
@@ -693,6 +693,15 @@ fun GravityWorkingGlyphVisual(
     val activePalette = rememberActiveLedPalette(paletteOverride)
     val isDark = OpenCodeTheme.colors.isDark
     val safeSpeed = speed.coerceIn(0.4f, 2.5f)
+    if (style == WorkingGlyphStyle.FeatheredWave) {
+        GravityLumaVeilWorkingSquare(
+            modifier = modifier,
+            isAnimated = animate,
+            isDark = isDark,
+            speed = safeSpeed,
+        )
+        return
+    }
     val currentSpeed by rememberUpdatedState(safeSpeed)
     var phase by remember { mutableFloatStateOf(0.9f) }
     LaunchedEffect(animate) {
@@ -817,6 +826,8 @@ fun GravityShellGlyphVisual(
 ) {
     val activePalette = rememberActiveLedPalette(paletteOverride)
     val safeSpeed = speed.coerceIn(0.4f, 2.5f)
+    val colors = OpenCodeTheme.colors
+    val isDark = colors.isDark
     val currentSpeed by rememberUpdatedState(safeSpeed)
     var progress by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(active, animate) {
@@ -833,8 +844,6 @@ fun GravityShellGlyphVisual(
             }
         }
     }
-    val colors = OpenCodeTheme.colors
-    val isDark = colors.isDark
 
     Canvas(modifier.clearAndSetSemantics {}) {
         val dimColor = colors.text.copy(alpha = if (active) 0.13f else 0.08f)

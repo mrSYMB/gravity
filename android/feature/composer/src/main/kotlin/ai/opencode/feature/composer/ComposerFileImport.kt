@@ -10,6 +10,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
@@ -162,7 +163,12 @@ object ComposerPickers {
      */
     fun photosIntent(maxItems: Int = AttachmentPickerButton.MAX_PHOTO_SELECTION, includesVideos: Boolean): Intent {
         val intent = Intent(MediaStore.ACTION_PICK_IMAGES)
-        if (maxItems > 1) intent.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, maxItems)
+        val limit = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            minOf(maxItems, MediaStore.getPickImagesMaxLimit())
+        } else {
+            maxItems
+        }
+        if (limit > 1) intent.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, limit)
         if (!includesVideos) intent.type = "image/*"
         return intent
     }

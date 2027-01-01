@@ -140,7 +140,10 @@ data class ServerLinkClient(
         override val liveValue: ServerLinkClient by lazy {
             val store = ServerLinkStore(
                 health = { MgyOpenCodeClient.health(it) },
-                resetPools = { OpenCodeTransport.liveValue.reset() },
+                resetPools = {
+                    OpenCodeTransport.liveValue.reset()
+                    MgyOpenCodeClient.resetConnections()
+                },
             )
             store.followAppPhases()
             live(store)

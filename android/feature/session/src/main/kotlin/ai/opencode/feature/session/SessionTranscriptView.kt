@@ -891,7 +891,11 @@ fun WorkingIndicator(activity: WorkingActivity, modifier: Modifier = Modifier) {
             style = workingStyle,
             speed = workingSpeed,
             animate = !reduceMotion,
-            modifier = Modifier.size(width = 32.dp, height = 22.dp),
+            modifier = if (workingStyle == WorkingGlyphStyle.FeatheredWave) {
+                Modifier.size(20.dp)
+            } else {
+                Modifier.size(width = 32.dp, height = 22.dp)
+            },
         )
         if (reduceMotion) {
             Text(text, style = textStyle, color = OpenCodeTheme.colors.secondaryText)

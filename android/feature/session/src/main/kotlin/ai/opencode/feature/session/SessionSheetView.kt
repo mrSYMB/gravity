@@ -394,7 +394,7 @@ fun SessionSheetPrewarm(
                     GravityWorkingGlyphVisual(
                         style = WorkingGlyphStyle.FeatheredWave,
                         animate = false,
-                        modifier = Modifier.size(width = size * (32f / 22f), height = size),
+                        modifier = Modifier.size(size),
                     )
                 }, onRename = { })
                 2 -> Tiles(warm.state, isListRow = true, warm.context, title = null, ledPalette = GravityLedPalette.Gravity, send = { })

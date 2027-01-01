@@ -1051,8 +1051,11 @@ private fun SessionSheets(store: StoreOf<State, Action>, listContext: SessionLis
                         style = workingStyle,
                         speed = workingSpeed,
                         animate = isActive && !reduceMotion,
-                        modifier = Modifier
-                            .size(width = size * (32f / 22f), height = size)
+                        modifier = (if (workingStyle == WorkingGlyphStyle.FeatheredWave) {
+                            Modifier.size(size)
+                        } else {
+                            Modifier.size(width = size * (32f / 22f), height = size)
+                        })
                             .alpha(if (isActive) 1f else 0.72f)
                             .clearAndSetSemantics {
                                 contentDescription = statusDescription

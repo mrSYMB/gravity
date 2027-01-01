@@ -1400,4 +1400,147 @@ class MgyApiTest {
         }
     }
 
+    @Test
+    fun queuedSendWithImagePreservesOriginalBytesOnSteerEvenWhenServerOmitsMedia() = runBlocking {
+        val gateway = MockWebServer()
+        // runningNow check inside sendPrompt
+        gateway.enqueue(MockResponse().setBody("""{"trajectorySummaries":{"ses-cache":{"status":"CASCADE_RUN_STATUS_RUNNING"}}}"""))
+        // SendUserCascadeMessage (Queue)
+        gateway.enqueue(MockResponse().setBody("""{}"""))
+        // messages?limit=1 inside setPendingInputDelivery (server omits media & imageUrls!)
+        gateway.enqueue(MockResponse().setBody("""{"queuedMessages":[{"id":"q-cache-1","clientMessageId":"orig-cache-1","text":"Analyze screenshot"}]}"""))
+        // SendUserCascadeMessage (Steer replacement)
+        gateway.enqueue(MockResponse().setBody("""{}"""))
+        // DeleteAgentMessage
+        gateway.enqueue(MockResponse().setBody("""{}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "mgy", "token")
+            val jpegBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 1, 2, 3, 4)
+            val expectedB64 = java.util.Base64.getEncoder().encodeToString(jpegBytes)
+            MgyOpenCodeClient.liveValue.sendPrompt(
+                server,
+                "ses-cache",
+                "Analyze screenshot",
+                listOf(ai.opencode.server.model.OpenCodeOutgoingAttachment(data = jpegBytes, mime = "image/jpeg")),
+                emptyList(),
+                "orig-cache-1",
+                ai.opencode.server.model.OpenCodeDelivery.Queue,
+            )
+            MgyOpenCodeClient.liveValue.setPendingInputDelivery(
+                server,
+                "ses-cache",
+                "orig-cache-1",
+                ai.opencode.server.model.OpenCodeDelivery.Steer,
+            )
+            gateway.takeRequest() // GetAllCascadeTrajectories
+            gateway.takeRequest() // initial queued SendUserCascadeMessage
+            gateway.takeRequest() // messages?limit=1
+            val steerReq = gateway.takeRequest()
+            assertEquals("/api/exa.language_server_pb.LanguageServerService/SendUserCascadeMessage", steerReq.path)
+            val body = steerReq.body.readUtf8()
+            assertTrue(body, body.contains(""""inlineData":"$expectedB64""""))
+            assertTrue(body, body.contains(""""mimeType":"image/jpeg""""))
+        } finally {
+            gateway.shutdown()
+        }
+    }
+
+    @Test
+    fun promotingServerQueuedMessageWithImageUrlsFetchesFullResBytes() = runBlocking {
+        val gateway = MockWebServer()
+        val fullResPng = byteArrayOf(
+            0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(),
+            0x0D, 0x0A, 0x1A, 0x0A, 42, 43, 44,
+        )
+        val thumbBytes = byteArrayOf(1, 2, 3)
+        val thumbB64 = java.util.Base64.getEncoder().encodeToString(thumbBytes)
+        val fullResB64 = java.util.Base64.getEncoder().encodeToString(fullResPng)
+        gateway.enqueue(
+            MockResponse().setBody(
+                """{"queuedMessages":[{"id":"q-full-1","clientMessageId":"orig-full-1","text":"See full res","media":["data:image/png;base64,$thumbB64"],"imageUrls":["C:/Users/test/.user_uploaded/full.png"]}]}""",
+            ),
+        )
+        gateway.enqueue(MockResponse().setBody(okio.Buffer().write(fullResPng)))
+        gateway.enqueue(MockResponse().setBody("""{}"""))
+        gateway.enqueue(MockResponse().setBody("""{}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "mgy", "token")
+            MgyOpenCodeClient.liveValue.setPendingInputDelivery(
+                server,
+                "ses-full",
+                "orig-full-1",
+                ai.opencode.server.model.OpenCodeDelivery.Steer,
+            )
+            gateway.takeRequest() // messages?limit=1
+            val rawReq = gateway.takeRequest()
+            assertTrue(rawReq.path.orEmpty(), rawReq.path.orEmpty().startsWith("/api/v1/files/raw"))
+            val steerReq = gateway.takeRequest()
+            assertEquals("/api/exa.language_server_pb.LanguageServerService/SendUserCascadeMessage", steerReq.path)
+            val body = steerReq.body.readUtf8()
+            assertTrue(body, body.contains(""""inlineData":"$fullResB64""""))
+            assertTrue(body, body.contains(""""mimeType":"image/png""""))
+        } finally {
+            gateway.shutdown()
+        }
+    }
+
+    @Test
+    fun silentEventSocketTimesOutViaWatchdog() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(
+            MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {
+                override fun onClosing(webSocket: okhttp3.WebSocket, code: Int, reason: String) {
+                    webSocket.close(code, reason)
+                }
+            }),
+        )
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "mgy", "token")
+            val failure = runCatching {
+                kotlinx.coroutines.withTimeout(2_000) {
+                    MgyApi(server).events(silenceTimeoutMs = 250).first()
+                }
+            }.exceptionOrNull()
+            assertTrue("Expected OpenCodeClientError from silence watchdog, got $failure", failure is OpenCodeClientError)
+        } finally {
+            gateway.shutdown()
+        }
+    }
+
+    @Test
+    fun statusRetriesAfterBrokenSocket() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AT_START))
+        gateway.enqueue(MockResponse().setBody("""{"status":"connected","upstream":{"is_healthy":true}}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "mgy", "token")
+            val status = MgyApi(server).status()
+            assertEquals("connected", status.status)
+            assertEquals(2, gateway.requestCount)
+        } finally {
+            gateway.shutdown()
+        }
+    }
+
+    @Test
+    fun resetConnectionsAllowsFreshRequests() = runBlocking {
+        val gateway = MockWebServer()
+        gateway.enqueue(MockResponse().setBody("""{"status":"connected","upstream":{"is_healthy":true}}"""))
+        gateway.enqueue(MockResponse().setBody("""{"status":"ok","upstream":{"is_healthy":true}}"""))
+        gateway.start()
+        try {
+            val server = OpenCodeServer(gateway.url("/").toString(), "mgy", "token")
+            val api = MgyOpenCodeClient.remoteApi(server)
+            assertEquals("connected", api.status().status)
+            MgyOpenCodeClient.resetConnections()
+            assertEquals("ok", api.status().status)
+        } finally {
+            gateway.shutdown()
+        }
+    }
+
 }

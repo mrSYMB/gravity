@@ -727,6 +727,7 @@ internal class MediaViewerController(
     private var home: Home? by mutableStateOf(null)
 
     private var finished = false
+    private var isDisposed = false
     private var motionJob: Job? = null
     private var backdropJob: Job? = null
 
@@ -914,6 +915,7 @@ internal class MediaViewerController(
 
     /** The media shrinks about the finger, so the spot it holds stays under it, and rounds toward its source. */
     fun dragBegan(anchor: Offset) {
+        if (isLeaving) return
         if (reducesMotion) {
             lastFadeDistance = 0f
             return
@@ -928,6 +930,7 @@ internal class MediaViewerController(
     }
 
     fun dragChanged(translation: Offset) {
+        if (isLeaving) return
         if (reducesMotion) {
             fadeChanged(max(0f, translation.y))
             return
@@ -948,6 +951,7 @@ internal class MediaViewerController(
 
     /** [velocity] in px/s. */
     fun dragEnded(translation: Offset, velocity: Velocity) {
+        if (isLeaving) return
         if (reducesMotion) {
             fadeEnded(max(0f, translation.y), velocity.y)
             return
@@ -957,6 +961,7 @@ internal class MediaViewerController(
     }
 
     private fun springBack(velocity: Velocity) {
+        if (isLeaving) return
         val rest = if (drawsImage) restingFrame else layerFrame
         val scale = dragScale
         val offset = dragOffset
@@ -998,7 +1003,7 @@ internal class MediaViewerController(
 
     /** [progress] 0..1 from the platform; [fromRightEdge] shifts the media toward the left. */
     fun backProgressed(progress: Float, fromRightEdge: Boolean) {
-        if (!backPreviewing) return
+        if (isLeaving || !backPreviewing) return
         val side = if (fromRightEdge) -1f else 1f
         dragChanged(
             Offset(
@@ -1016,7 +1021,7 @@ internal class MediaViewerController(
 
     /** The gesture was abandoned: the media springs back to rest. */
     fun backCancelled() {
-        if (!backPreviewing) return
+        if (isLeaving || !backPreviewing) return
         backPreviewing = false
         if (reducesMotion) fadeEnded(distance = 0f, velocity = 0f) else springBack(Velocity.Zero)
     }
@@ -1065,11 +1070,15 @@ internal class MediaViewerController(
         this.home = target
         progress = 0f
         motionJob = scope.launch {
-            spring(role, speed, phase) { p ->
-                progress = p
-                if (isMedia) backdropAlpha = backdrop * (1 - p)
+            try {
+                spring(role, speed, phase) { p ->
+                    progress = p
+                    if (isMedia) backdropAlpha = backdrop * (1 - p)
+                }
+                finishHome()
+            } finally {
+                if (!isDisposed && !finished) finish()
             }
-            finishHome()
         }
     }
 
@@ -1147,12 +1156,14 @@ internal class MediaViewerController(
     // MARK: Reduce Motion
 
     private fun fadeChanged(distance: Float) {
+        if (isLeaving) return
         lastFadeDistance = distance
         viewAlpha = 1 - (1 - drag.backdropAlpha(distance)) * 0.7f
         setChromeHidden(toDp(distance) > 12f)
     }
 
     private fun fadeEnded(distance: Float, velocity: Float) {
+        if (isLeaving) return
         if (MediaDismissDrag.dismisses(toDp(distance), toDp(velocity))) {
             close()
         } else {
@@ -1169,8 +1180,12 @@ internal class MediaViewerController(
         val alpha = viewAlpha
         motionJob?.cancel()
         motionJob = scope.launch {
-            animate(alpha, 0f, animationSpec = tween(millis(Motion.reducedFade), easing = Motion.EaseInOut)) { v, _ -> viewAlpha = v }
-            finish()
+            try {
+                animate(alpha, 0f, animationSpec = tween(millis(Motion.reducedFade), easing = Motion.EaseInOut)) { v, _ -> viewAlpha = v }
+                finish()
+            } finally {
+                if (!isDisposed && !finished) finish()
+            }
         }
     }
 
@@ -1231,7 +1246,14 @@ internal class MediaViewerController(
         onDismissed()
     }
 
+    fun forceFinish() {
+        motionJob?.cancel()
+        backdropJob?.cancel()
+        finish()
+    }
+
     fun disposed() {
+        isDisposed = true
         motionJob?.cancel()
         backdropJob?.cancel()
         if (photos || MediaZoomSources.shared.hiddenID == state.sourceID) MediaZoomSources.shared.hide(null)
@@ -1326,6 +1348,7 @@ internal fun MediaViewerHost(
         onCancelled = { controller.backCancelled() },
         onInvoked = { controller.backCommitted() },
     )
+    MediaBackHandler(enabled = controller.isLeaving) { controller.forceFinish() }
     StatusBarEffect(controller)
 
     val dark = MediaPresenter.isDarkRoom(isMedia)

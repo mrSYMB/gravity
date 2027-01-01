@@ -39,7 +39,7 @@ const (
 	defaultMaxMediaUploadMB    = 200 // Antigravity 2.33.0 supports audio/video uploads up to 200 MB
 	defaultInboxQuotaMB        = 2048
 	defaultInboxTTLDays        = 30
-	maxAttachmentsPerMsg       = 5
+	maxAttachmentsPerMsg       = 50
 	maxAttachmentsTotal        = 100 * 1024 * 1024
 	maxMediaAttachmentsTotal   = 400 * 1024 * 1024
 	maxAttachmentNameLen       = 120

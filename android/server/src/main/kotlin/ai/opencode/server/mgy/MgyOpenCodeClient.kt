@@ -42,6 +42,41 @@ internal object MgyOpenCodeClient {
     private val promotedInputAliases = ConcurrentHashMap<String, String>()
     private val aliasToActualClientID = ConcurrentHashMap<String, String>()
 
+    private data class QueuedSendPayload(
+        val text: String,
+        val attachments: List<OpenCodeOutgoingAttachment>,
+        val quotes: List<OpenCodeQuote>,
+    )
+
+    private val queuedPayloadsLock = Any()
+    private val queuedPayloads = LinkedHashMap<String, QueuedSendPayload>()
+
+    private fun rememberQueuedPayload(id: String, payload: QueuedSendPayload) {
+        if (id.isBlank()) return
+        synchronized(queuedPayloadsLock) {
+            queuedPayloads.remove(id)
+            queuedPayloads[id] = payload
+            while (queuedPayloads.size > MAX_QUEUED_PAYLOAD_CACHE) {
+                val oldest = queuedPayloads.entries.firstOrNull()?.key ?: break
+                queuedPayloads.remove(oldest)
+            }
+        }
+    }
+
+    private fun lookupQueuedPayload(vararg ids: String?): QueuedSendPayload? {
+        synchronized(queuedPayloadsLock) {
+            for (id in ids) {
+                if (id.isNullOrBlank()) continue
+                queuedPayloads[id]?.let { return it }
+            }
+        }
+        return null
+    }
+
+    internal fun resetConnections() {
+        apis.values.forEach { it.resetPools() }
+    }
+
     private fun recordPromotedAlias(originalInputID: String, replacementID: String) {
         if (promotedInputAliases.size > 256) promotedInputAliases.clear()
         if (aliasToActualClientID.size > 256) aliasToActualClientID.clear()
@@ -243,6 +278,9 @@ internal object MgyOpenCodeClient {
             val mgy = api(server)
             val running = runningNow(server, sessionID)
             val strategy = if (!running) null else if (delivery == OpenCodeDelivery.Queue) 2 else DELIVERY_NEXT_INVOCATION
+            if (strategy != null && (media.isNotEmpty() || quotes.any { it.attachments.isNotEmpty() })) {
+                rememberQueuedPayload(messageID, QueuedSendPayload(prompt, media, quotes))
+            }
             mgy.sendMessage(sessionID, prompt, resolvedSendModel(server, sessionID), messageID, strategy, media, quotes = quotes)
         },
         sendDeliveredPrompt = { server, sessionID, text, delivery ->
@@ -381,17 +419,23 @@ internal object MgyOpenCodeClient {
                 val strategy = if (delivery == OpenCodeDelivery.Queue) 2 else DELIVERY_NEXT_INVOCATION
                 val replacementID = ai.opencode.server.ServerIDClient.currentMessageID()
                 val mapped = MgyMapping.pendingInput(queued)
-                val restoredAttachments = restoreQueuedAttachments(mgy, queued)
+                val cachedPayload = lookupQueuedPayload(queued.clientMessageId, inputID, aliasToActualClientID[inputID])
+                val sendText = cachedPayload?.text ?: mapped.text
+                val sendAttachments = cachedPayload?.attachments ?: restoreQueuedAttachments(mgy, queued)
+                val sendQuotes = cachedPayload?.quotes ?: mapped.quotes
+                if (cachedPayload != null) {
+                    rememberQueuedPayload(replacementID, cachedPayload)
+                }
                 recordPromotedAlias(inputID, replacementID)
                 try {
                     mgy.sendMessage(
                         cascadeId = sessionID,
-                        text = mapped.text,
+                        text = sendText,
                         model = resolvedSendModel(server, sessionID),
                         clientMessageId = replacementID,
                         deliveryStrategy = strategy,
-                        attachments = restoredAttachments,
-                        quotes = mapped.quotes,
+                        attachments = sendAttachments,
+                        quotes = sendQuotes,
                         extraHeaders = extraHeaders,
                     )
                 } catch (error: Throwable) {
@@ -652,6 +696,7 @@ internal object MgyOpenCodeClient {
         var previous = latestSnapshots[key].orEmpty()
         var lastRead = 0L
         var dirty = false
+        var consecutiveTrajectoryFailures = 0
         try { mgy.events().collect { frame ->
             link.noteStreamActivity(server)
             if (!connected) {
@@ -664,9 +709,14 @@ internal object MgyOpenCodeClient {
             dirty = false
             lastRead = now
             val summaries = try {
-                mgy.trajectories().trajectorySummaries
-            } catch (_: OpenCodeClientError) {
+                mgy.trajectories().trajectorySummaries.also { consecutiveTrajectoryFailures = 0 }
+            } catch (error: OpenCodeClientError) {
                 dirty = true
+                consecutiveTrajectoryFailures += 1
+                if (error.statusCode == 401 || consecutiveTrajectoryFailures >= MAX_CONSECUTIVE_TRAJECTORY_FAILURES) {
+                    mgy.resetPools()
+                    throw error
+                }
                 return@collect
             }
             publishChanges(previous, summaries)
@@ -865,25 +915,39 @@ internal object MgyOpenCodeClient {
         mgy: MgyApi,
         queued: MgyQueuedMessage,
     ): List<OpenCodeOutgoingAttachment> {
-        val result = ArrayList<OpenCodeOutgoingAttachment>(queued.media.size + queued.imageUrls.size)
-        for (raw in queued.media) {
-            val isDataUri = raw.startsWith("data:")
-            val mime = if (isDataUri) {
-                raw.substringAfter("data:").substringBefore(';').substringBefore(',').ifBlank { null }
-            } else null
-            val encoded = if (isDataUri) raw.substringAfter(',') else raw
-            val bytes = runCatching { java.util.Base64.getDecoder().decode(encoded) }.getOrNull() ?: continue
-            if (bytes.isEmpty()) continue
-            result += OpenCodeOutgoingAttachment(data = bytes, mime = mime ?: sniffImageMime(bytes))
+        val result = ArrayList<OpenCodeOutgoingAttachment>(maxOf(queued.media.size, queued.imageUrls.size))
+        if (queued.imageUrls.isNotEmpty()) {
+            for ((index, uri) in queued.imageUrls.withIndex()) {
+                val bytes = runCatching { mgy.imageBytes(uri) }.getOrNull()?.takeIf { it.isNotEmpty() }
+                if (bytes != null) {
+                    result += OpenCodeOutgoingAttachment(data = bytes, mime = sniffImageMime(bytes))
+                } else {
+                    queued.media.getOrNull(index)?.let(::decodeMediaAttachment)?.let { result += it }
+                }
+            }
+            if (queued.media.size > queued.imageUrls.size) {
+                for (index in queued.imageUrls.size until queued.media.size) {
+                    decodeMediaAttachment(queued.media[index])?.let { result += it }
+                }
+            }
         }
-        if (result.isEmpty() && queued.imageUrls.isNotEmpty()) {
-            for (uri in queued.imageUrls) {
-                val bytes = runCatching { mgy.imageBytes(uri) }.getOrNull() ?: continue
-                if (bytes.isEmpty()) continue
-                result += OpenCodeOutgoingAttachment(data = bytes, mime = sniffImageMime(bytes))
+        if (result.isEmpty()) {
+            for (raw in queued.media) {
+                decodeMediaAttachment(raw)?.let { result += it }
             }
         }
         return result
+    }
+
+    private fun decodeMediaAttachment(raw: String): OpenCodeOutgoingAttachment? {
+        val isDataUri = raw.startsWith("data:")
+        val mime = if (isDataUri) {
+            raw.substringAfter("data:").substringBefore(';').substringBefore(',').ifBlank { null }
+        } else null
+        val encoded = if (isDataUri) raw.substringAfter(',') else raw
+        val bytes = runCatching { java.util.Base64.getDecoder().decode(encoded) }.getOrNull() ?: return null
+        if (bytes.isEmpty()) return null
+        return OpenCodeOutgoingAttachment(data = bytes, mime = mime ?: sniffImageMime(bytes))
     }
 
     private fun sniffImageMime(bytes: ByteArray): String = when {
@@ -899,4 +963,6 @@ internal object MgyOpenCodeClient {
     private const val SHELL_LOG_TAIL_BYTES = 64 * 1024
     private const val EVENT_REFRESH_INTERVAL_MILLIS = 800L
     private const val USER_SWITCH_GRACE_MILLIS = 15_000L
+    private const val MAX_QUEUED_PAYLOAD_CACHE = 32
+    private const val MAX_CONSECUTIVE_TRAJECTORY_FAILURES = 3
 }

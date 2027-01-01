@@ -122,10 +122,9 @@ class ComposerItemProviderLoaderTests {
         assertEquals(listOf<Byte>(1, 2, 3), imported)
     }
 
-    /** The importer's own default (pastes, shares, quotes) is 4; the + menu passes 8. */
+    /** Enforces the explicit [limit] passed to `start` (both small limits and [AttachmentPickerButton.MAX_PHOTO_SELECTION]). */
     @Test fun imageImportEnforcesSelectionLimitOnce() = runTest {
-        for (limit in listOf(4, 8)) {
-            if (limit == 8) assertEquals(8, AttachmentPickerButton.MAX_PHOTO_SELECTION)
+        for (limit in listOf(4, AttachmentPickerButton.MAX_PHOTO_SELECTION)) {
             val importer = importer()
             val imported = mutableListOf<Byte>()
 

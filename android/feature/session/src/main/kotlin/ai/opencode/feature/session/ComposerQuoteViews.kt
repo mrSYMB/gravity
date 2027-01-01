@@ -430,7 +430,7 @@ private fun QuoteCommentPanel(
             }
         }
 
-        val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
+        val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
             if (uris.isEmpty()) return@rememberLauncherForActivityResult
             val targetId = latestQuote.id
             scope.launch {

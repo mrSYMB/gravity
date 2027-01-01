@@ -582,6 +582,84 @@ func extractTextFromProto(data []byte, depth int) string {
 	return ""
 }
 
+// extractMediaFromProto extracts media payloads and URIs from raw protobuf bytes of a
+// CortexStep (field 19 = user_input) or CortexStepUserInput (field 9 = media, field 5 = images).
+func extractMediaFromProto(data []byte, addMedia func(string), addImageURL func(uri, mime string)) {
+	encodeMedia := func(raw []byte, mime string) string {
+		b64 := base64.StdEncoding.EncodeToString(raw)
+		if mime != "" {
+			return "data:" + mime + ";base64," + b64
+		}
+		return b64
+	}
+	parseUserInput := func(uiBytes []byte) {
+		protoFields(uiBytes, func(field uint64, val []byte) bool {
+			switch field {
+			case 9: // CortexStepUserInput.media (Media)
+				var mime, uri string
+				var inlineData, thumbnail []byte
+				protoFields(val, func(mf uint64, mv []byte) bool {
+					switch mf {
+					case 1:
+						mime = strings.TrimSpace(string(mv))
+					case 2:
+						inlineData = mv
+					case 5:
+						uri = strings.TrimSpace(string(mv))
+					case 6:
+						thumbnail = mv
+					}
+					return true
+				})
+				if len(inlineData) > 0 {
+					addMedia(encodeMedia(inlineData, mime))
+				} else if len(thumbnail) > 0 {
+					addMedia(encodeMedia(thumbnail, mime))
+				}
+				if uri != "" {
+					addImageURL(uri, mime)
+				}
+			case 5: // CortexStepUserInput.images (ImageData)
+				var rawData []byte
+				var mime string
+				protoFields(val, func(imf uint64, imv []byte) bool {
+					switch imf {
+					case 1:
+						rawData = imv
+					case 2:
+						mime = strings.TrimSpace(string(imv))
+					}
+					return true
+				})
+				if len(rawData) > 0 {
+					s := strings.TrimSpace(string(rawData))
+					if s != "" && utf8.Valid(rawData) {
+						if !strings.HasPrefix(s, "data:") && mime != "" {
+							s = "data:" + mime + ";base64," + s
+						}
+						addMedia(s)
+					} else {
+						addMedia(encodeMedia(rawData, mime))
+					}
+				}
+			}
+			return true
+		})
+	}
+
+	foundUserInput := false
+	protoFields(data, func(field uint64, val []byte) bool {
+		if field == 19 { // CortexStep.user_input
+			foundUserInput = true
+			parseUserInput(val)
+		}
+		return true
+	})
+	if !foundUserInput {
+		parseUserInput(data)
+	}
+}
+
 // extractQueuedMessageMedia extracts base64 image data / thumbnails and image URLs from an upstreamAgentMessage.
 func extractQueuedMessageMedia(pam upstreamAgentMessage) ([]string, []string) {
 	var mediaList []string
@@ -596,9 +674,9 @@ func extractQueuedMessageMedia(pam upstreamAgentMessage) ([]string, []string) {
 			mediaList = append(mediaList, m)
 		}
 	}
-	addImageURL := func(u string) {
+	addImageURL := func(u, mime string) {
 		u = strings.TrimSpace(u)
-		if u != "" && isImageMedia(u, "") && !seenURL[u] {
+		if u != "" && isImageMedia(u, mime) && !seenURL[u] {
 			seenURL[u] = true
 			imageURLs = append(imageURLs, u)
 		}
@@ -612,13 +690,18 @@ func extractQueuedMessageMedia(pam upstreamAgentMessage) ([]string, []string) {
 			addMedia(m.InlineData)
 		}
 		if m.URI != "" {
-			addImageURL(m.URI)
+			addImageURL(m.URI, m.MimeType)
 		}
 	}
 	for _, img := range pam.Images {
 		if img.Base64Data != "" {
 			addMedia(img.Base64Data)
 		}
+	}
+
+	// 2. Binary protobuf stepPayload (Antigravity StreamAgentStateUpdates wire format)
+	if rawProto := stepPayloadBytes(pam); len(rawProto) > 0 {
+		extractMediaFromProto(rawProto, addMedia, addImageURL)
 	}
 
 	rawCandidates := make([]json.RawMessage, 0, 2)
@@ -642,6 +725,7 @@ func extractQueuedMessageMedia(pam upstreamAgentMessage) ([]string, []string) {
 				Case  string `json:"case"`
 				Value struct {
 					Media []struct {
+						MimeType   string `json:"mimeType"`
 						Thumbnail  string `json:"thumbnail"`
 						InlineData string `json:"inlineData"`
 						URI        string `json:"uri"`
@@ -653,6 +737,7 @@ func extractQueuedMessageMedia(pam upstreamAgentMessage) ([]string, []string) {
 			} `json:"step"`
 			UserInput struct {
 				Media []struct {
+					MimeType   string `json:"mimeType"`
 					Thumbnail  string `json:"thumbnail"`
 					InlineData string `json:"inlineData"`
 					URI        string `json:"uri"`
@@ -662,6 +747,7 @@ func extractQueuedMessageMedia(pam upstreamAgentMessage) ([]string, []string) {
 				} `json:"images"`
 			} `json:"userInput"`
 			Media []struct {
+				MimeType   string `json:"mimeType"`
 				Thumbnail  string `json:"thumbnail"`
 				InlineData string `json:"inlineData"`
 				URI        string `json:"uri"`
@@ -679,8 +765,8 @@ func extractQueuedMessageMedia(pam upstreamAgentMessage) ([]string, []string) {
 				} else if m.InlineData != "" {
 					addMedia(m.InlineData)
 				}
-				if m.URI != "" && (strings.HasPrefix(m.URI, "http://") || strings.HasPrefix(m.URI, "https://")) {
-					addImageURL(m.URI)
+				if m.URI != "" {
+					addImageURL(m.URI, m.MimeType)
 				}
 			}
 			for _, img := range structured.Step.Value.Images {
@@ -695,8 +781,8 @@ func extractQueuedMessageMedia(pam upstreamAgentMessage) ([]string, []string) {
 				} else if m.InlineData != "" {
 					addMedia(m.InlineData)
 				}
-				if m.URI != "" && (strings.HasPrefix(m.URI, "http://") || strings.HasPrefix(m.URI, "https://")) {
-					addImageURL(m.URI)
+				if m.URI != "" {
+					addImageURL(m.URI, m.MimeType)
 				}
 			}
 			for _, img := range structured.UserInput.Images {
@@ -711,8 +797,8 @@ func extractQueuedMessageMedia(pam upstreamAgentMessage) ([]string, []string) {
 				} else if m.InlineData != "" {
 					addMedia(m.InlineData)
 				}
-				if m.URI != "" && (strings.HasPrefix(m.URI, "http://") || strings.HasPrefix(m.URI, "https://")) {
-					addImageURL(m.URI)
+				if m.URI != "" {
+					addImageURL(m.URI, m.MimeType)
 				}
 			}
 			for _, img := range structured.Images {

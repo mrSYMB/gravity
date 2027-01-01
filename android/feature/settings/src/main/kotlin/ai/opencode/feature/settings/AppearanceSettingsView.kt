@@ -291,7 +291,11 @@ fun AppearanceSettingsView(store: SettingsStore) {
                                 style = option,
                                 speed = workingSpeed,
                                 animate = true,
-                                modifier = Modifier.size(width = 32.dp, height = 22.dp),
+                                modifier = if (option == WorkingGlyphStyle.FeatheredWave) {
+                                    Modifier.size(20.dp)
+                                } else {
+                                    Modifier.size(width = 32.dp, height = 22.dp)
+                                },
                             )
                         }
                         Text(option.label, style = SettingsText.title, color = OpenCodeTheme.colors.text, modifier = Modifier.weight(1f))

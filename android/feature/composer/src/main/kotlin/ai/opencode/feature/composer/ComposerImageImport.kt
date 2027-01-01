@@ -218,8 +218,8 @@ class ComposerImageImporter(private val scope: CoroutineScope) {
         onFailure: (UUID?) -> Unit = {},
         onCancel: () -> Unit = {},
         onCompletion: (Result) -> Unit = {},
-        /** Pastes, shares and quotes: four images at a time. */
-        limit: Int = 4,
+        /** Defaults to the composer's full batch limit ([AttachmentPickerButton.MAX_PHOTO_SELECTION]). */
+        limit: Int = AttachmentPickerButton.MAX_PHOTO_SELECTION,
     ) {
         cancel()
         for (dropped in sources.drop(limit)) onFailure(dropped.attachmentID)

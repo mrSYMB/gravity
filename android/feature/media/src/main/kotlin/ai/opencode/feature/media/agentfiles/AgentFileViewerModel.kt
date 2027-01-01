@@ -482,7 +482,7 @@ class AgentFileViewerModel(
                 val ext = AttachmentFileType.fileExtension(fileName)
                 val isHtml = (ext == "html" || ext == "htm" || ext == "svg") && focusLine == null
                 when {
-                    isHtml && !document.usesLazyTextView -> Content.Html(source, document, isSvg = ext == "svg")
+                    isHtml -> Content.Html(source, document, isSvg = ext == "svg")
                     isMarkdown && !document.usesLazyTextView -> Content.Markdown(source, document)
                     else -> Content.Text(document)
                 }

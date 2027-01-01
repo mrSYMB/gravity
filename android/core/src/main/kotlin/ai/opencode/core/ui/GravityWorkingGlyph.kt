@@ -204,24 +204,15 @@ fun GravityWorkingGlyph(
     isAnimated: Boolean = true,
     isDark: Boolean = isSystemInDarkTheme(),
 ) {
-    GravityPrismGlyph(
+    GravityLumaVeilWorkingSquare(
         modifier = modifier.size(size),
         isAnimated = isAnimated,
         isDark = isDark,
-        showUnlitGrid = true,
-        periodSeconds = 4.8f,
     )
 }
 
 /**
- * Scalable Gravity Prism Wave LED glyph on AGSL RuntimeShader (API 33+).
- * Automatically chooses grid density based on physical size:
- * - <= 28 dp: 11x7 (crisp beside "Working")
- * - 29..56 dp: 17x11
- * - > 56 dp: 21x13 (Connecting / Empty state centerpiece)
- *
- * Automatically pauses outside RESUMED lifecycle and switches to a calm static mark when
- * system Reduce Motion (ANIMATOR_DURATION_SCALE == 0) is enabled.
+ * Centerpiece Gravity `1 · Rising Arch` (`Dark DVi`) card mark (Welcome / Onboarding).
  */
 @Composable
 fun GravityPrismGlyph(
@@ -231,75 +222,10 @@ fun GravityPrismGlyph(
     showUnlitGrid: Boolean = true,
     periodSeconds: Float = 5.4f,
 ) {
-    val context = LocalContext.current
-    val reduceMotion = remember(context) {
-        runCatching {
-            Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f,
-            ) == 0f
-        }.getOrDefault(false)
-    }
-
-    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val shouldAnimate = isAnimated && !reduceMotion && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
-
-    val shader = remember { RuntimeShader(GRAVITY_PRISM_WAVE_SHADER) }
-    val brush = remember(shader) { ShaderBrush(shader) }
-    val density = LocalDensity.current.density
-
-    var pixelSize by remember { mutableIntStateOf(0) }
-    var phase by remember { mutableFloatStateOf(0f) }
-
-    LaunchedEffect(shouldAnimate, periodSeconds) {
-        if (!shouldAnimate) {
-            phase = 0f
-            return@LaunchedEffect
-        }
-        var startNanos = -1L
-        val periodNanos = (max(periodSeconds, 0.5f) * 1_000_000_000.0)
-        while (true) {
-            val now = withFrameNanos { it }
-            if (startNanos < 0L) startNanos = now
-            val elapsed = (now - startNanos).toDouble()
-            phase = ((elapsed % periodNanos) / periodNanos).toFloat()
-        }
-    }
-
-    Canvas(
-        modifier = modifier
-            .clearAndSetSemantics { }
-            .onSizeChanged { s -> pixelSize = minOf(s.width, s.height) },
-    ) {
-        val w = size.width
-        val h = size.height
-        if (w <= 1f || h <= 1f || pixelSize <= 0) return@Canvas
-
-        val dpWidth = w / max(density, 1f)
-        val (cols, rows) = when {
-            dpWidth <= 28f -> 11 to 7
-            dpWidth <= 56f -> 17 to 11
-            else -> 21 to 13
-        }
-
-        // Snap dot pitch to whole device pixels so micro-grids never shimmer or alias
-        val pitch = max(2f, (minOf(w, h) * 0.92f / cols).roundToInt().toFloat())
-        val gridW = cols * pitch
-        val gridH = rows * pitch
-        val ox = floor((w - gridW) * 0.5f)
-        val oy = floor((h - gridH) * 0.5f)
-
-        shader.setFloatUniform("grid", pitch, cols.toFloat(), rows.toFloat(), density)
-        shader.setFloatUniform("origin", ox, oy, gridW * 0.5f, gridH * 0.5f)
-        shader.setFloatUniform(
-            "state",
-            phase,
-            if (isDark) 1f else 0f,
-            if (showUnlitGrid) 1f else 0f,
-            if (shouldAnimate) 1f else 0f,
-        )
-
-        drawRect(brush = brush)
-    }
+    GravityLumaVeilCard(
+        modifier = modifier,
+        isAnimated = isAnimated,
+        isDark = isDark,
+        speed = (5.4f / periodSeconds.coerceAtLeast(1f)).coerceIn(0.6f, 1.8f),
+    )
 }

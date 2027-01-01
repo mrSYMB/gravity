@@ -252,6 +252,24 @@ class AgentFileLoadingTests {
      * `drawHierarchy`.
      */
     @Test
+    fun largeHtmlOpensAsHtmlPreviewDespiteLazySourceDocument() = runTest {
+        val directory = temporaryDirectory("large-html-test").apply { mkdirs() }
+        try {
+            val file = File(directory, "tuner.html")
+            val body = "<div>hello</div>\n".repeat(5_000)
+            val html = "<!doctype html><html><body>$body</body></html>"
+            assertTrue(html.encodeToByteArray().size > AgentTextDocument.maxNumberedBytes)
+            file.writeText(html)
+            val loaded = AgentFileViewerModel.loadTextContent(file, fileName = "tuner.html", focusLine = null, isMarkdown = false)
+            val htmlContent = loaded as? AgentFileViewerModel.Content.Html
+            assertNotNull("Expected Content.Html for large .html file", htmlContent)
+            assertTrue(htmlContent!!.document.usesLazyTextView)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun largeFilesFormatAndHighlightOffMainActorAndRenderWithinBudget() = runTest {
         val directory = temporaryDirectory("large-file-test").apply { mkdirs() }
         try {

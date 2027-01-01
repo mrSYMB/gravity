@@ -74,8 +74,8 @@ object AttachmentPickerButton {
         val isEnabled: Boolean = true,
     )
 
-    /** The + menu takes up to 8 photos. */
-    const val MAX_PHOTO_SELECTION = 8
+    /** Maximum photos picked in one batch (clamped at runtime to the OS Photo Picker ceiling). */
+    const val MAX_PHOTO_SELECTION = 100
 }
 
 /**

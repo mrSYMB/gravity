@@ -41,7 +41,7 @@ import kotlin.math.max
 private val FocusLineBackground = Color(red = 1f, green = 0.8f, blue = 0f, alpha = 0.22f)
 
 /** The widest a line lays out unwrapped. */
-private val MaxUnwrappedWidth: Dp = 16_384.dp
+private val MaxUnwrappedWidth: Dp = 4_096.dp
 
 /** Subheadline, monospaced. */
 private val NumberedCodeStyle: TextStyle = OpenCodeTextStyles.subheadline.copy(fontFamily = OpenCodeFonts.monospace)

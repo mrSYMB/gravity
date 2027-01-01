@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/tls"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -690,6 +691,57 @@ func TestExtractQueuedMessageMedia(t *testing.T) {
 	}
 	if len(urls3) != 1 || urls3[0] != "http://img.png" {
 		t.Errorf("expected 1 nested url, got %+v", urls3)
+	}
+}
+
+func encodeProtoBytesField(fieldNum uint64, val []byte) []byte {
+	var buf []byte
+	buf = binary.AppendUvarint(buf, (fieldNum<<3)|2)
+	buf = binary.AppendUvarint(buf, uint64(len(val)))
+	buf = append(buf, val...)
+	return buf
+}
+
+func TestExtractQueuedMessageMedia_BinaryProtobuf(t *testing.T) {
+	inlineBytes := []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x01, 0x02}
+	thumbBytes := []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A}
+
+	var media1 []byte
+	media1 = append(media1, encodeProtoBytesField(1, []byte("image/jpeg"))...)
+	media1 = append(media1, encodeProtoBytesField(2, inlineBytes)...)
+	media1 = append(media1, encodeProtoBytesField(5, []byte("C:/Users/test/.user_uploaded/uploaded_media_1.jpg"))...)
+
+	var media2 []byte
+	media2 = append(media2, encodeProtoBytesField(1, []byte("image/png"))...)
+	media2 = append(media2, encodeProtoBytesField(5, []byte("C:/Users/test/.user_uploaded/media_2.jpg"))...)
+	media2 = append(media2, encodeProtoBytesField(6, thumbBytes)...)
+
+	var userInput []byte
+	userInput = append(userInput, encodeProtoBytesField(9, media1)...)
+	userInput = append(userInput, encodeProtoBytesField(9, media2)...)
+
+	cortexStep := encodeProtoBytesField(19, userInput)
+	b64 := base64.StdEncoding.EncodeToString(cortexStep)
+	rawJSON, err := json.Marshal(b64)
+	if err != nil {
+		t.Fatalf("marshal failed: %v", err)
+	}
+
+	msg := upstreamAgentMessage{
+		ID:          "m-proto",
+		StepPayload: rawJSON,
+	}
+	mediaList, urls := extractQueuedMessageMedia(msg)
+
+	wantMedia1 := "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(inlineBytes)
+	wantMedia2 := "data:image/png;base64," + base64.StdEncoding.EncodeToString(thumbBytes)
+	if len(mediaList) != 2 || mediaList[0] != wantMedia1 || mediaList[1] != wantMedia2 {
+		t.Fatalf("unexpected mediaList: got %+v, want [%q, %q]", mediaList, wantMedia1, wantMedia2)
+	}
+	wantURL1 := "C:/Users/test/.user_uploaded/uploaded_media_1.jpg"
+	wantURL2 := "C:/Users/test/.user_uploaded/media_2.jpg"
+	if len(urls) != 2 || urls[0] != wantURL1 || urls[1] != wantURL2 {
+		t.Fatalf("unexpected imageURLs: got %+v, want [%q, %q]", urls, wantURL1, wantURL2)
 	}
 }
 

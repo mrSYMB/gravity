@@ -14,9 +14,12 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resumeWithException
 import okhttp3.Call
 import okhttp3.Callback
@@ -60,44 +63,69 @@ internal class MgyApi(private val server: OpenCodeServer) {
         explicitNulls = false
         coerceInputValues = true
     }
-    private val baseClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
-        .addInterceptor(TransportSecurity.interceptor)
-        .build()
+    private class HttpPools(
+        val base: OkHttpClient,
+        val client: OkHttpClient,
+        val transcript: OkHttpClient,
+        val webSocket: OkHttpClient,
+        val remoteMutation: OkHttpClient,
+    )
 
-    /** Unary calls must not hang the UI; WebSockets live until their flow is cancelled. */
-    private val client = baseClient.newBuilder()
-        .callTimeout(30, TimeUnit.SECONDS)
-        .build()
+    @Volatile
+    private var pools: HttpPools = buildPools()
 
-    /** Heavy sessions (large tool outputs / media) can take longer than 30s on the gateway. */
-    private val transcriptClient = baseClient.newBuilder()
-        .readTimeout(90, TimeUnit.SECONDS)
-        .callTimeout(95, TimeUnit.SECONDS)
-        .build()
-    // `/gateway/` is wrapped in the gateway's GzipHandler. OkHttp advertises gzip, so the handler
-    // compresses the WebSocket stream and its bytes are read as malformed control frames. Ask for
-    // identity on WS requests; keep permessage-deflate off too, the frames are small JSON.
-    private val webSocketClient = baseClient.newBuilder()
-        .addInterceptor { chain ->
-            val request = chain.request()
-            if (!request.header("Upgrade").equals("websocket", ignoreCase = true)) {
-                chain.proceed(request)
-            } else {
-                chain.proceed(
-                    request.newBuilder()
-                        .header("Accept-Encoding", "identity")
-                        .header("Cache-Control", "no-transform")
-                        .removeHeader("Sec-WebSocket-Extensions")
-                        .build(),
-                )
+    private fun buildPools(): HttpPools {
+        val base = OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS)
+            .addInterceptor(TransportSecurity.interceptor)
+            .build()
+
+        /** Unary calls must not hang the UI; WebSockets live until their flow is cancelled. */
+        val client = base.newBuilder()
+            .callTimeout(30, TimeUnit.SECONDS)
+            .build()
+
+        /** Heavy sessions (large tool outputs / media) can take longer than 30s on the gateway. */
+        val transcript = base.newBuilder()
+            .readTimeout(90, TimeUnit.SECONDS)
+            .callTimeout(95, TimeUnit.SECONDS)
+            .build()
+
+        // `/gateway/` is wrapped in the gateway's GzipHandler. OkHttp advertises gzip, so the handler
+        // compresses the WebSocket stream and its bytes are read as malformed control frames. Ask for
+        // identity on WS requests; keep permessage-deflate off too, the frames are small JSON.
+        val webSocket = base.newBuilder()
+            .pingInterval(15, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                val request = chain.request()
+                if (!request.header("Upgrade").equals("websocket", ignoreCase = true)) {
+                    chain.proceed(request)
+                } else {
+                    chain.proceed(
+                        request.newBuilder()
+                            .header("Accept-Encoding", "identity")
+                            .header("Cache-Control", "no-transform")
+                            .removeHeader("Sec-WebSocket-Extensions")
+                            .build(),
+                    )
+                }
             }
-        }
-        .build()
+            .build()
 
-    private val remoteMutationClient = client.newBuilder().callTimeout(130, TimeUnit.SECONDS).build()
+        val remoteMutation = client.newBuilder().callTimeout(130, TimeUnit.SECONDS).build()
+        return HttpPools(base, client, transcript, webSocket, remoteMutation)
+    }
+
+    internal fun resetPools() {
+        val old = synchronized(this) {
+            val previous = pools
+            pools = buildPools()
+            previous
+        }
+        old.base.connectionPool.evictAll()
+    }
 
     /** A single-use POST must not be replayed, redirected, or use saved admin credentials. */
     suspend fun redeemPairing(code: String, deviceKey: String): String {
@@ -107,7 +135,7 @@ internal class MgyApi(private val server: OpenCodeServer) {
             put("platform", "android")
             put("device_key", deviceKey)
         }.toString()
-        val pairingClient = client.newBuilder()
+        val pairingClient = pools.client.newBuilder()
             .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build()
         val response = execute(request("POST", "/api/v1/auth/pair", body), pairingClient)
         val token = try { json.parseToJsonElement(response).jsonObject["device_token"]?.jsonPrimitive?.content }
@@ -120,14 +148,16 @@ internal class MgyApi(private val server: OpenCodeServer) {
 
     internal suspend fun remoteRequest(path: String, body: JsonObject? = null, longRunning: Boolean = false): JsonObject {
         require(path.startsWith("/gateway/"))
-        val reply = execute(request(if (body == null) "GET" else "POST", path, body?.toString()), if (longRunning) remoteMutationClient else client)
+        val reply = execute(request(if (body == null) "GET" else "POST", path, body?.toString())) {
+            if (longRunning) it.remoteMutation else it.client
+        }
         return withContext(Dispatchers.Default) { if (reply.isBlank()) JsonObject(emptyMap()) else decode<JsonObject>(reply) }
     }
 
     internal fun terminalOutput(terminalID: String): Flow<ai.opencode.server.gravity.GravityTerminalEvent> = callbackFlow {
         val decoder = TerminalUtf8Decoder()
         val request = request("GET", "/gateway/terminal/stream?terminalId=${URLEncoder.encode(terminalID, "UTF-8")}")
-        val socket = webSocketClient.newWebSocket(request, object : WebSocketListener() {
+        val socket = pools.webSocket.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) { trySend(ai.opencode.server.gravity.GravityTerminalEvent(connected=true)) }
             override fun onMessage(webSocket: WebSocket, text: String) {
                 try {
@@ -225,7 +255,7 @@ internal class MgyApi(private val server: OpenCodeServer) {
             append("&limit=").append(limit)
             if (offset != null) append("&offset=").append(offset)
         }
-        val update = get<MgyStreamUpdate>(query, transcriptClient)
+        val update = get<MgyStreamUpdate>(query) { it.transcript }
         if (!includeImages) return update
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
         var previewBytes = 0
@@ -266,7 +296,7 @@ internal class MgyApi(private val server: OpenCodeServer) {
             builder.header("Authorization", "Bearer $token")
         }
         val bytes = suspendCancellableCoroutine<ByteArray> { continuation ->
-            val call = client.newCall(builder.build())
+            val call = pools.client.newCall(builder.build())
             continuation.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, error: IOException) {
@@ -301,7 +331,7 @@ internal class MgyApi(private val server: OpenCodeServer) {
             .url(url)
             .header("Authorization", "Bearer $token")
             .build()
-        val socket = webSocketClient.newWebSocket(request, object : WebSocketListener() {
+        val socket = pools.webSocket.newWebSocket(request, object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val update = runCatching { json.decodeFromString<MgyStreamUpdate>(text) }.getOrNull() ?: return
                 trySend(update)
@@ -315,19 +345,21 @@ internal class MgyApi(private val server: OpenCodeServer) {
                 close()
             }
         })
-        awaitClose { socket.close(1000, null) }
+        awaitClose { socket.cancel() }
     }
 
     /** The gateway's conversation-list changes; frames carry only a revision, not list data. */
-    fun events(): Flow<MgyEventFrame> = callbackFlow {
+    fun events(silenceTimeoutMs: Long = EVENTS_SILENCE_TIMEOUT_MS): Flow<MgyEventFrame> = callbackFlow {
         val scheme = if (baseUrl.startsWith("https://", ignoreCase = true)) "wss" else "ws"
         val hostAndPath = baseUrl.substringAfter("://")
         val request = Request.Builder()
             .url("$scheme://$hostAndPath/gateway/events")
             .header("Authorization", "Bearer $token")
             .build()
-        val socket = webSocketClient.newWebSocket(request, object : WebSocketListener() {
+        val lastFrameAtNanos = AtomicLong(System.nanoTime())
+        val socket = pools.webSocket.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
+                lastFrameAtNanos.set(System.nanoTime())
                 val encoding = response.header("Content-Encoding").orEmpty()
                 val transfer = response.header("Transfer-Encoding").orEmpty()
                 val via = response.header("Via").orEmpty()
@@ -336,6 +368,7 @@ internal class MgyApi(private val server: OpenCodeServer) {
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
+                lastFrameAtNanos.set(System.nanoTime())
                 val frame = runCatching { json.decodeFromString<MgyEventFrame>(text) }.getOrNull()
                 if (frame == null) {
                     AppLog.stream.notice { "Events frame decode failed" }
@@ -354,9 +387,23 @@ internal class MgyApi(private val server: OpenCodeServer) {
                 close()
             }
         })
+        val checkIntervalMs = minOf(5_000L, (silenceTimeoutMs / 4).coerceAtLeast(50L))
+        val watchdog = launch {
+            while (isActive) {
+                delay(checkIntervalMs)
+                val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - lastFrameAtNanos.get())
+                if (elapsedMs >= silenceTimeoutMs) {
+                    AppLog.stream.notice { "Events silent for ${elapsedMs}ms, cancelling socket" }
+                    socket.cancel()
+                    close(OpenCodeClientError("Gravity events stream timed out"))
+                    break
+                }
+            }
+        }
         awaitClose {
             AppLog.stream.notice { "Events flow closing" }
-            socket.close(1000, null)
+            watchdog.cancel()
+            socket.cancel()
         }
     }
 
@@ -626,8 +673,8 @@ internal class MgyApi(private val server: OpenCodeServer) {
             ?: throw OpenCodeClientError("Gravity did not return the uploaded file path")
     }
 
-    private suspend inline fun <reified T> get(path: String, httpClient: OkHttpClient = client): T {
-        val body = execute(request("GET", path), httpClient)
+    private suspend inline fun <reified T> get(path: String, noinline clientSelector: (HttpPools) -> OkHttpClient = { it.client }): T {
+        val body = execute(request("GET", path), clientSelector)
         return withContext(Dispatchers.Default) { decode<T>(body) }
     }
 
@@ -663,12 +710,18 @@ internal class MgyApi(private val server: OpenCodeServer) {
         throw OpenCodeClientError("Invalid Gravity address or token. Check the server URL and paste the token again.")
     }
 
-    private suspend fun execute(request: Request, httpClient: OkHttpClient = client): String {
+    private suspend fun execute(request: Request, httpClient: OkHttpClient): String =
+        execute(request) { httpClient }
+
+    private suspend fun execute(
+        request: Request,
+        clientSelector: (HttpPools) -> OkHttpClient = { it.client },
+    ): String {
         val endpoint = "${request.method} ${request.url.encodedPath}"
         var last: OpenCodeClientError? = null
         for (attempt in 0 until 3) {
             try {
-                val response = httpClient.newCall(request).awaitReply()
+                val response = clientSelector(pools).newCall(request).awaitReply()
                 if (response.code !in 200 until 300) {
                     val detail = runCatching {
                         json.parseToJsonElement(response.body).jsonObject["error"]?.jsonPrimitive?.contentOrNull
@@ -685,7 +738,13 @@ internal class MgyApi(private val server: OpenCodeServer) {
                     throw error
                 }
             } catch (error: IOException) {
-                throw OpenCodeClientError("Couldn’t reach Gravity: ${error.message ?: "connection failed"}")
+                if (attempt < 2 && canRetry(request)) {
+                    last = OpenCodeClientError("Couldn’t reach Gravity: ${error.message ?: "connection failed"}")
+                    if (attempt == 0) pools.base.connectionPool.evictAll()
+                    delay(350L * (attempt + 1))
+                } else {
+                    throw OpenCodeClientError("Couldn’t reach Gravity: ${error.message ?: "connection failed"}")
+                }
             } catch (_: IllegalArgumentException) {
                 throw OpenCodeClientError("Invalid Gravity request. Check the server URL and token.")
             } catch (error: CancellationException) {
@@ -732,8 +791,9 @@ internal class MgyApi(private val server: OpenCodeServer) {
         append('"')
     }
 
-    private companion object {
-        val JSON_MEDIA_TYPE = "application/json".toMediaType()
-        val RETRYABLE_STATUS = setOf(502, 503, 504)
+    companion object {
+        const val EVENTS_SILENCE_TIMEOUT_MS = 20_000L
+        private val JSON_MEDIA_TYPE = "application/json".toMediaType()
+        private val RETRYABLE_STATUS = setOf(502, 503, 504)
     }
 }
